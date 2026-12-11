@@ -25,9 +25,9 @@ Common questions: [docs/faq_en.md](docs/faq_en.md) ([中文](docs/faq.md)).
 
 ## Tested speakers
 
-| S12A voice demo | Inside the XiaoAI Speaker Pro (LX06) |
+| S12A voice demo | XiaoAI Speaker Pro (LX06) |
 |---|---|
-| ![S12A turns on a light, answers with DeepSeek, and listens for a follow-up](docs/assets/demo-native-vs-llm.gif) | ![Photo of the XiaoAI Speaker Pro (LX06) interior](docs/assets/lx06-mainboard-in-chassis.jpg) |
+| ![S12A turns on a light, answers with DeepSeek, and listens for a follow-up](docs/assets/demo-native-vs-llm.gif) | ![Green light on the XiaoAI Speaker Pro (LX06) during DeepSeek handoff](docs/assets/lx06-deepseek-green.jpg) |
 | [S12A setup](docs/getting-started/quickstart.md#s12a-部署) | [LX06 setup](docs/getting-started/quickstart.md#lx06-部署) |
 
 ## Video series

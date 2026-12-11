@@ -27,7 +27,7 @@
 
 | S12A 对话演示 | 小爱音箱 Pro（LX06） |
 |---|---|
-| ![S12A 开灯、问 DeepSeek 并免唤醒追问](docs/assets/demo-native-vs-llm.gif) | ![小爱音箱 Pro（LX06）机内实拍](docs/assets/lx06-mainboard-in-chassis.jpg) |
+| ![S12A 开灯、问 DeepSeek 并免唤醒追问](docs/assets/demo-native-vs-llm.gif) | ![小爱音箱 Pro（LX06）切到 DeepSeek 时亮绿灯](docs/assets/lx06-deepseek-green.jpg) |
 | [S12A 上手](docs/getting-started/quickstart.md#s12a-部署) | [LX06 上手](docs/getting-started/quickstart.md#lx06-部署) |
 
 ## 视频系列
