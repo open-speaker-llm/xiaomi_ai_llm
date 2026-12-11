@@ -9,6 +9,12 @@
 CONFIG_FILE="${CONFIG_FILE:-/data/native_first.env}"
 [ -f "$CONFIG_FILE" ] && . "$CONFIG_FILE"
 
+# A full profile is authorized by the package manager, never by inherited flags.
+LX06_FULL_VERIFIED=0
+if [ "${DEVICE_PROFILE:-}" = lx06_1_94_14_full ]; then
+    case "${1:-}" in ''|start) :;; *) printf '%s\n' '[FULL] use the package manager for stop/status' >&2; exit 2;; esac
+fi
+
 SERVER="${SERVER:-http://192.168.8.150:8080}"
 BACKEND="${BACKEND:-deepseek}"
 VAD_SCRIPT="${VAD_SCRIPT:-/data/vad_record.sh}"
@@ -18,16 +24,16 @@ LLM_MASTER_SCALE="${LLM_MASTER_SCALE:-100}"
 LLM_MASTER_CURRENT_SCALE="${LLM_MASTER_CURRENT_SCALE:-100}"
 LLM_MASTER_MIN="${LLM_MASTER_MIN:-96}"
 LLM_MASTER_MAX="${LLM_MASTER_MAX:-160}"
-EVENT_FIFO="/tmp/native_first_event.fifo"
-EVENT_LOG="/tmp/native_first_events.log"
+EVENT_FIFO="${EVENT_FIFO:-/tmp/native_first_event.fifo}"
+EVENT_LOG="${EVENT_LOG:-/tmp/native_first_events.log}"
 PLAYER_FROZEN_MARKER="/tmp/native_first_player_frozen"
 BUSY_MARKER="/tmp/native_first_busy"
-LAST_LLM_QUERY_FILE="/tmp/native_first_last_llm_query"
-LAST_LLM_TS_FILE="/tmp/native_first_last_llm_ts"
+LAST_LLM_QUERY_FILE="${LAST_LLM_QUERY_FILE:-/tmp/native_first_last_llm_query}"
+LAST_LLM_TS_FILE="${LAST_LLM_TS_FILE:-/tmp/native_first_last_llm_ts}"
 LOG_FILE="${LOG_FILE:-/tmp/native_first_client.log}"
 PID_FILE="${PID_FILE:-/tmp/native_first_client.pid}"
-ORIG_WAKEUP="/tmp/wakeup.sh.orig"
-HOOK_WAKEUP="/tmp/wakeup.sh.native_first_client"
+ORIG_WAKEUP="${ORIG_WAKEUP:-/tmp/wakeup.sh.orig}"
+HOOK_WAKEUP="${HOOK_WAKEUP:-/tmp/wakeup.sh.native_first_client}"
 MIPNS_CONF="${MIPNS_CONF:-/usr/share/xiaomi/xaudio_engine.conf}"
 MIPNS_ARGS="${MIPNS_ARGS:--r opus32 -l}"
 AUDIO_CAPTURE_SETUP="${AUDIO_CAPTURE_SETUP:-auto}"
@@ -282,14 +288,19 @@ NATIVE_FOLLOWUP_MARKED=0
 STATE="BOOT"
 LAST_LOG_SEC=""
 LAST_LOG_MS=0
-LED_RGB="/sys/devices/i2c-1/1-003c/led_rgb"
-LED_IDS="0 1 2 3 4 5 6 7 8 9 10 11"
+LED_RGB="${LED_RGB:-/sys/devices/i2c-1/1-003c/led_rgb}"
+LED_IDS="${LED_IDS:-0 1 2 3 4 5 6 7 8 9 10 11}"
 LED_BLUE=16711680
 LED_ORANGE=33023
 LED_GREEN=65280
 LED_FEEDBACK_TOKEN_FILE="/tmp/native_first_led_feedback_token"
 
 make_log_ts() {
+    if lx06_full_active; then
+        # Millisecond timing is recorded separately with the monotonic clock.
+        LOG_TS="$(date +%H:%M:%S).000"
+        return 0
+    fi
     local base sec ms
     sec=$(date +%s)
     base=$(date +%H:%M:%S)
@@ -545,6 +556,7 @@ set_state() {
 }
 
 led_set_all() {
+    lx06_full_active && [ "${LX06_LED_MODE:-native}" = native ] && return 0
     local color="$1"
     local i
 
@@ -555,6 +567,7 @@ led_set_all() {
 }
 
 led_write_one_sync() {
+    lx06_full_active && [ "${LX06_LED_MODE:-native}" = native ] && return 0
     local pos="$1"
     local color="$2"
 
@@ -563,6 +576,7 @@ led_write_one_sync() {
 }
 
 led_native_shut_all() {
+    lx06_full_active && [ "${LX06_LED_MODE:-native}" = native ] && return 0
     ubus -t 1 call led shut_all >/dev/null 2>&1
     /bin/show_led c >/dev/null 2>&1
 }
@@ -719,6 +733,7 @@ led_feedback_error() {
 }
 
 setup_audio() {
+    lx06_full_active && return 0
     if [ ! -d /dev/snd ]; then
         mkdir -p /dev/snd
         mknod /dev/snd/controlC0 c 116 0 2>/dev/null
@@ -734,8 +749,9 @@ setup_audio() {
 }
 
 setup_native_endpoint() {
+    if lx06_full_active; then sh "$NATIVE_ENDPOINT_MANAGER" status; return $?; fi
     [ "$NATIVE_ENDPOINT_ENABLED" = 1 ] || return 0
-    is_system1_root || return 0
+    has_native_endpoint || return 0
     if [ -x "$NATIVE_ENDPOINT_MANAGER" ] && sh "$NATIVE_ENDPOINT_MANAGER" start; then
         log '[ENDPOINT] 本地判停已就绪；小米识别保留完整问题后路由'
     else
@@ -744,6 +760,7 @@ setup_native_endpoint() {
 }
 
 stop_native_endpoint() {
+    lx06_full_active && return 0
     [ "$NATIVE_ENDPOINT_ENABLED" = 1 ] || return 0
     [ ! -x "$NATIVE_ENDPOINT_MANAGER" ] || sh "$NATIVE_ENDPOINT_MANAGER" stop
 }
@@ -756,7 +773,27 @@ is_system1_root() {
     [ "$(root_device)" = "/dev/mtdblock5" ]
 }
 
+lx06_full_active() {
+    [ "${DEVICE_PROFILE:-}" = lx06_1_94_14_full ] && [ "${LX06_FULL_VERIFIED:-0}" = 1 ]
+}
+has_native_aivs() {
+    is_system1_root || lx06_full_active
+}
+has_native_guard() {
+    is_system1_root || lx06_full_active
+}
+has_native_live_asr() {
+    is_system1_root || lx06_full_active
+}
+has_native_endpoint() {
+    is_system1_root || lx06_full_active
+}
+has_native_think() {
+    is_system1_root || lx06_full_active
+}
+
 restore_audio_capture_overlays() {
+    lx06_full_active && return 0
     local i
     for i in 1 2 3 4 5; do
         umount -l /etc/asound.conf 2>/dev/null
@@ -872,6 +909,7 @@ ALSAEOF
 }
 
 get_master_volume() {
+    lx06_full_active && return 0
     amixer -c 0 sget Master 2>/dev/null | awk '/Mono:/ {print $2; exit}'
 }
 
@@ -882,6 +920,7 @@ get_native_media_volume() {
 }
 
 set_master_volume() {
+    lx06_full_active && return 0
     local vol="$1"
     [ -n "$vol" ] || return 0
     amixer -c 0 sset Master "$vol" >/dev/null 2>&1
@@ -989,6 +1028,7 @@ restore_llm_master_volume() {
 }
 
 stop_our_assistants() {
+    lx06_full_active && return 0
     killall kws 2>/dev/null
     killall tail 2>/dev/null
     killall curl 2>/dev/null
@@ -1005,6 +1045,7 @@ stop_our_assistants() {
 }
 
 restore_hook() {
+    if lx06_full_active; then lx06_full_restore_hook; return $?; fi
     while mount | grep -q ' on /bin/wakeup.sh '; do
         umount /bin/wakeup.sh 2>/dev/null
         sleep 0.1
@@ -1025,7 +1066,7 @@ ensure_original_wakeup() {
 }
 
 install_hook() {
-    restore_hook
+    restore_hook || return 1
     ensure_original_wakeup || return 1
 
     cat > "$HOOK_WAKEUP" << 'EOF'
@@ -1048,6 +1089,12 @@ LED_WAKE_HOLD_REFRESH_SECONDS="${LED_WAKE_HOLD_REFRESH_SECONDS:-0.1}"
 LED_RGB="${LED_RGB:-/sys/devices/i2c-1/1-003c/led_rgb}"
 LED_IDS="${LED_IDS:-0 1 2 3 4 5 6 7 8 9 10 11}"
 LED_BLUE="${LED_BLUE:-16711680}"
+
+hook_native_capable() {
+    [ "$(awk '$2 == "/" {print $1;exit}' /proc/mounts)" = /dev/mtdblock5 ] && return 0
+    [ "${DEVICE_PROFILE:-}" = lx06_1_94_14_full ] || return 1
+    /bin/sh /tmp/lx06-full/runtime/lx06_full_profile.sh hook-check
+}
 
 log_ts() {
     local base ms
@@ -1076,7 +1123,7 @@ echo "[$(log_ts)] wakeup.sh $*" >> "$EVENT_LOG"
 # Busy also covers LLM PCM playback, during which physical native wake/control
 # must remain available. Only a live ASR-only lease owns these native cues.
 if [ "${SYSTEM1_FOLLOWUP_RECORD_MODE:-}" = "native_live" ] && [ -f "$BUSY_MARKER" ] &&
-    [ "$(awk '$2 == "/" {print $1;exit}' /proc/mounts)" = /dev/mtdblock5 ] &&
+    hook_native_capable &&
     "${NATIVE_ASR_CTL:-/data/native_asr_ctl}" status 2>/dev/null | grep -Eq 'phase=[1-6] '; then
     case "$1" in
         WuW|WuW_first|WuW_oneshot|wuw_tips|bf|bf_end|ready|ready_delay|noangle|noangle_end|think|speek|multirounds|command_timeout|mibrain_service_timeout)
@@ -1140,14 +1187,14 @@ case "$1" in
             echo "[$(log_ts)] NATIVE_THINK_IGNORED_BUSY args=$*" >> "$EVENT_LOG"
         else
             root_dev=$(awk '$2 == "/" {print $1; exit}' /proc/mounts 2>/dev/null)
-            if [ "$AIVS_GUARD_ENABLED" = "1" ] && [ "$root_dev" = "/dev/mtdblock5" ]; then
+            if [ "$AIVS_GUARD_ENABLED" = "1" ] && hook_native_capable; then
                 touch "$AIVS_GUARD_ARMED"
             fi
-            if [ "$WAKE_ON_THINK_SYSTEM1" = "1" ] && [ "$root_dev" = "/dev/mtdblock5" ] && [ -p "$EVENT_FIFO" ]; then
+            if [ "$WAKE_ON_THINK_SYSTEM1" = "1" ] && hook_native_capable && [ -p "$EVENT_FIFO" ]; then
                 ( echo "think $ts ${event_ms:--} $physical_ms" > "$EVENT_FIFO" 2>/dev/null ) &
                 echo "[$(log_ts)] NATIVE_WAKE_EVENT_FROM_THINK root=$root_dev ts=$ts" >> "$EVENT_LOG"
             fi
-            if [ "$root_dev" = "/dev/mtdblock5" ]; then
+            if hook_native_capable; then
                 echo "[$(log_ts)] NATIVE_PRE_FREEZE_SKIP_SYSTEM1 args=$*" >> "$EVENT_LOG"
             elif [ "$FREEZE_NATIVE_PLAYER_ON_THINK" = "1" ]; then
                 killall -STOP mediaplayer 2>/dev/null
@@ -1170,6 +1217,11 @@ if [ -x "$ORIG_WAKEUP" ]; then
 fi
 exit 0
 EOF
+    if lx06_full_active; then
+        sed 's@^CONFIG_FILE=.*@CONFIG_FILE=/tmp/lx06-full/runtime/full.env@' "$HOOK_WAKEUP" > "$HOOK_WAKEUP.next" || return 1
+        mv "$HOOK_WAKEUP.next" "$HOOK_WAKEUP" || return 1
+        printf '\n# LX06_FULL_HOOK %s\n' "$LX06_FULL_TOKEN" >> "$HOOK_WAKEUP"
+    fi
     chmod +x "$HOOK_WAKEUP"
     if mount --bind "$HOOK_WAKEUP" /bin/wakeup.sh; then
         log "[HOOK] mounted /bin/wakeup.sh -> $HOOK_WAKEUP"
@@ -1180,6 +1232,7 @@ EOF
 }
 
 hook_mounted() {
+    if lx06_full_active; then lx06_full_hook_owned; return $?; fi
     mount | grep -q ' on /bin/wakeup.sh '
 }
 
@@ -1231,6 +1284,7 @@ start_mipns() {
 }
 
 restart_mipns_single() {
+    lx06_full_active && return 0
     local pids pid cmd
 
     pids=$(pidof mipns-xiaomi 2>/dev/null)
@@ -1573,7 +1627,7 @@ select_native_result_source() {
             echo "$NATIVE_RESULT_SOURCE"
             ;;
         auto|*)
-            if is_system1_root && [ "$NATIVE_AIVS_LAB_RESULT_SYSTEM1" = "1" ]; then
+            if has_native_aivs && [ "$NATIVE_AIVS_LAB_RESULT_SYSTEM1" = "1" ]; then
                 echo "aivs_lab_instruction"
             else
                 echo "ubus_nlp_result"
@@ -1586,7 +1640,7 @@ start_aivs_speech_guard() {
     rm -f "$AIVS_FAILURE_POLICY" "$AIVS_FAILURE_DIALOG" "$AIVS_DIRECT_DIALOG" "$AIVS_GUARD_ARMED"
     [ "$AIVS_GUARD_ENABLED" = "1" ] || return 0
     [ "$FREEZE_NATIVE_PLAYER_ON_FALLBACK" = "1" ] || return 0
-    is_system1_root || return 0
+    has_native_guard || return 0
     if [ "$AIVS_EARLY_GUARD_ENABLED" = "1" ] &&
         [ "$(select_native_result_source)" = aivs_lab_instruction ] &&
         [ "$NATIVE_AIVS_LAB_RESULT_SYSTEM1" = "1" ] &&
@@ -1696,7 +1750,7 @@ get_native_result_aivs_lab() {
     reset_native_result
 
     [ "$NATIVE_AIVS_LAB_RESULT_SYSTEM1" = "1" ] || return 1
-    is_system1_root || return 1
+    has_native_aivs || return 1
     [ -f "$AIVS_LAB_INSTRUCTION_LOG" ] || return 1
 
     new_lines=$(tail -n "$AIVS_LAB_LOOKBACK_LINES" "$AIVS_LAB_INSTRUCTION_LOG" 2>/dev/null)
@@ -2192,7 +2246,7 @@ resume_native_player() {
 }
 
 pause_native_asr() {
-    [ "$FOLLOWUP_RECORD_MODE" = "native_live" ] && is_system1_root && return 0
+    [ "$FOLLOWUP_RECORD_MODE" = "native_live" ] && has_native_live_asr && return 0
     if [ "$PAUSE_NATIVE_ASR_DURING_LLM" = "1" ]; then
         killall -STOP mipns-xiaomi 2>/dev/null
         log "[NATIVE] mipns paused for LLM followup"
@@ -2229,7 +2283,8 @@ prepare_followup_capture() {
 }
 
 setup_native_live_asr() {
-    is_system1_root || return 0
+    if lx06_full_active; then sh "$NATIVE_ASR_MANAGER" status; return $?; fi
+    has_native_live_asr || return 0
     [ "$FOLLOWUP_ENABLED" = "1" ] && [ "$FOLLOWUP_RECORD_MODE" = "native_live" ] || return 0
     if [ -x "$NATIVE_ASR_CTL" ] && [ -f "$NATIVE_ASR_MANAGER" ] && sh "$NATIVE_ASR_MANAGER" start; then
         PAUSE_NATIVE_ASR_DURING_LLM=0
@@ -2258,8 +2313,10 @@ wait_native_live_asr() {
     set_busy "native_followup_listening"
     if [ "${LLM_END_BEEP_PLAYED:-0}" = 1 ]; then
         LLM_END_BEEP_PLAYED=0
-        timeout="$FOLLOWUP_TIMEOUT"
-        case "$timeout" in [5-9]|[12][0-9]|30) ;; *) timeout=8 ;; esac
+        if [ -z "${LX06_ROUTE_DIALOG:-}" ]; then
+            timeout="$FOLLOWUP_TIMEOUT"
+            case "$timeout" in [5-9]|[12][0-9]|30) ;; *) timeout=8 ;; esac
+        fi
     fi
     set_state "FOLLOWUP_LISTENING"
     led_feedback_llm_followup_listening
@@ -2275,7 +2332,7 @@ wait_native_live_asr() {
         # A silent job also refreshes a socket the idle worker has closed.
         tts_early_filler_start "$CURRENT_SESSION_ID"
     fi
-    if route_beep_allowed; then route_beep_begin || :; fi
+    if [ -z "${LX06_ROUTE_DIALOG:-}" ] && route_beep_allowed; then route_beep_begin || :; fi
     [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark followup_prewarm
     wait "$NATIVE_ASR_LISTEN_PID"
     ret=$?
@@ -2372,7 +2429,7 @@ is_recent_duplicate_llm_query() {
 }
 
 begin_native_queue_drain() {
-    is_system1_root && is_native_player_frozen && is_busy || return 0
+    has_native_live_asr && is_native_player_frozen && is_busy || return 0
     # The frozen player can emit its queued Xiaomi prompt immediately on CONT,
     # before it processes ubus stop/reset. Mute only while draining that queue.
     if amixer -c 0 sget 'Hard Mute' 2>/dev/null | grep -q 'Playback.*\[off\]'; then
@@ -3166,8 +3223,23 @@ llm_open_stream() {
     fi
     req=$(llm_build_request "$LLM_WEB_MESSAGES") || return 1
     llm_web_mark llm_req
-    curl -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
-        -H "Authorization: Bearer $LLM_API_KEY" -H 'Content-Type: application/json' -d "$req" 2>/dev/null
+    if [ -n "${LLM_AUTH_HEADER_FILE:-}" ]; then
+        # Optional private credentials transport; legacy callers keep their path.
+        [ ! -L "$LLM_AUTH_HEADER_FILE" ] && [ -f "$LLM_AUTH_HEADER_FILE" ] &&
+            [ "$(ls -ln "$LLM_AUTH_HEADER_FILE" | awk '{print $1 " " $2 " " $3 " " $4}')" = '-rw------- 1 0 0' ] || return 1
+        if [ -n "${LX06_ROUTE_DIALOG:-}" ] && [ -n "${LX06_ROUTE_FINAL_MS:-}" ] &&
+            [ -n "${LX06_ROUTE_EVENT_MS:-}" ]; then
+            "$NATIVE_ASR_CTL" route-curl "$LX06_ROUTE_DIALOG" "$LX06_ROUTE_FINAL_MS" "$LX06_ROUTE_EVENT_MS" \
+                curl -q -v -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
+                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' -d "$req"
+        else
+            curl -q -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
+                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' -d "$req" 2>/dev/null
+        fi
+    else
+        curl -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
+            -H "Authorization: Bearer $LLM_API_KEY" -H 'Content-Type: application/json' -d "$req" 2>/dev/null
+    fi
     rc=$?
     return "$rc"
 }
@@ -3361,9 +3433,17 @@ llm_direct_answer() {
     local sid="$1"
     local user="$2"
     local messages answer
-    export LLM_WEB_MARK_DIR=/tmp/native_first_direct_web LLM_WEB_FILLER_ALLOWED=0
-    rm -rf "$LLM_WEB_MARK_DIR"
-    (umask 077; mkdir -p "$LLM_WEB_MARK_DIR") || return 1
+    if [ -n "${LLM_DIRECT_WORK_DIR:-}" ]; then
+        # Exclusive, new turn directory: never recursively remove caller paths.
+        llm_history_safe_dir "$LLM_DIRECT_WORK_DIR" || return 1
+        (umask 077; mkdir "$LLM_DIRECT_WORK_DIR") || return 1
+        export LLM_WEB_MARK_DIR="$LLM_DIRECT_WORK_DIR/web" LLM_WEB_FILLER_ALLOWED=0
+        (umask 077; mkdir "$LLM_WEB_MARK_DIR") || return 1
+    else
+        export LLM_WEB_MARK_DIR=/tmp/native_first_direct_web LLM_WEB_FILLER_ALLOWED=0
+        rm -rf "$LLM_WEB_MARK_DIR"
+        (umask 077; mkdir -p "$LLM_WEB_MARK_DIR") || return 1
+    fi
 
     if [ -z "$LLM_API_KEY" ]; then
         log "[LLM-NATIVE] 缺少 LLM_API_KEY（在 /data/native_first.env 配对应后端的 API key）"
@@ -3383,6 +3463,12 @@ llm_direct_answer() {
     ans_file="/tmp/native_first_llm_ans"
     transport_file="/tmp/native_first_llm_transport"
     status_file="/tmp/native_first_llm_status"
+    if [ -n "${LLM_DIRECT_WORK_DIR:-}" ]; then
+        ttft_file="$LLM_DIRECT_WORK_DIR/ttft"
+        ans_file="$LLM_DIRECT_WORK_DIR/answer"
+        transport_file="$LLM_DIRECT_WORK_DIR/transport"
+        status_file="$LLM_DIRECT_WORK_DIR/status"
+    fi
     rm -f "$ttft_file" "$ans_file" "$transport_file" "$status_file"
 
     { llm_open_stream "$messages"; printf '%s\n' "$?" > "$transport_file"; } \
@@ -4193,6 +4279,7 @@ llm_end_beep() {
         log '[WARN] LLM 结束提示音 PCM 不可用，已跳过'
     elif ! llm_answer_interrupted "$start"; then
         [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark end_beep_start
+        [ -z "${LX06_ROUTE_DIALOG:-}" ] || log "[LX06-CUE] end start dialog=$LX06_ROUTE_DIALOG monotonic_ms=$(monotonic_ms)"
         # Older BusyBox ash can retain assignments prefixed to a function call.
         # Keep the cue timeout and stderr path out of later answer players.
         if (
@@ -4201,6 +4288,7 @@ llm_end_beep() {
             llm_aplay -t raw -r 24000 -f S16_LE -c 1 "$pcm" >/dev/null
         ); then
             [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark end_beep_end
+            [ -z "${LX06_ROUTE_DIALOG:-}" ] || log "[LX06-CUE] end drained dialog=$LX06_ROUTE_DIALOG monotonic_ms=$(monotonic_ms)"
         else
             log '[WARN] LLM 结束提示音播放失败'
         fi
@@ -4295,6 +4383,8 @@ route_beep_worker() {
 route_beep_prewarm() {
     local dir="$1" fifo="$1/play.fifo" cue_pcm="$1/cue.pcm" LATENCY_MARK_DIR="$1"
     local wd ap prepare_pid speech_pid rc=0 cue_offset=0 cue_bytes=0 cue_next=0 cue_base=0
+    local play_worker=stream_play_worker
+    [ -z "${LX06_ROUTE_DIALOG:-}" ] || play_worker=lx06_stream_play_worker
     mkfifo "$fifo" || return 1
     route_beep_worker "$dir" &
     prepare_pid=$!
@@ -4329,7 +4419,7 @@ route_beep_prewarm() {
         wait "$ap" || :
         [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark beep_skipped
         : > "$wd/early_player"
-        stream_play_worker "$wd"
+        "$play_worker" "$wd"
         return $?
     fi
     [ "$cue_bytes" -ne 0 ] || { [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark beep_skipped; }
@@ -4339,7 +4429,7 @@ route_beep_prewarm() {
     fi
     (
         exec 7>&-
-        stream_play_worker "$wd" "$dir" "$cue_bytes" "$cue_offset" "$cue_next" "$cue_base"
+        "$play_worker" "$wd" "$dir" "$cue_bytes" "$cue_offset" "$cue_next" "$cue_base"
     ) &
     speech_pid=$!
     while [ ! -f "$dir/handoff" ] && kill -0 "$speech_pid" 2>/dev/null; do sleep 0.02; done
@@ -4370,11 +4460,13 @@ route_beep_step() {
         cue_base=$(monotonic_ms)
         cue_base=${cue_base:-${now:-0}}
         [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark beep_commit "$cue_base"
+        [ -z "${LX06_ROUTE_DIALOG:-}" ] || log "[LX06-CUE] route start dialog=$LX06_ROUTE_DIALOG monotonic_ms=$cue_base"
     fi
     cue_offset=$((cue_offset + bytes))
     cue_next=$((cue_base + cue_offset / 48 - 160))
     if [ "$cue_offset" -eq "$cue_bytes" ]; then
         route_beep_mark_end
+        [ -z "${LX06_ROUTE_DIALOG:-}" ] || log "[LX06-CUE] route submitted dialog=$LX06_ROUTE_DIALOG bytes=$((cue_bytes))"
     fi
 }
 
@@ -4488,6 +4580,55 @@ route_beep_end() {
     ROUTE_BEEP_WD=""
 }
 
+lx06_route_led_worker() {
+    local dir="$1" dialog="$2" pixel=0 previous effects
+    . "$LX06_FULL_RUNTIME/common.sh" || exit 1
+    [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] || exit 0
+    full_playback_led_wait_idle "$dialog" "$dir/stop" 1 || exit 0
+    (umask 077; set -C; : > "$RUN/playback-led.active") || exit 0
+    trap '
+        if full_playback_led_stop; then
+            log "[LX06-LED] native restored monotonic_ms=$(monotonic_ms)"
+        else
+            log "[LX06-LED] restore failed"
+        fi
+    ' EXIT
+    trap 'exit 0' HUP INT TERM
+    full_playback_led_rgb 0x006000 || exit 1
+    log "[LX06-LED] solid green rgb=0,96,0 monotonic_ms=$(monotonic_ms)"
+    while [ ! -e "$dir/playing" ] && [ ! -e "$dir/stop" ]; do sleep 0.08; done
+    [ ! -e "$dir/stop" ] || exit 0
+    full_playback_led_idle || full_playback_led_wait_idle "$dialog" "$dir/stop" 0 || exit 0
+    full_playback_led_rgb 0 && full_playback_led_pixel "$pixel" 0x006000 || exit 1
+    log "[LX06-LED] green chase rgb=0,96,0 step_ms=80 monotonic_ms=$(monotonic_ms)"
+    while [ ! -e "$dir/stop" ]; do
+        sleep 0.08
+        [ ! -e "$dir/stop" ] || exit 0
+        if [ "$((pixel % 6))" = 5 ]; then
+            effects=$(full_playback_led_effects) || exit 0
+            if [ -n "$effects" ]; then
+                full_playback_led_wait_idle "$dialog" "$dir/stop" 0 || exit 0
+                full_playback_led_rgb 0 || exit 1
+            fi
+        fi
+        previous=$pixel
+        pixel=$(((pixel+1)%18))
+        full_playback_led_pixel "$previous" 0 && full_playback_led_pixel "$pixel" 0x006000 || exit 1
+    done
+    exit 0
+}
+
+lx06_stream_play_worker() {
+    # The EXIT trap runs after function-local variables have gone out of scope.
+    LX06_STREAM_LED_DIR="${LX06_ROUTE_LED_DIR:-}"
+    if [ -n "$LX06_STREAM_LED_DIR" ]; then
+        trap ': > "$LX06_STREAM_LED_DIR/stop"' EXIT
+        trap 'exit 1' HUP INT TERM
+    fi
+    stream_play_worker "$@"
+    exit "$?"
+}
+
 # PCM 常驻 FIFO 连播；遇到原生补播任务先排空并关闭 aplay，补播结束后续接 PCM。
 stream_play_worker() {
     local wd="$1" cue_dir="${2:-}"
@@ -4498,8 +4639,12 @@ stream_play_worker() {
     local LED_FEEDBACK_PID=""
     local cue_pcm="" cue_bytes="${3:-0}" cue_offset="${4:-0}" cue_next="${5:-0}" cue_base="${6:-0}" stream_ready=1
     stream_answer_led() {
-        [ "$playing" = 0 ] && [ -f "$wd/answer_led" ] || return 0
-        led_feedback_llm_playing
+        [ "$playing" = 0 ] || return 0
+        if [ -n "${LX06_STREAM_LED_DIR:-}" ]; then
+            : > "$LX06_STREAM_LED_DIR/playing"
+        elif [ -f "$wd/answer_led" ]; then
+            led_feedback_llm_playing
+        fi
         playing=1
     }
     stream_wait_player() {
@@ -4544,6 +4689,15 @@ stream_play_worker() {
             log '[WARN] player_open_late first_pcm_ready=1'
         fi
     fi
+    # LX06 signals every handoff with both strikes, even if speech is ready early.
+    while [ -n "${LX06_ROUTE_DIALOG:-}" ] && [ "$cue_offset" -lt "$cue_bytes" ]; do
+        if llm_answer_interrupted "${LLM_ANSWER_WAKE_MS:-}" || ! route_beep_step; then
+            exec 8>&-
+            stream_wait_player "$ap"
+            return 1
+        fi
+        [ "$cue_offset" -ge "$cue_bytes" ] || sleep 0.02
+    done
     while :; do
         if [ "$stream_ready" = 0 ]; then
             if [ -f "$wd/stream_ready" ]; then
@@ -4810,7 +4964,11 @@ llm_stream_answer_and_play() {
         [ "${DEVICE_TTS_PREWARM:-0}" != 1 ] || tts_prewarm_start "$wd"
     fi
     if [ -z "$play_pid" ]; then
-        stream_play_worker "$wd" &
+        if [ "${LX06_ROUTE_EVENTS:-0}" = 1 ] && lx06_full_active; then
+            lx06_stream_play_worker "$wd" &
+        else
+            stream_play_worker "$wd" &
+        fi
         play_pid=$!
     fi
 
@@ -4933,6 +5091,7 @@ llm_stream_answer_and_play() {
     [ -z "${TTS_PREWARM_PID:-}" ] || tts_prewarm_stop
     [ -z "${TTS_PERSISTENT_DIR:-}" ] || rm -f "$TTS_PERSISTENT_DIR/round_active"
     if [ "${LLM_END_BEEP:-0}" = 1 ] && [ "${cleanup_mode:-}" != native_defer ] &&
+        [ -z "${LX06_ROUTE_DIALOG:-}" ] &&
         [ "$DEVICE_TTS_PCM_RATE" = 24000 ] && [ -n "${LLM_ANSWER_WAKE_MS:-}" ] &&
         [ "$(cat "$wd/transport" 2>/dev/null)" = 0 ] &&
         [ "$(cat "$wd/status" 2>/dev/null)" = complete ] && [ ! -f "$wd/no_history" ] &&
@@ -5061,7 +5220,7 @@ send_text_native() {
     if [ -z "${ROUTE_BEEP_PLAY_PID:-}" ]; then
         apply_llm_master_volume && beep_master_ready=1
     fi
-    freeze_native_player
+    [ -n "${LX06_ROUTE_DIALOG:-}" ] || freeze_native_player
     if [ "${LATENCY_TRACE_ENABLED:-0}" = 1 ] && latency_active; then
         if [ ! -d "${LATENCY_MARK_DIR:-}" ]; then
             latency_begin
@@ -5076,14 +5235,13 @@ send_text_native() {
 
     # 句级流式：仅端侧 EdgeTTS 且开关打开时启用（边生成边按句播，降首声延迟）。
     if [ "$TTS_ENGINE" = "device" ] && [ "$DEVICE_TTS_STREAM" = "1" ]; then
-        if [ "${LLM_ROUTE_BEEP:-0}" = 1 ] && route_beep_allowed; then
-            if [ -z "${ROUTE_BEEP_PLAY_PID:-}" ]; then
-                if [ "$NATIVE_PLAYER_STOP_OK" = 1 ] && [ "$beep_master_ready" = 1 ]; then
-                    route_beep_fire master-ready || :
-                else
-                    log '[WARN] 原生播放器未确认冻结或 LLM Master 设置失败，跳过转 LLM 提示音'
-                    [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark beep_skipped
-                fi
+        if [ -z "${ROUTE_BEEP_PLAY_PID:-}" ] && route_beep_allowed; then
+            if [ "$beep_master_ready" = 1 ] &&
+                { [ -n "${LX06_ROUTE_DIALOG:-}" ] || [ "$NATIVE_PLAYER_STOP_OK" = 1 ]; }; then
+                route_beep_fire master-ready || :
+            else
+                log '[WARN] 原生播放器未确认冻结或 LLM Master 设置失败，跳过转 LLM 提示音'
+                [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark beep_skipped
             fi
         fi
         llm_accept_feedback
@@ -5629,7 +5787,7 @@ handle_llm_dialog() {
         return 0
     fi
 
-    if [ "$FOLLOWUP_RECORD_MODE" = "native_live" ] && is_system1_root; then
+    if [ "$FOLLOWUP_RECORD_MODE" = "native_live" ] && has_native_live_asr; then
         if [ "${RESULT_DIRECT_QUIET:-0}" = 1 ] && [ "$LLM_PIPELINE" = native ] &&
             [ "$TTS_ENGINE" = device ] && [ "$DEVICE_TTS_STREAM" = 1 ]; then
             LLM_NATIVE_QUEUE_QUIET=1
@@ -5848,6 +6006,7 @@ handle_wakeup() {
     local start_ms
     local elapsed
     local result_source
+    local native_deadline_ms= native_last_ms= native_now_ms= native_budget_ms= native_polls=0
 
     log "[WAKE] native-first session=$session_id wake_ts=$wake_ts"
     NATIVE_FOLLOWUP_MARKED=0
@@ -5857,14 +6016,47 @@ handle_wakeup() {
     set_state "NATIVE_PROCESSING"
     led_feedback_native_listening
     wait_seconds="$NATIVE_WAIT_SECONDS"
-    if is_system1_root && [ "$result_source" = "aivs_lab_instruction" ]; then
+    if has_native_aivs && [ "$result_source" = "aivs_lab_instruction" ]; then
         wait_seconds="$SYSTEM1_NATIVE_WAIT_SECONDS"
     fi
     max_ticks=$(awk -v s="$wait_seconds" -v p="$NATIVE_POLL_INTERVAL" 'BEGIN { printf "%d", (s / p) }')
 
+    if lx06_full_active; then
+        # Count synchronous observation work in the LX06 budget. One in-flight
+        # poll is not interruptible here; reject its result if it returns late.
+        native_budget_ms=$(awk -v s="$wait_seconds" 'BEGIN {if(s!~/^[0-9]+([.][0-9]+)?$/ || s<=0 || s>3600)exit 1; printf "%.0f",s*1000}') || max_ticks=0
+        case "$start_ms:$native_budget_ms" in *[!0-9:]*|:*|*:) max_ticks=0;; esac
+        if [ "$max_ticks" -gt 0 ] && [ "${#start_ms}" -le 15 ]; then
+            native_last_ms=$start_ms
+            native_deadline_ms=$((start_ms+native_budget_ms))
+        else max_ticks=0; fi
+    fi
+
     while [ "$waited_ticks" -lt "$max_ticks" ]; do
+        if [ -n "$native_deadline_ms" ]; then
+            native_now_ms=$(monotonic_ms) || break
+            case "$native_now_ms" in ''|*[!0-9]*) break;; esac
+            [ "${#native_now_ms}" -le 15 ] && [ "$native_now_ms" -ge "$native_last_ms" ] &&
+                [ "$native_now_ms" -lt "$native_deadline_ms" ] || break
+            native_last_ms=$native_now_ms
+        fi
         sleep "$NATIVE_POLL_INTERVAL"
+        if [ -n "$native_deadline_ms" ]; then
+            native_now_ms=$(monotonic_ms) || break
+            case "$native_now_ms" in ''|*[!0-9]*) break;; esac
+            [ "${#native_now_ms}" -le 15 ] && [ "$native_now_ms" -ge "$native_last_ms" ] &&
+                [ "$native_now_ms" -lt "$native_deadline_ms" ] || break
+            native_last_ms=$native_now_ms
+        fi
+        native_polls=$((native_polls+1))
         get_native_result "$result_source" || true
+        if [ -n "$native_deadline_ms" ]; then
+            native_now_ms=$(monotonic_ms) || break
+            case "$native_now_ms" in ''|*[!0-9]*) break;; esac
+            [ "${#native_now_ms}" -le 15 ] && [ "$native_now_ms" -ge "$native_last_ms" ] &&
+                [ "$native_now_ms" -lt "$native_deadline_ms" ] || break
+            native_last_ms=$native_now_ms
+        fi
 
         if [ -n "$RESULT_TS" ] && [ "$RESULT_TS" -ge "$wake_ts" ] && [ "$RESULT_TS" -gt "$last_ts" ] && [ -n "$RESULT_DOMAIN" ]; then
             [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark native_result
@@ -5952,13 +6144,138 @@ handle_wakeup() {
 
     resume_native_player 0
     led_off
-    log "[NATIVE] ${wait_seconds}s 未拿到新结果，暂不 fallback"
+    if lx06_full_active; then
+        elapsed=$(elapsed_s "$start_ms")
+        if [ "$result_source" = aivs_lab_instruction ]; then
+            # This provider returns candidates for model handoff, not every
+            # successful native answer. No candidate is not a parse failure.
+            log "[NATIVE] wait budget=${wait_seconds}s elapsed=${elapsed}s polls=$native_polls 等待模型接管候选结束，未发生接管；原厂可能已正常回答"
+        else
+            log "[NATIVE] wait budget=${wait_seconds}s elapsed=${elapsed}s polls=$native_polls 未拿到期限内新结果，暂不 fallback"
+        fi
+    else
+        log "[NATIVE] ${wait_seconds}s 未拿到新结果，暂不 fallback"
+    fi
     [ "${DEVICE_TTS_EARLY_START:-0}" != 1 ] || tts_persistent_stop
     set_state "IDLE"
     return 1
 }
 
+lx06_route_events_active() {
+    lx06_full_active && [ "${LX06_ROUTE_EVENTS:-0}" = 1 ]
+}
+
+lx06_route_play_turn() {
+    local LX06_ROUTE_LED_DIR="" led_pid="" rc=0 route_beep_turn=wake
+    [ -n "${LX06_ROUTE_FINAL_MS:-}" ] || route_beep_turn=followup
+    if [ -n "${LX06_FULL_RUN:-}" ]; then
+        LX06_ROUTE_LED_DIR="$LX06_FULL_RUN/route-led.$LX06_ROUTE_DIALOG"
+        if mkdir -m 700 "$LX06_ROUTE_LED_DIR"; then
+            lx06_route_led_worker "$LX06_ROUTE_LED_DIR" "$LX06_ROUTE_DIALOG" &
+            led_pid=$!
+        else
+            LX06_ROUTE_LED_DIR=""
+        fi
+    fi
+    if [ "$FOLLOWUP_ENABLED" = 1 ]; then
+        send_text_and_play "$1" "$2" normal || rc=$?
+    else
+        handle_llm_dialog "$1" "$2" || rc=$?
+    fi
+    if [ -n "$led_pid" ]; then
+        : > "$LX06_ROUTE_LED_DIR/stop"
+        wait "$led_pid" 2>/dev/null || :
+        rm -f "$LX06_ROUTE_LED_DIR/playing" "$LX06_ROUTE_LED_DIR/stop"
+        rmdir "$LX06_ROUTE_LED_DIR"
+    fi
+    return "$rc"
+}
+
+lx06_route_followup() {
+    local session_id="$1" next_text="$2" turn=1
+    local SUPPRESS_DUP_SECONDS="$SUPPRESS_DUP_SECONDS"
+    local LLM_NATIVE_QUEUE_QUIET=1 LLM_END_BEEP_PLAYED=0 LLM_HISTORY_SAVE_PID=""
+    CURRENT_SESSION_ID="$session_id"
+    NATIVE_DIALOG_HANDED_OFF=0
+    while lx06_route_play_turn "$session_id" "$next_text"; do
+        # The route blocks the firmware's answer, so there is no queued audio
+        # to drain before opening the firmware's own next capture.
+        LLM_NATIVE_QUEUE_QUIET=1
+        wait_native_live_asr || break
+        if is_followup_exit_command "$FOLLOWUP_TEXT"; then
+            log "[FOLLOWUP] explicit exit; no LLM submission"
+            break
+        fi
+        LX06_ROUTE_DIALOG=$("$NATIVE_ASR_CTL" status | sed -n 's/^.* dialog=\([A-Za-z0-9_-]\{1,79\}\) final=1 finished=[01]$/\1/p')
+        [ -n "$LX06_ROUTE_DIALOG" ] || break
+        LX06_ROUTE_FINAL_MS=""
+        LX06_ROUTE_EVENT_MS=""
+        next_text="$FOLLOWUP_TEXT"
+        SUPPRESS_DUP_SECONDS=0
+        turn=$((turn+1))
+        log "[LX06-FOLLOWUP] turn=$turn session=$session_id dialog=$LX06_ROUTE_DIALOG"
+    done
+    clear_busy
+    CURRENT_SESSION_ID=""
+    set_state "IDLE"
+}
+
+lx06_route_handle() {
+    local expected="$1" pending=/tmp/native_followup/route.pending
+    local magic owner extra text age delivery=timeout
+    local LX06_ROUTE_DIALOG LX06_ROUTE_FINAL_MS LX06_ROUTE_EVENT_MS
+    [ -f "$pending" ] && [ ! -L "$pending" ] || return 0
+    {
+        IFS=' ' read -r magic owner LX06_ROUTE_DIALOG LX06_ROUTE_FINAL_MS extra &&
+            IFS= read -r text
+    } < "$pending" || return 0
+    [ "$magic" = LX06_ROUTE_V1 ] && [ "$owner" = "$$" ] && [ -z "$extra" ] && [ -n "$text" ] || return 0
+    case "$LX06_ROUTE_DIALOG" in ''|*[!A-Za-z0-9_-]*) return 0;; esac
+    case "$LX06_ROUTE_FINAL_MS" in ''|*[!0-9]*) return 0;; esac
+    [ "${#LX06_ROUTE_DIALOG}" -lt 80 ] && [ "${#LX06_ROUTE_FINAL_MS}" -le 10 ] || return 0
+    [ -z "$expected" ] || [ "$LX06_ROUTE_DIALOG" = "$expected" ] || return 0
+    LX06_ROUTE_EVENT_MS=$("$NATIVE_ASR_CTL" clock-ms) || return 0
+    age=$(( (LX06_ROUTE_EVENT_MS - LX06_ROUTE_FINAL_MS) & 4294967295 ))
+    if [ "$age" -le 10000 ]; then
+        [ -z "$expected" ] || delivery=event
+        log "[LX06-ROUTE-RECEIVED] dialog=$LX06_ROUTE_DIALOG final_to_event_ms=$age via=$delivery"
+        if [ "$FOLLOWUP_ENABLED" = 1 ]; then
+            lx06_route_followup "lx06-$LX06_ROUTE_DIALOG" "$text"
+        else
+            lx06_route_play_turn "lx06-$LX06_ROUTE_DIALOG" "$text"
+        fi
+    fi
+    # Leave the slot occupied until the single dialogue finishes. Late or
+    # duplicate FIFO messages then see an empty slot or a different dialogue.
+    rm -f "$pending"
+}
+
+lx06_route_loop() {
+    local event dialog extra ticks
+    local owner=/tmp/native_followup/route.owner
+    setup_native_live_asr || return 1
+    ticks=$(lx06_full_ticks "$$") || return 1
+    [ -n "$ticks" ] && [ ! -e "$owner" ] && [ ! -L "$owner" ] || return 1
+    : > "$EVENT_LOG"
+    mkfifo -m 600 "$EVENT_FIFO" || return 1
+    exec 3<>"$EVENT_FIFO"
+    (umask 077; set -C; printf 'LX06_ROUTE_OWNER_V1 %s %s\n' "$$" "$ticks" > "$owner") || return 1
+    set_state "IDLE"
+    log "[IDLE] 等待原生唤醒词：小爱同学，使用原厂判停和接管通知"
+    while true; do
+        # This BusyBox read only accepts whole seconds. A FIFO write still wakes
+        # the read immediately; the timeout is for a missed notification.
+        if IFS=' ' read -r -t 1 event dialog extra <&3; then
+            if [ "$event" = route ] && [ -n "$dialog" ] && [ -z "$extra" ]; then lx06_route_handle "$dialog"; fi
+        else
+            lx06_route_handle ""
+        fi
+    done
+}
+
 cleanup() {
+    if lx06_full_active; then lx06_full_owner || return 0; fi
+    if lx06_route_events_active; then rm -f /tmp/native_followup/route.owner; fi
     if [ -n "${NATIVE_ASR_LISTEN_PID:-}" ]; then
         kill "$NATIVE_ASR_LISTEN_PID" 2>/dev/null || :
         wait "$NATIVE_ASR_LISTEN_PID" 2>/dev/null || :
@@ -5987,10 +6304,27 @@ cleanup() {
     fi
     resume_native_asr
     rm -f "$EVENT_FIFO" "$BUSY_MARKER"
+    if lx06_full_active; then lx06_full_finish; fi
     if [ -f "$PID_FILE" ] && [ "$(cat "$PID_FILE" 2>/dev/null)" = "$$" ]; then
         rm -f "$PID_FILE"
     fi
 }
+
+if [ "${DEVICE_PROFILE:-}" = lx06_1_94_14_full ]; then
+    for full_dir in /tmp/lx06-full /tmp/lx06-full/runtime /tmp/lx06-full/run; do
+        [ ! -L "$full_dir" ] && [ -d "$full_dir" ] &&
+            [ "$(ls -ldn "$full_dir" | awk '{print $1 " " $3 " " $4}')" = 'drwx------ 0 0' ] || exit 2
+    done
+    [ ! -L /tmp/lx06-full/runtime/lx06_full_profile.sh ] &&
+        [ "$(ls -ln /tmp/lx06-full/runtime/lx06_full_profile.sh | awk '{print $1 " " $2 " " $3 " " $4}')" = '-rw------- 1 0 0' ] || exit 2
+    . /tmp/lx06-full/runtime/lx06_full_profile.sh || exit 2
+    lx06_full_preflight || { printf '%s\n' '[FULL] package authorization failed' >&2; exit 2; }
+    # Protect credentials if startup fails before the main cleanup is installed.
+    trap 'lx06_full_finish' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    lx06_full_start || { printf '%s\n' '[FULL] client ownership initialization failed' >&2; exit 2; }
+fi
 
 case "$1" in
     stop)
@@ -6031,7 +6365,13 @@ case "$1" in
         ;;
 esac
 
-trap cleanup INT TERM EXIT
+if lx06_full_active; then
+    trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+else
+    trap cleanup INT TERM EXIT
+fi
 
 : > "$LOG_FILE"
 exec >> "$LOG_FILE" 2>&1
@@ -6041,6 +6381,7 @@ log "=== native-first + LLM fallback client ==="
 apply_system_defaults
 log "Config: $CONFIG_FILE"
 log "Server: $SERVER"
+log "[LOG-CLOCK] source=wall precision=1s fraction=placeholder monotonic=not_recorded"
 log "Backend: $BACKEND"
 llm_web_init
 latency_init
@@ -6066,6 +6407,8 @@ log "Duplicate suppression: ${SUPPRESS_DUP_SECONDS}s"
 init_native_result_state
 set_state "INIT"
 
+if lx06_route_events_active; then lx06_route_loop; exit "$?"; fi
+
 setup_audio
 led_off
 if should_setup_dsnoop; then
@@ -6075,7 +6418,7 @@ else
     log "[SETUP] 跳过 dsnoop/libxaudio 覆盖: AUDIO_CAPTURE_SETUP=$AUDIO_CAPTURE_SETUP root=$(root_device)"
 fi
 stop_our_assistants
-setup_native_live_asr
+setup_native_live_asr || { lx06_full_active && exit 1; }
 setup_native_pcm_tap
 : > "$EVENT_LOG"
 mkfifo "$EVENT_FIFO" 2>/dev/null || mknod "$EVENT_FIFO" p 2>/dev/null
@@ -6086,11 +6429,11 @@ fi
 set_state "IDLE"
 
 start_aivs_speech_guard
-install_hook
+install_hook || { lx06_full_active && exit 1; }
 start_hook_watchdog
 restart_mipns_single
 
-setup_native_endpoint
+setup_native_endpoint || { lx06_full_active && exit 1; }
 log "[IDLE] 等待原生唤醒词：小爱同学"
 exec 3<>"$EVENT_FIFO"
 while true; do

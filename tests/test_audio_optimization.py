@@ -6,12 +6,14 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from tests.native_protocol_helpers import with_answer_audio_dependencies
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / 'device/native_first_client.sh').read_text()
 
 
 def functions(*names):
+    names = with_answer_audio_dependencies(names)
     return '\n'.join(re.search(r'^' + name + r'\(\) \{.*?^\}', SOURCE, re.M | re.S).group()
                      for name in names)
 

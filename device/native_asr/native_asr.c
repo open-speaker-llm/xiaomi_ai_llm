@@ -192,6 +192,15 @@ size_t speech_message__pack(const void *message, void *out) {
                 memcpy(p,(const void *)(uintptr_t)up[5],sizeof(p));
                 p[3]=1; /* activate_mode = NONWAKEUP */
                 u[5]=(uint32_t)(uintptr_t)p; t[4]=(uint32_t)(uintptr_t)u;
+#ifdef NATIVE_LX06_ROUTE_EVENTS
+                size_t (*packed_size)(const void *)=dlsym(RTLD_NEXT,"speech_message__get_packed_size");
+                if (!packed_size || packed_size(t)!=packed_size(message)) {
+                    s.phase=FAILED;
+                    state_close(fd,&s);
+                    note("NONWAKEUP prepare size rejected seq=%u",s.sequence);
+                    return 0;
+                }
+#endif
                 size_t n=fn(t,out);
                 s.packet_hash=packet_hash(out,n); s.packet_size=(uint32_t)n; s.phase=PREPARED;
                 state_close(fd,&s); note("prepare seq=%u NONWAKEUP bytes=%zu",s.sequence,n); return n;
@@ -316,6 +325,9 @@ int event_to_json(const void *event,void *json) {
 }
 
 #include "failure_gate.h"
+#ifdef NATIVE_LX06_ROUTE_EVENTS
+#include "lx06_route_events.h"
+#endif
 
 static int receive_json(int ok,void *json) {
     if (!ok || role!=2 || !json_ready) return ok;
@@ -326,6 +338,22 @@ static int receive_json(int ok,void *json) {
     const char *ns=string_member(h,"namespace"), *name=string_member(h,"name");
     int result=!strcmp(ns,"SpeechRecognizer") && !strcmp(name,"RecognizeResult");
     if (!tracked(id)) {
+#ifdef NATIVE_LX06_ROUTE_EVENTS
+        if (result) {
+            uint32_t final_ms = now_ms();
+            const void *payload = member(json, "payload"), *final = member(payload, "is_final");
+            if (final && j_type(final) == 5 && j_bool(final)) {
+                const void *results = member(payload, "results");
+                if (results && j_type(results) == 6 && j_size(results) > 0)
+                    lx06_route_offer(id, string_member(j_index(results, 0), "text"), final_ms);
+            }
+        }
+        if (((!strcmp(ns, "SpeechSynthesizer") && (!strcmp(name, "Speak") || !strcmp(name, "SpeakStream"))) ||
+             (!strcmp(ns, "AudioPlayer") && !strcmp(name, "Play"))) && direct_blocks_audio(id)) {
+            note("LX06_ROUTE_NATIVE_SUPPRESSED dialog=%s name=%s", id, name);
+            return 0;
+        }
+#else
         const void *payload=member(json,"payload"), *final=member(payload,"is_final");
         if (result && final && j_type(final)==5 && j_bool(final)) {
             const void *results=member(payload,"results");
@@ -346,6 +374,7 @@ static int receive_json(int ok,void *json) {
             return 0;
         }
         if (speak && failure_block_speak(id,string_member(payload,"text"))) return 0;
+#endif
         return ok;
     }
     int finish=!strcmp(ns,"Dialog") && !strcmp(name,"Finish");
@@ -412,7 +441,7 @@ static void *worker(void *arg) {
         int changed=wake && ivw && ctx && s.mipns_pid!=(uint32_t)getpid();
         if (changed) s.mipns_pid=(uint32_t)getpid();
         if (s.phase!=REQUEST || !active(&s)) { state_close(fd,changed?&s:NULL); pthread_mutex_unlock(&wake_dispatch_lock); continue; }
-        if (!wake || !ivw || !ctx || !alive(s.aivs_pid) || access("/tmp/mipns/mute",F_OK)==0 || access("/tmp/native_first_busy",F_OK)) {
+        if (!wake || !ivw || !ctx || !alive(s.aivs_pid) || access("/tmp/mipns/mute",F_OK)==0 || access(NATIVE_BUSY_FILE,F_OK)) {
             s.phase=FAILED; state_close(fd,&s); pthread_mutex_unlock(&wake_dispatch_lock); continue;
         }
         s.phase=TRIGGERED; state_close(fd,&s);

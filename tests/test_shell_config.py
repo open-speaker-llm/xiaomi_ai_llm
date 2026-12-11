@@ -2,6 +2,7 @@ import os
 import subprocess
 import unittest
 from pathlib import Path
+from tests.native_protocol_helpers import capability_functions
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +46,7 @@ class ShellConfigTest(unittest.TestCase):
         text = (ROOT / 'device/native_first_client.sh').read_text()
         function = re.search(r'^start_aivs_speech_guard\(\) \{.*?^\}', text, re.M | re.S).group()
         for enabled, root_status in [('1', 1), ('0', 0)]:
-            script = (function + '\n' +
+            script = (capability_functions(text) + '\n' + function + '\n' +
                       f'AIVS_GUARD_ENABLED={enabled}; FREEZE_NATIVE_PLAYER_ON_FALLBACK=1; '
                       f'is_system1_root() {{ return {root_status}; }}; '
                       'log() { echo unexpected; }; start_aivs_speech_guard')
@@ -57,7 +58,7 @@ class ShellConfigTest(unittest.TestCase):
         import re
         text = (ROOT / 'device/native_first_client.sh').read_text()
         function = re.search(r'^start_aivs_speech_guard\(\) \{.*?^\}', text, re.M | re.S).group()
-        result = self.run_shell(function + '\n' +
+        result = self.run_shell(capability_functions(text) + '\n' + function + '\n' +
                                 'AIVS_GUARD_ENABLED=1; FREEZE_NATIVE_PLAYER_ON_FALLBACK=1; '
                                 'AIVS_GUARD_BIN=/nonexistent/aivs_guard; '
                                 'is_system1_root() { return 0; }; log() { echo "$*"; }; '
@@ -101,7 +102,7 @@ class ShellConfigTest(unittest.TestCase):
         ]:
             with tempfile.TemporaryDirectory() as d:
                 trace = Path(d) / 'trace'
-                result = self.run_shell(functions + '\n' +
+                result = self.run_shell(capability_functions(text) + '\n' + functions + '\n' +
                     f'trace={shlex.quote(str(trace))}; prior={prior}; NATIVE_DRAIN_MUTED=0; '
                     f'is_system1_root() {{ return {root_status}; }}; ' + '''
 is_native_player_frozen() { return 0; }; is_busy() { return 0; }
@@ -121,7 +122,7 @@ finish_llm_playback
         functions = '\n'.join(re.search(r'^' + name + r'\(\) \{.*?^\}', text, re.M | re.S).group()
                               for name in ('apply_system_defaults', 'prepare_followup_capture',
                                            'start_followup_vad_prearm'))
-        result = self.run_shell(functions + '''
+        result = self.run_shell(capability_functions(text) + '\n' + functions + '''
 is_system1_root() { return 1; }
 FOLLOWUP_ENABLED=1; FOLLOWUP_RECORD_MODE=window; FOLLOWUP_ASR_ENGINE=native
 SYSTEM1_FOLLOWUP_ENABLED=1; SYSTEM1_FOLLOWUP_RECORD_MODE=native_pcm

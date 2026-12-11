@@ -1,6 +1,8 @@
 /* Runs in a separate process on the matching speaker, without touching its
  * microphone, native daemons, production control file or cloud connection. */
+#ifndef CONTROL_DIR
 #define CONTROL_DIR "/tmp/native_followup_unit"
+#endif
 #define NATIVE_BUSY_FILE CONTROL_DIR "/busy"
 #define FAILURE_ARMED_FILE CONTROL_DIR "/armed"
 #include "native_asr.c"
@@ -19,6 +21,7 @@ static void set_state_for_test(unsigned phase,const char *dialog) {
     int fd=open(CONTROL_FILE,O_CREAT|O_TRUNC|O_RDWR|O_NOFOLLOW,0600);
     assert(fd>=0); assert(write(fd,&s,sizeof(s))==sizeof(s)); close(fd);
 }
+#ifndef NATIVE_ASR_JSON_ABI_ONLY
 struct cue_test {
     const char *path,*name;
     int silence,ready,release;
@@ -82,6 +85,7 @@ static void test_wake_cue(void) {
     assert(write(fd,data,sizeof(data))==sizeof(data)); close(fd);
     cue_case(other,"wakeup_tone_raw",TRIGGERED,0,0); assert(unlink(other)==0);
 }
+#endif
 static void test_failure_gate_json(void) {
     int fd=open(FAILURE_POLICY_FILE,O_CREAT|O_WRONLY|O_TRUNC,0600); assert(fd>=0);
     char policy[256]; int n=snprintf(policy,sizeof(policy),"%u\n回答不上|需要再学习\n",(unsigned)getpid());
@@ -228,8 +232,14 @@ int main(void) {
     assert(s.phase==BOUND && !strcmp(s.dialog,"new-native-dialog")); state_close(fd,NULL);
     j_dtor(&instruction);
     test_failure_gate_json();
+#ifndef NATIVE_ASR_JSON_ABI_ONLY
     test_wake_cue();
+#endif
     unlink(CONTROL_FILE); unlink(CONTROL_DIR "/events.log"); assert(rmdir(CONTROL_DIR)==0);
+#ifdef NATIVE_ASR_JSON_ABI_ONLY
+    puts("LX06_JSON_ABI_PASS: JsonCpp lifecycle, real CharReader interposition, ASR-only, dialog isolation, Finish replay, synthetic failure gate; PCM/callbacks not tested");
+#else
     puts("PASS: firmware JsonCpp ABI, ASR-only, duplicate serialization, action isolation, stale results, finish, early failure gate JSON, owned cue PCM isolation (15 cases)");
+#endif
     return 0;
 }

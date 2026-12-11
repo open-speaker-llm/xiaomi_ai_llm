@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <limits.h>
+#include <sys/wait.h>
 
 static volatile sig_atomic_t interrupted;
 static void interrupt_handler(int sig) { (void)sig; interrupted=1; }
@@ -12,7 +13,74 @@ static int positive_number(const char *input,uint32_t *out) {
     *out=(uint32_t)value; return 1;
 }
 
+static int route_ms(const char *input, uint32_t *out) {
+    if (!input || *input < '0' || *input > '9') return 0;
+    char *end;
+    errno = 0;
+    unsigned long long number = strtoull(input, &end, 10);
+    if (errno || *end || number > UINT32_MAX) return 0;
+    *out = (uint32_t)number;
+    return 1;
+}
+
+/* Record only timing and the HTTP status. Verbose curl output can contain the
+ * authorization header, so its other lines stay in this private pipe. */
+static int route_curl(int argc, char **argv) {
+    uint32_t final_ms, event_ms;
+    const char *id = argv[2];
+    if (argc < 8 || !*id || strlen(id) >= 80 ||
+        strspn(id, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != strlen(id) ||
+        !route_ms(argv[3], &final_ms) || !route_ms(argv[4], &event_ms) ||
+        strcmp(argv[5], "curl")) return 2;
+    int output[2];
+    if (pipe(output)) return 1;
+    if (fcntl(output[0], F_SETFD, FD_CLOEXEC) || fcntl(output[1], F_SETFD, FD_CLOEXEC)) {
+        close(output[0]); close(output[1]); return 1;
+    }
+    uint32_t curl_ms = now_ms();
+    pid_t child = fork();
+    if (child < 0) { close(output[0]); close(output[1]); return 1; }
+    if (!child) {
+        close(output[0]);
+        if (dup2(output[1], STDERR_FILENO) < 0) _exit(126);
+        close(output[1]);
+        execvp("curl", &argv[5]);
+        _exit(127);
+    }
+    close(output[1]);
+    FILE *trace = fdopen(output[0], "r");
+    if (trace) {
+        char line[512];
+        int line_start = 1, sent = 0;
+        while (fgets(line, sizeof(line), trace)) {
+            unsigned status;
+            if (line_start && !sent && !strncmp(line, "> POST /chat/completions ", 25)) {
+                uint32_t post_ms = now_ms();
+                fprintf(stderr, "[LX06-ROUTE-POST] dialog=%s final_ms=%u event_ms=%u curl_ms=%u post_ms=%u final_to_event_ms=%u final_to_curl_ms=%u final_to_post_ms=%u\n",
+                        id, final_ms, event_ms, curl_ms, post_ms, event_ms - final_ms,
+                        curl_ms - final_ms, post_ms - final_ms);
+                sent = 1;
+            } else if (line_start && sent && sscanf(line, "< HTTP/%*s %u", &status) == 1 &&
+                       status >= 100 && status <= 599) {
+                fprintf(stderr, "[LX06-ROUTE-HTTP] dialog=%s status=%u\n", id, status);
+            }
+            line_start = strchr(line, '\n') != NULL;
+        }
+        fclose(trace);
+        if (!sent) fprintf(stderr, "[LX06-ROUTE-HTTP] dialog=%s post_observed=0\n", id);
+    } else close(output[0]);
+    int status;
+    pid_t done;
+    do { done = waitpid(child, &status, 0); } while (done < 0 && errno == EINTR);
+    return done == child && WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
+
 int main(int argc,char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "clock-ms")) {
+        printf("%u\n", now_ms());
+        return 0;
+    }
+    if (argc > 2 && !strcmp(argv[1], "route-curl")) return route_curl(argc, argv);
     if (argc==2 && !strcmp(argv[1],"init")) {
         umask(077); if (mkdir(CONTROL_DIR,0700) && errno!=EEXIST) return 1;
         struct control s={.magic=CONTROL_MAGIC,.version=1};

@@ -495,8 +495,23 @@ llm_open_stream() {
     fi
     req=$(llm_build_request "$LLM_WEB_MESSAGES") || return 1
     llm_web_mark llm_req
-    curl -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
-        -H "Authorization: Bearer $LLM_API_KEY" -H 'Content-Type: application/json' -d "$req" 2>/dev/null
+    if [ -n "${LLM_AUTH_HEADER_FILE:-}" ]; then
+        # Optional private credentials transport; legacy callers keep their path.
+        [ ! -L "$LLM_AUTH_HEADER_FILE" ] && [ -f "$LLM_AUTH_HEADER_FILE" ] &&
+            [ "$(ls -ln "$LLM_AUTH_HEADER_FILE" | awk '{print $1 " " $2 " " $3 " " $4}')" = '-rw------- 1 0 0' ] || return 1
+        if [ -n "${LX06_ROUTE_DIALOG:-}" ] && [ -n "${LX06_ROUTE_FINAL_MS:-}" ] &&
+            [ -n "${LX06_ROUTE_EVENT_MS:-}" ]; then
+            "$NATIVE_ASR_CTL" route-curl "$LX06_ROUTE_DIALOG" "$LX06_ROUTE_FINAL_MS" "$LX06_ROUTE_EVENT_MS" \
+                curl -q -v -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
+                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' -d "$req"
+        else
+            curl -q -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
+                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' -d "$req" 2>/dev/null
+        fi
+    else
+        curl -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
+            -H "Authorization: Bearer $LLM_API_KEY" -H 'Content-Type: application/json' -d "$req" 2>/dev/null
+    fi
     rc=$?
     return "$rc"
 }

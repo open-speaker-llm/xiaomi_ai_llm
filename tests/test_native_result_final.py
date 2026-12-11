@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from tests.native_protocol_helpers import capability_functions
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -33,7 +34,7 @@ class NativeResultFinalTest(unittest.TestCase):
             for i, rows in enumerate(snapshots):
                 Path(temp, str(i)).write_text('\n'.join(json.dumps(row, separators=(',', ':'))
                                                         for row in rows) + '\n')
-            code = functions + '\nDIR=' + shlex.quote(temp) + r'''
+            code = capability_functions(source) + '\n' + functions + '\nDIR=' + shlex.quote(temp) + r'''
 NATIVE_AIVS_LAB_RESULT_SYSTEM1=1; AIVS_LAB_LOOKBACK_LINES=40
 AIVS_LAB_INSTRUCTION_LOG=$DIR/instruction; AIVS_LAB_LAST_DIALOG_FILE=$DIR/last
 AIVS_FAILURE_DIALOG=$DIR/failure

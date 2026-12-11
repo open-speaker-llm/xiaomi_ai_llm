@@ -43,6 +43,7 @@
 | 切换模型、选择 TTS、调整会话历史 | [配置参考](reference/configuration.md) |
 | 查看组件状态、停止或重启助手 | [日常操作](runbooks/operations.md) |
 | 只读检查安装和配置，不触发组件操作 | [只读诊断](reference/diagnostics.md) |
+| 查看 LX06 分流、提示音、续听和 S12A 验收范围 | [LX06 与旧机型验证](testing/2026-12-11-lx06-route-regression.md) |
 | 打通 boot0 / boot1 SSH | [boot0 手册](runbooks/boot0-ssh.md) / [boot1 手册](runbooks/boot1-ssh.md) |
 | 系统切换后 SSH 失联、需要维护固件或控制 OTA | [双系统维护](runbooks/owner-maintenance.md) |
 | 构建失败提示 guard / 原生追问 / 首轮判停 / 端侧 TTS | [guard](../device/aivs_guard/README.md) / [native_asr](../device/native_asr/README.md) / [native_endpoint](../device/native_endpoint/README.md) / [ettsc](../device/ettsc/README.md) |
