@@ -4,6 +4,8 @@
 
 适用主线为 S12A 的 boot0/system0 与 boot1/system1。诊断按 `/data/native_first.env` 中的静态配置区分 `native-device`、`native-server` 和 `server`，不把可选组件缺失统一判成故障。配置正常、文件存在或进程存活，均不代表真实对话已通过验收。
 
+LX06 使用分流包管理器查看包状态，再按日志定位识别、接管、播报和追问。[LX06 日常操作](../runbooks/operations.md#lx06-日常操作)
+
 ## 在音箱上运行
 
 开发机进入仓库根目录，使用已经配置好的 `xiaomi` SSH 别名。下面把脚本通过标准输入交给音箱执行，不上传文件：

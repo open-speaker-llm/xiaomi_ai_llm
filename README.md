@@ -3,22 +3,22 @@
 [![GitHub stars](https://img.shields.io/github/stars/open-speaker-llm/xiaomi_ai_llm?style=flat&logo=github)](https://github.com/open-speaker-llm/xiaomi_ai_llm/stargazers)
 [![License: MIT](https://img.shields.io/github/license/open-speaker-llm/xiaomi_ai_llm)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/open-speaker-llm/xiaomi_ai_llm)](https://github.com/open-speaker-llm/xiaomi_ai_llm/commits)
-[![实测机型](https://img.shields.io/badge/实测机型-MDZ--25--DA%20%2F%20S12A-orange)](docs/reference/hardware.md)
+[![实测机型](https://img.shields.io/badge/实测机型-S12A%20%2F%20LX06-orange)](docs/reference/hardware.md)
 [![Bilibili](https://img.shields.io/badge/Bilibili-视频系列-00A1D6?logo=bilibili&logoColor=white)](#视频系列)
 [![YouTube](https://img.shields.io/badge/YouTube-Demo-FF0000?logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=1R8bhbN42KE)
 
 [English](README_en.md) | 简体中文
 
-> **让 老款小米 AI 音箱直连 DeepSeek 等大模型：开灯、天气照旧交给小爱，答不上来的交给大模型，说完还能免唤醒接着追问。**
+> 让小米 AI 音箱直连 DeepSeek。开灯、报时由小爱处理，匹配的开放问题由大模型回答，播完可免唤醒追问。
 
-**一句话定义：** 这是跑在小米 AI 音箱 MDZ-25-DA（系统代号 S12A）上的客户端：开灯、天气等小爱能处理的仍走小爱，开放问题由音箱直连云端大模型，再用在线 EdgeTTS 念出来。大模型不在音箱上运行，断网后不能靠它继续对话。
+音箱上的客户端复用小米的唤醒和识别。转入大模型时，音箱调用云端 API，再用在线 EdgeTTS 播报。
 
 | 项 | 事实 |
 |---|---|
-| 实测型号 | 只有 MDZ-25-DA / S12A |
+| 实测型号 | [S12A（MDZ-25-DA）](docs/getting-started/quickstart.md#s12a-部署) 和 [LX06](docs/getting-started/quickstart.md#lx06-部署)。固件范围见[设备与准备](docs/reference/hardware.md) |
 | 是否离线 | 否。识别、大模型和 EdgeTTS 都在云端；音箱上是客户端 |
-| 是否要电脑常驻 | 音箱直连模型且 `TTS_ENGINE=device` 时不需要。示例配置默认 `TTS_ENGINE=server`，保持默认则 TTS 服务要在线 |
-| 支持的模型 | DeepSeek（默认 `deepseek-flash`）、GLM、Kimi、MiniMax，或其他 OpenAI 兼容接口 |
+| 是否要电脑常驻 | LX06 验证包由音箱直连模型和 TTS。S12A 选用设备端 TTS 时也可直连，保留示例的服务端 TTS 时需对应服务在线 |
+| 模型 | LX06 验证包使用 DeepSeek。S12A 可配置 DeepSeek、GLM、Kimi、MiniMax 或其他 OpenAI 兼容接口 |
 | 许可证 | 本仓库自有代码 [MIT](LICENSE)。不是小米官方产品 |
 
 常见问题：[docs/faq.md](docs/faq.md)（[English](docs/faq_en.md)）。
@@ -38,7 +38,7 @@
 
 [YouTube · Demo](https://www.youtube.com/watch?v=1R8bhbN42KE) — 面向海外观众
 
-> ℹ️ 主分支已支持 DeepSeek **联网搜索**。音箱直连 DeepSeek（`LLM_PIPELINE=native`、`BACKEND=deepseek`）时默认 `LLM_WEB_SEARCH=auto`：先判断问题是否需要实时信息（新闻、价格、营业状态、指定网页等）；需要时调用 DeepSeek 官方 Search/Fetch 接口，回答时说明来源。每轮会多一次判断请求，首声可能略慢；可设 `LLM_WEB_SEARCH=off` 关闭。详见 [联网搜索参考](docs/reference/native-web-search.md)。
+> **S12A 联网搜索**。音箱直连 DeepSeek（`LLM_PIPELINE=native`、`BACKEND=deepseek`）时默认 `LLM_WEB_SEARCH=auto`：先判断问题是否需要实时信息（新闻、价格、营业状态、指定网页等）；需要时调用 DeepSeek 官方 Search/Fetch 接口，回答时说明来源。每轮会多一次判断请求，首声可能略慢；可设 `LLM_WEB_SEARCH=off` 关闭。LX06 验证包采用此设置。见[联网搜索参考](docs/reference/native-web-search.md)。
 
 ### 哪些在音箱上，哪些在云端
 
@@ -49,22 +49,21 @@
 | 大模型（DeepSeek / GLM / Kimi / MiniMax / 任意 OpenAI 兼容接口） | **你配置的云 API**，由音箱直接调用 |
 | 语音合成 EdgeTTS | 微软 Edge 在线 TTS 服务，由音箱直接调用；失败时退回小爱原生 TTS |
 
-不需要中转服务器，也不需要电脑常驻（开发电脑只用来部署和维护）；也不需要额外的小米账号轮询程序。**但它不是离线方案**：模型不在音箱上运行，断网后只剩小爱的原生能力。
+选择音箱直连模型和设备端 TTS 时，电脑只用于部署和维护。日常语音仍依赖小米云、所选模型和在线 TTS。
 
-### 适用范围、难度与工具
+### 实测范围与接入条件
 
 | 项 | 说明 |
 |---|---|
-| 已实测型号 | **小米 AI 音箱 MDZ-25-DA**（系统代号 S12A，Amlogic A113X）。只实测过这一款 |
+| 实测固件 | S12A 的 `1.54.8 / boot0`、`1.76.54 / boot1`。LX06 的 `1.94.14 / boot0`，板号 `3` |
 | 其他型号 | 未测试。外观相似不代表固件和接口相同，命令不能照搬 |
-| 难度 | ★★★★☆：需要拆机、接串口、建立 SSH，可能会改写系统分区；操作失误可能变砖 |
-| 是否焊接 | 不用焊接：主板上有现成的 JST 串口插座 |
-| 硬件工具 | USB-TTL 模块（如 CH340）、SH1.0 转 2.54mm 杜邦 3P 线、十字螺丝刀 |
+| 维护入口 | S12A 有从串口建立 SSH 的步骤。LX06 分流包从已具备 SSH 和恢复入口的设备开始 |
+| 串口和工具 | 按[设备与准备](docs/reference/hardware.md)确认。S12A 实测使用现成串口插座和 USB-TTL，无需焊接 |
 | 软件 | 开发电脑和 SSH 客户端；所选大模型的 API Key；端侧 TTS 要从源码构建的话，还需要 Rust、Zig、cargo-zigbuild |
 | 费用 | 大模型 API 按各平台计费；EdgeTTS 免费 |
 | 当前边界 | 还不能在 LLM 播报中途用语音打断；全天稳定性仍在验证。详见[当前状态](docs/status.md) |
 
-从这里开始：[设备与准备](docs/reference/hardware.md) → [从零接入（串口与 SSH）](docs/getting-started/bringup.md) → [跑通第一轮对话](docs/getting-started/quickstart.md)。
+第一次接入先选机型和固件，再沿对应步骤部署。[上手路线](docs/getting-started/bringup.md)
 
 ### 从 mi-gpt / open-xiaoai 迁移过来？
 
@@ -72,13 +71,15 @@
 
 | 你原来用的是 | 和本项目的主要区别 | 迁移建议 |
 |---|---|---|
-| **mi-gpt**（通过小米账号接口，由电脑或 NAS 运行程序） | 本项目不走账号轮询，客户端直接跑在音箱上，不需要常驻电脑；代价是必须拆机接串口，而且只支持 MDZ-25-DA | 如果你的音箱不是 MDZ-25-DA，或者不想拆机，可以先看仍在维护的 [xiaogpt](https://github.com/yihong0618/xiaogpt)（同样走账号路线） |
-| **open-xiaoai**（刷机接管音频，支持 LX06 / OH2P） | 本项目保留小爱原生识别和家电控制，只把开放问题转给大模型；**目前不支持 LX06 / OH2P** | 只有手上是 MDZ-25-DA 才适用；本项目的 `/data/init.sh` 自启动思路就来自 open-xiaoai |
-| 两者共同点 | 本项目同样支持 OpenAI 兼容接口，原来的 API Key 可以直接写进 `/data/native_first.env` | 配置项对照见[配置参考](docs/reference/configuration.md) |
+| **mi-gpt**（通过小米账号接口，由电脑或 NAS 运行程序） | 本项目的客户端在音箱上运行，复用它的原生语音服务 | 先核对[实测机型与部署前提](docs/reference/hardware.md) |
+| **open-xiaoai**（刷机接管音频，支持 LX06 / OH2P） | 本项目使用原厂收音、识别和家电控制，按规则接入 LLM | LX06 按本项目的[固件检查和分流包步骤](docs/getting-started/quickstart.md#lx06-部署)接入 |
+| 两者共同点 | 本项目同样支持 OpenAI 兼容接口，按机型配置 API 密钥 | 配置项对照见[配置参考](docs/reference/configuration.md) |
 
 想了解三种接入路线的取舍，见[本项目的取舍](docs/concepts/comparison.md)。
 
 ## 用起来是什么样
+
+S12A 和 LX06 都可以在符合路由条件时自动转入 DeepSeek，无需额外口令。S12A 上也可以点名 DeepSeek 直接转入。以下是 S12A 的使用例子。
 
 ```text
 小爱同学，开灯                         → 小米原生执行
@@ -89,11 +90,13 @@
 保持安静                               → 结束追问，回到待机
 ```
 
-连续追问需要安装并启用对应组件。boot1 还可以增加首轮停顿续说：说话中间停顿、卡壳，再轻声补充，音箱会继续收听（停顿保护有时限，见[逐步完善对话](docs/getting-started/conversation.md)）；它按语音活动判停，不判断句意是否完整。
+LX06 可以说“小爱同学，用一句话介绍杭州西湖”。接管时响两声并亮绿灯，播报时是绿色跑马灯。等回答和收尾单声播完后，直接问“那什么时候去最合适”。[LX06 语音验收](docs/getting-started/quickstart.md#lx06-部署)
+
+连续追问需要启用对应组件。S12A `boot1` 还可以增加首轮停顿续说：说话中间停顿、卡壳，再轻声补充，音箱会继续收听（停顿保护有时限，见[逐步完善对话](docs/getting-started/conversation.md)）；它按语音活动判停，不判断句意是否完整。
 
 绿灯状态反馈原本就有；“咚咚”接管提示音、搜索垫话和结束“咚”声来自 2026-11-06 合并的 [PR #17](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17)。接管提示音用于设备端流式 LLM 链路；启用 boot1 实时追问后，结束音播完再进入绿灯常亮的收听窗口，不用唤醒词即可追问。固件自行收音的 `native_multirounds` 模式跳过结束音。开关见[配置参考](docs/reference/configuration.md)：`LLM_ROUTE_BEEP`、`LLM_END_BEEP`、`LLM_WEB_FILLER`（空值关闭垫话）。
 
-新版客户端还提供可选的[追问结束语](docs/reference/configuration.md#用结束语退出追问)：显式启用后，在续听窗口说“结束对话”即可退出。默认关闭；这项源码增强的实机验收仍待执行，具体步骤见[逐轮测试说明](docs/testing/README.md)。
+S12A 客户端还提供可选的[追问结束语](docs/reference/configuration.md#用结束语退出追问)：显式启用后，在续听窗口说“结束对话”即可退出。默认关闭；这项源码增强的实机验收仍待执行，具体步骤见[逐轮测试说明](docs/testing/README.md)。
 
 ## 工作原理
 
@@ -112,7 +115,7 @@ flowchart LR
     F -->|不说话| G["结束，等下次唤醒"]
 ```
 
-图示对应启用提示音与 boot1 实时追问的设备端流式链路。
+图示对应 S12A `boot1` 的设备端流式链路。两款机型的接管与追问差异见[一次对话的完整过程](docs/concepts/native-first.md)。
 
 运行位置和网络依赖见上方「哪些在音箱上，哪些在云端」；可选服务端用于 TTS、联调或回退。
 
@@ -124,9 +127,9 @@ flowchart LR
 
 ## 开始之前，先确认适用范围
 
-目前实测设备是 **MDZ-25-DA / S12A**。安装需要拆机接串口、建立 SSH，并可能修改系统分区；已有主板插座可免焊接，但写入错误仍可能导致无法启动。先阅读[设备与准备](docs/reference/hardware.md)，确认备份和恢复条件，再进入安装步骤。
+先确认型号、ROM、当前启动分区和恢复条件。S12A 可从串口与 SSH 步骤开始。LX06 适配限定为 `1.94.14 / boot0`、板号 `3`，部署需要已有 SSH 与已验证的构建输入。[设备与准备](docs/reference/hardware.md)
 
-核心问答、boot1 上下文追问、首轮本地判停已有实机记录，整机重启和断电冷启动恢复也已核验。全天稳定性、更多噪声与距离条件仍待验证；尚未实现停止 LLM 的播放中语音打断。完整的双系统能力、验收证据和剩余边界统一维护在[当前状态](docs/status.md)。
+LX06 已实测原厂报时、DeepSeek 提示音和灯效、连续两次免唤醒追问及重启恢复。S12A 两个已适配固件也验证了原厂报时、DeepSeek 和追问。各项实测范围与计时见[当前状态](docs/status.md)。
 
 ## 从哪里开始读
 
@@ -134,11 +137,11 @@ flowchart LR
 |---|---|
 | 先确认型号、离线、费用、怎么结束追问 | [常见问题](docs/faq.md)（[English](docs/faq_en.md)） |
 | 想先理解整个项目 | [文档导读](docs/README.md)：按问题逐层展开 |
-| 手里有音箱，还没有 SSH | [从零接入](docs/getting-started/bringup.md)：先取得可靠的维护入口 |
-| SSH 已可用，准备第一次部署 | [跑通第一轮对话](docs/getting-started/quickstart.md) |
+| 手里有音箱，准备确认能否接入 | [从零接入](docs/getting-started/bringup.md) |
+| SSH 已可用，准备第一次部署 | [S12A](docs/getting-started/quickstart.md#s12a-部署) · [LX06](docs/getting-started/quickstart.md#lx06-部署) |
 | 首轮已可用，想增加追问与停顿续说 | [逐步完善对话](docs/getting-started/conversation.md) |
 | 已部署，想维护或排障 | [日常操作](docs/runbooks/operations.md) / [排障](docs/runbooks/troubleshooting.md) |
-| 想先做一次不会重启服务的检查 | [只读诊断](docs/reference/diagnostics.md)：配置、组件、进程与包一致性 |
+| 想先做一次不会重启服务的检查 | [S12A 只读诊断](docs/reference/diagnostics.md) · [LX06 包状态与日志](docs/runbooks/operations.md#lx06-日常操作) |
 | 只需要电脑提供语音合成 | [TTS 专用服务](docs/reference/server.md)：轻量安装，不加载 Whisper 或 LLM SDK |
 | 更新源码后，想知道具体怎么测 | [逐轮实际测试说明](docs/testing/README.md) |
 | 想了解探索过程 | [从串口到原生优先的故事](docs/history/journey.md) |
@@ -154,7 +157,7 @@ flowchart LR
 |---|---|
 | `device/` | 音箱主客户端、原生 ASR、判停、TTS 和播放适配 |
 | `server/` | 可选 FastAPI 服务，入口和接口见[服务端参考](docs/reference/server.md) |
-| `tools/speaker-maintenance/` | 固件补丁、组件安装和维护检查 |
+| `tools/speaker-maintenance/`、`tools/lx06-route/` | S12A 组件维护与 LX06 分流包构建 |
 | `docs/` | 阅读路径、原理、操作、参考与历史证据 |
 | `tests/`、`TESTING.md` | 自动化回归与[实机验收方法](TESTING.md) |
 | `device/native_first.env.example`、`config.yaml` | 设备和服务端的[配置入口](docs/reference/configuration.md) |

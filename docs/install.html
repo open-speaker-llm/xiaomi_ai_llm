@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Language" content="zh-CN">
   <meta name="applicable-device" content="pc,mobile">
-  <title>小爱音箱接入大模型安装准备（MDZ-25-DA / S12A）</title>
-  <meta name="description" content="小爱音箱 MDZ-25-DA（S12A）接入大模型前要拆机、接现成串口，不用焊接。打通 SSH 可能改写系统分区。具体命令以仓库文档为准。">
-  <meta name="keywords" content="小爱音箱安装,小爱音箱刷机,小爱音箱串口,MDZ-25-DA,S12A,DeepSeek,大模型">
+  <title>小爱音箱接入大模型安装准备（S12A 与 LX06）</title>
+  <meta name="description" content="S12A 和 LX06 接入大模型的准备步骤。S12A 可从串口和 SSH 开始，LX06 从已有 SSH 开始试用分流包。">
+  <meta name="keywords" content="小爱音箱安装,小爱音箱刷机,小爱音箱串口,MDZ-25-DA,S12A,LX06,DeepSeek,大模型">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://open-speaker-llm.github.io/xiaomi_ai_llm/install.html">
   <link rel="alternate" hreflang="zh-CN" href="https://open-speaker-llm.github.io/xiaomi_ai_llm/install.html">
   <meta property="og:type" content="article">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:title" content="小爱音箱接入大模型安装准备">
-  <meta property="og:description" content="拆机、现成串口、不用焊接。SSH 尚未打通时要改系统分区。只适用于已实测的 MDZ-25-DA / S12A。">
+  <meta property="og:description" content="按机型核对固件、SSH、运行组件和恢复入口。">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/install.html">
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-news-demo.jpg">
   <link rel="stylesheet" href="site.css">
@@ -35,12 +35,15 @@
   </header>
   <main class="wrap">
     <h1>安装准备</h1>
-    <p class="lead">只适用于已经实测的小米 AI 音箱 MDZ-25-DA（S12A）。本页只列仓库里写明的准备和顺序，分区写入命令以操作手册为准，这里不另写一套。</p>
+    <p class="lead">先查<a href="models.html">实测型号和固件</a>，再走对应的安装路线。</p>
 
-    <h2>开始前确认</h2>
+    <h2>LX06</h2>
+    <p>准备已有 SSH 和恢复入口、DeepSeek API 密钥，以及本机保存的固件接口验证材料和运行组件。先试用临时分流包并验收语音，再核对持久部署的共享运行时和开机入口。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 上手步骤</a></p>
+
+    <h2>S12A 开始前确认</h2>
     <ul>
       <li>音箱是你自己的，或你已经获准改动。</li>
-      <li>型号是 MDZ-25-DA / S12A。其他型号没有测过。</li>
+      <li>型号是 MDZ-25-DA / S12A，固件与所用组件匹配。</li>
       <li>准备十字螺丝刀、USB-TTL（文档举例 CH340）、SH1.0 转 2.54 mm 杜邦 3P 线。</li>
       <li>准备所选大模型的 API 密钥。密钥放在音箱的私有配置里，不要提交进仓库。</li>
       <li>如果要自己编译音箱端 EdgeTTS，开发电脑还需要 Rust、Zig 和 cargo-zigbuild。不编译这一档就可以先不装。</li>
