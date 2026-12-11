@@ -23,7 +23,12 @@ The client runs on S12A (MDZ-25-DA) and LX06 speakers. XiaoAI keeps the wake wor
 
 Common questions: [docs/faq_en.md](docs/faq_en.md) ([中文](docs/faq.md)).
 
-![Same speaker: XiaoAI turns on the light → ask DeepSeek → follow-up without wake word](docs/assets/demo-native-vs-llm.gif)
+## Tested speakers
+
+| S12A voice demo | Inside the LX06 |
+|---|---|
+| ![S12A turns on a light, answers with DeepSeek, and listens for a follow-up](docs/assets/demo-native-vs-llm.gif) | ![Photo of the LX06 speaker interior](docs/assets/lx06-mainboard-in-chassis.jpg) |
+| [S12A setup](docs/getting-started/quickstart.md#s12a-部署) | [LX06 setup](docs/getting-started/quickstart.md#lx06-部署) |
 
 ## Video series
 

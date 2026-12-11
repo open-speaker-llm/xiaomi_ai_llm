@@ -23,7 +23,12 @@
 
 常见问题：[docs/faq.md](docs/faq.md)（[English](docs/faq_en.md)）。
 
-![同一台音箱：小爱开灯 → 问 DeepSeek → 免唤醒追问](docs/assets/demo-native-vs-llm.gif)
+## 实机展示
+
+| S12A 对话演示 | LX06 机内实拍 |
+|---|---|
+| ![S12A 开灯、问 DeepSeek 并免唤醒追问](docs/assets/demo-native-vs-llm.gif) | ![LX06 音箱机内实拍](docs/assets/lx06-mainboard-in-chassis.jpg) |
+| [S12A 上手](docs/getting-started/quickstart.md#s12a-部署) | [LX06 上手](docs/getting-started/quickstart.md#lx06-部署) |
 
 ## 视频系列
 
