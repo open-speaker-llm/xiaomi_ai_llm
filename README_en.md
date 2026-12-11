@@ -15,7 +15,7 @@ The client runs on S12A (MDZ-25-DA) and LX06 speakers. XiaoAI keeps the wake wor
 
 | Item | Fact |
 |---|---|
-| Tested hardware | [S12A (MDZ-25-DA)](docs/getting-started/quickstart.md#s12a-部署) and [LX06](docs/getting-started/quickstart.md#lx06-部署). See [firmware requirements](docs/reference/hardware.md) |
+| Tested hardware | [S12A (MDZ-25-DA)](docs/getting-started/quickstart.md#s12a-部署) and [XiaoAI Speaker Pro (LX06)](docs/getting-started/quickstart.md#lx06-部署). See [firmware requirements](docs/reference/hardware.md) |
 | Offline | No. Recognition, the LLM and EdgeTTS are cloud services; the speaker runs the client |
 | Always-on computer | Not required when the speaker calls the LLM and `TTS_ENGINE=device`. The example config defaults `TTS_ENGINE` to `server`, which needs that service online |
 | Models | The verified LX06 package uses DeepSeek. S12A can use DeepSeek, GLM, Kimi, MiniMax, or another OpenAI-compatible API |
@@ -25,9 +25,9 @@ Common questions: [docs/faq_en.md](docs/faq_en.md) ([中文](docs/faq.md)).
 
 ## Tested speakers
 
-| S12A voice demo | Inside the LX06 |
+| S12A voice demo | Inside the XiaoAI Speaker Pro (LX06) |
 |---|---|
-| ![S12A turns on a light, answers with DeepSeek, and listens for a follow-up](docs/assets/demo-native-vs-llm.gif) | ![Photo of the LX06 speaker interior](docs/assets/lx06-mainboard-in-chassis.jpg) |
+| ![S12A turns on a light, answers with DeepSeek, and listens for a follow-up](docs/assets/demo-native-vs-llm.gif) | ![Photo of the XiaoAI Speaker Pro (LX06) interior](docs/assets/lx06-mainboard-in-chassis.jpg) |
 | [S12A setup](docs/getting-started/quickstart.md#s12a-部署) | [LX06 setup](docs/getting-started/quickstart.md#lx06-部署) |
 
 ## Video series

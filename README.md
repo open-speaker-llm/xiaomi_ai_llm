@@ -15,7 +15,7 @@
 
 | 项 | 事实 |
 |---|---|
-| 实测型号 | [S12A（MDZ-25-DA）](docs/getting-started/quickstart.md#s12a-部署) 和 [LX06](docs/getting-started/quickstart.md#lx06-部署)。固件范围见[设备与准备](docs/reference/hardware.md) |
+| 实测型号 | [S12A（MDZ-25-DA）](docs/getting-started/quickstart.md#s12a-部署) 和 [小爱音箱 Pro（LX06）](docs/getting-started/quickstart.md#lx06-部署)。固件范围见[设备与准备](docs/reference/hardware.md) |
 | 是否离线 | 否。识别、大模型和 EdgeTTS 都在云端；音箱上是客户端 |
 | 是否要电脑常驻 | LX06 验证包由音箱直连模型和 TTS。S12A 选用设备端 TTS 时也可直连，保留示例的服务端 TTS 时需对应服务在线 |
 | 模型 | LX06 验证包使用 DeepSeek。S12A 可配置 DeepSeek、GLM、Kimi、MiniMax 或其他 OpenAI 兼容接口 |
@@ -25,9 +25,9 @@
 
 ## 实机展示
 
-| S12A 对话演示 | LX06 机内实拍 |
+| S12A 对话演示 | 小爱音箱 Pro（LX06） |
 |---|---|
-| ![S12A 开灯、问 DeepSeek 并免唤醒追问](docs/assets/demo-native-vs-llm.gif) | ![LX06 音箱机内实拍](docs/assets/lx06-mainboard-in-chassis.jpg) |
+| ![S12A 开灯、问 DeepSeek 并免唤醒追问](docs/assets/demo-native-vs-llm.gif) | ![小爱音箱 Pro（LX06）机内实拍](docs/assets/lx06-mainboard-in-chassis.jpg) |
 | [S12A 上手](docs/getting-started/quickstart.md#s12a-部署) | [LX06 上手](docs/getting-started/quickstart.md#lx06-部署) |
 
 ## 视频系列
