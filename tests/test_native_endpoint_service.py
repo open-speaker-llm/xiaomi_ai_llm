@@ -1,10 +1,12 @@
 """Daily lifecycle serialization and opt-in client wiring, without a speaker."""
 from pathlib import Path
+from tests.native_protocol_helpers import capability_functions
 import os,re,subprocess,tempfile,time,unittest,shlex
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE=(ROOT/'device/native_first_client.sh').read_text()
 def functions(*names):
-    return '\n'.join(re.search(r'^'+name+r'\(\) \{.*?^\}',SOURCE,re.M|re.S).group() for name in names)
+    body = '\n'.join(re.search(r'^'+name+r'\(\) \{.*?^\}',SOURCE,re.M|re.S).group() for name in names)
+    return capability_functions(SOURCE) + '\n' + body
 class EndpointServiceTest(unittest.TestCase):
     def test_native_event_trace_remains_bounded(self):
         source=(ROOT/'device/native_asr/native_asr.c').read_text()

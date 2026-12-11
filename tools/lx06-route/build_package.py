@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Build the ROM 1.94.14 route package from locally verified inputs."""
+
+import argparse
+import hashlib
+import io
+import json
+import lzma
+import os
+from pathlib import Path
+import stat
+import tarfile
+
+
+ROOT = Path(__file__).resolve().parents[2]
+ABI_RECEIPT_SHA = '537a82396aab8021036563b7e1d42eb5ff9919c17181bb1cf01588dcd92f3629'
+ABI_LOG_SHA = '20aae8457918679321a165b47a25c36e3a2d05e4736e168e47513fabc67fdb80'
+ETTSC_SHA = '4bb4513765a49a9ae656334cc756a223d2ef3fa0f04641ccd887814d25b3ba8c'
+DECODER_SHA = '0fef99d91061c62336d15b251b392d93a79122c3d78a4460539b03cec0f92983'
+COMPONENTS = ('client_supervisor', 'native_asr.so', 'native_asr_ctl')
+SOURCES = {
+    'native_first_client.sh': 'device/native_first_client.sh',
+    'lx06_full_profile.sh': 'device/lib/lx06_full_profile.sh',
+    'common.sh': 'device/lx06_full/common.sh',
+    'native_asr.sh': 'device/lx06_full/native_asr.sh',
+}
+EXECUTABLE = {'native_first_client.sh', 'native_asr_ctl', 'client_supervisor', 'ettsc'}
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read(path):
+    mode = path.lstat()
+    if not stat.S_ISREG(mode.st_mode) or mode.st_nlink != 1:
+        raise ValueError(f'regular file required: {path}')
+    return path.read_bytes()
+
+
+def verified(path, expected):
+    data = read(path)
+    if sha(data) != expected:
+        raise ValueError(f'verified input digest differs: {path}')
+    return data
+
+
+def manifest(files):
+    return ''.join(f'{sha(data)}  {name}\n' for name, data in sorted(files.items())).encode()
+
+
+def archive(files):
+    output = io.BytesIO()
+    if any(Path(name).is_absolute() or '..' in Path(name).parts for name in files):
+        raise ValueError('unsafe package member')
+    directories = sorted({str(parent) for name in files for parent in Path(name).parents if parent != Path('.')})
+    with tarfile.open(fileobj=output, mode='w', format=tarfile.USTAR_FORMAT) as tar:
+        for directory in directories:
+            member = tarfile.TarInfo(directory)
+            member.type = tarfile.DIRTYPE
+            member.mode = 0o700
+            tar.addfile(member)
+        for name, data in sorted(files.items()):
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            member.mode = 0o700 if name in EXECUTABLE else 0o600
+            tar.addfile(member, io.BytesIO(data))
+    filters = [
+        {'id': lzma.FILTER_ARM},
+        {'id': lzma.FILTER_LZMA2, 'preset': 9, 'dict_size': 1024 * 1024},
+    ]
+    return lzma.compress(output.getvalue(), check=lzma.CHECK_CRC32, filters=filters)
+
+
+def compact_inputs(path, ettsc, decoder):
+    core = read(path / 'core.tar.xz')
+    if read(path / 'xzdec') != decoder:
+        raise ValueError('the shared decoder differs from the verified input')
+    with tarfile.open(fileobj=io.BytesIO(core), mode='r:xz') as tar:
+        matches = [member for member in tar.getmembers() if member.name == 'ettsc']
+        if len(matches) != 1 or not matches[0].isreg() or matches[0].size != len(ettsc):
+            raise ValueError('the shared runtime must contain exactly one verified ettsc')
+        with tar.extractfile(matches[0]) as shared_ettsc:
+            if shared_ettsc.read() != ettsc:
+                raise ValueError('the shared ettsc differs from the verified input')
+    return manifest({'core.tar.xz': core, 'xzdec': decoder})
+
+
+def build(args):
+    if args.output.exists() or args.output.is_symlink():
+        raise ValueError('output directory already exists')
+    abi = json.loads(verified(args.abi_receipt, ABI_RECEIPT_SHA))
+    verified(args.abi_log, ABI_LOG_SHA)
+    if abi['json_abi_target'] is not True or abi['evidence_sha256'] != ABI_LOG_SHA:
+        raise ValueError('verified LX06 JSON ABI proof required')
+    ettsc = verified(args.ettsc, ETTSC_SHA)
+    decoder = verified(args.decoder, DECODER_SHA)
+    binaries = {name: read(args.components / name) for name in COMPONENTS}
+    if read(args.components / 'route-components.sha256') != manifest(binaries):
+        raise ValueError('route component digests differ')
+
+    core = {name: read(ROOT / source) for name, source in SOURCES.items()}
+    core.update(binaries)
+    core['ettsc'] = ettsc
+    settings = {
+        'NATIVE_ENDPOINT_ENABLED': '0', 'FOLLOWUP_ENABLED': '1' if args.native_followup else '0',
+        'SYSTEM1_FOLLOWUP_ENABLED': '0', 'AIVS_GUARD_ENABLED': '0', 'AIVS_EARLY_GUARD_ENABLED': '0',
+        'FREEZE_NATIVE_PLAYER_ON_FALLBACK': '0', 'DEVICE_TTS_PERSISTENT': '0',
+        'DEVICE_TTS_EARLY_START': '0', 'DEVICE_TTS_PREWARM': '0', 'LLM_WEB_SEARCH': 'off',
+        'LLM_ROUTE_BEEP': '1' if args.voice_cues else '0',
+        'LLM_END_BEEP': '1' if args.voice_cues and args.native_followup else '0',
+    }
+    profile = read(ROOT / 'device/profiles/lx06-1.94.14-full.env').decode().splitlines()
+    for index, line in enumerate(profile):
+        name = line.partition('=')[0]
+        if name in settings:
+            profile[index] = f'{name}={settings[name]}'
+    core['full.env'] = ('\n'.join(profile) + '\nLX06_ROUTE_EVENTS=1\n').encode()
+    core['capabilities.json'] = (json.dumps({
+        'format': 1, 'mode': 'route-only', 'verified': {'json_abi': True},
+        'native_followup': args.native_followup,
+        'native_library_sha256': sha(core['native_asr.so']),
+    }) + '\n').encode()
+    core['manifest.sha256'] = manifest(core)
+
+    if args.shared_runtime:
+        package = {'shared.sha256': compact_inputs(args.shared_runtime, ettsc, decoder)}
+        del core['ettsc']
+        package_path = b'/data/lx06-route'
+    else:
+        package = {'xzdec': decoder}
+        package_path = b'/tmp/lx06-route-package'
+    package['core.tar.xz'] = archive(core)
+    package['payload.sha256'] = manifest(package)
+    template = read(ROOT / 'device/lx06_full/manager.sh')
+    if template.count(b'@PAYLOAD_SHA@') != 1 or template.count(b'\nPACKAGE=$DATA\n') != 1:
+        raise ValueError('manager template is invalid')
+    template = template.replace(b'@PAYLOAD_SHA@', sha(package['payload.sha256']).encode())
+    package['manager.sh'] = template.replace(b'\nPACKAGE=$DATA\n', b'\nPACKAGE=' + package_path + b'\n')
+    package['install.sha256'] = manifest(package)
+    args.output.mkdir(mode=0o700)
+    for name, data in package.items():
+        mode = 0o700 if name in {'xzdec', 'manager.sh'} else 0o600
+        fd = os.open(args.output / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+        with os.fdopen(fd, 'wb') as output:
+            output.write(data)
+    print(f'LX06 package for {package_path.decode()}: {sum(map(len, package.values()))} bytes')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--components', type=Path, required=True)
+    parser.add_argument('--abi-receipt', type=Path, required=True)
+    parser.add_argument('--abi-log', type=Path, required=True)
+    parser.add_argument('--ettsc', type=Path, required=True)
+    parser.add_argument('--decoder', type=Path, required=True)
+    parser.add_argument('--shared-runtime', type=Path, help='use an existing verified shared runtime for the compact /data package')
+    parser.add_argument('--native-followup', action='store_true')
+    parser.add_argument('--voice-cues', action='store_true')
+    try:
+        build(parser.parse_args())
+    except (OSError, ValueError, tarfile.TarError) as exc:
+        parser.exit(1, f'{exc}\n')
+
+
+if __name__ == '__main__':
+    main()

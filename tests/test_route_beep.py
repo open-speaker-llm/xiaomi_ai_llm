@@ -37,6 +37,7 @@ class RouteBeepTest(unittest.TestCase):
                                                            for row in rows) + '\n')
                 (root / 'clock').write_text('1000\n')
             names = ('handle_wakeup', 'handle_llm_dialog', 'send_text_native',
+                     'lx06_route_play_turn', 'lx06_stream_play_worker',
                      'llm_stream_answer_and_play', 'stream_play_worker', 'freeze_native_player',
                      'is_native_player_frozen', 'native_route_beep_gate', 'native_route_wait_quiet', 'reset_native_result',
                      'get_native_result_aivs_lab', 'endpoint_denial_allows', 'is_unsupported_result',
@@ -121,7 +122,7 @@ timeout() { shift 2; "$@"; }
 apply_llm_master_volume() { : > "$TEST_DIR/master"; }
 monotonic_ms() {
     if [ -f "$TEST_DIR/clock" ]; then cat "$TEST_DIR/clock"; return; fi
-    if [ "$MODE" = builtin_pacing ]; then
+    if [ "$MODE" = builtin_pacing ] || [ "$MODE" = lx06_cues ]; then
         python3 -c 'import time; print(time.monotonic_ns() // 1000000)'
         return
     fi
@@ -238,7 +239,7 @@ llm_aplay() {
     fi
     [ "$(wc -c < "$TEST_DIR/played")" -gt "$before" ] || return 0
     [ -f "$TEST_DIR/master" ] || : > "$TEST_DIR/early"
-    if [ "$MODE" != early_failure ]; then
+    if [ "$MODE" != early_failure ] && [ "$MODE" != lx06_cues ]; then
         [ -f "$PLAYER_FROZEN_MARKER" ] || : > "$TEST_DIR/early"
     fi
     : > "$TEST_DIR/cue_received"
@@ -256,7 +257,16 @@ if command -v route_beep_init >/dev/null; then
     LLM_ROUTE_BEEP_GAIN="${LLM_ROUTE_BEEP_GAIN:-0.5}"
     route_beep_init
 fi
-handle_wakeup 1
+if [ "$MODE" = lx06_cues ]; then
+    LX06_ROUTE_DIALOG=fixture; LX06_ROUTE_FINAL_MS=1000
+    LLM_END_BEEP=1; FOLLOWUP_TIMEOUT=8; NATIVE_ASR_LISTEN_TIMEOUT=20
+    NATIVE_ASR_CTL=stub_asr
+    lx06_route_play_turn session fixture || exit 71
+    wait_native_live_asr || [ "$?" = 124 ] || exit 72
+    [ ! -e "$PLAYER_FROZEN_MARKER" ] || exit 73
+else
+    handle_wakeup 1
+fi
 route_beep_end
 exit 0
 '''
@@ -278,7 +288,7 @@ exit 0
                 expected = ['beep_commit', 'player_spawn', 'player_fifo_open', 'fifo_commit1']
                 self.assertEqual([mark for mark in marks if mark in expected], expected)
                 self.assertEqual((root / 'players').read_text().splitlines(), ['open'])
-            if mode.startswith('s30_5'):
+            if mode.startswith('s30_5') or mode == 'lx06_cues':
                 events = (root / 'events').read_text().splitlines()
                 return played, result.stdout, events
             return played, result.stdout, led
@@ -427,3 +437,12 @@ exit 0
         audio, log, _ = self.run_round('freeze_failed')
         self.assertEqual(audio, b'FFAA')
         self.assertIn('wake→beep=- beep=skipped', log)
+
+    def test_lx06_plays_full_double_cue_and_drains_end_cue_before_native_capture(self):
+        cue = (Path(__file__).resolve().parents[1] / 'asset/route-beep/dongdong_523.pcm').read_bytes()
+        audio, log, events = self.run_round('lx06_cues', asset=cue)
+        self.assertTrue(audio.startswith(cue + b'FFAA'))
+        self.assertEqual(len(audio), len(cue) + 4 + 36000)
+        self.assertIn('[LX06-CUE] route submitted dialog=fixture bytes=62400', log)
+        self.assertLess(log.index('[LX06-CUE] end drained'), log.index('[FOLLOWUP] native live listening'))
+        self.assertEqual(events[-4:], ['end_beep_start', 'end_beep_end', 'green_solid', 'record:20'])
