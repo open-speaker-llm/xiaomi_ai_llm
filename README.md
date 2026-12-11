@@ -141,7 +141,7 @@ LX06 已实测原厂报时、DeepSeek 提示音和灯效、连续两次免唤醒
 | SSH 已可用，准备第一次部署 | [S12A](docs/getting-started/quickstart.md#s12a-部署) · [LX06](docs/getting-started/quickstart.md#lx06-部署) |
 | 首轮已可用，想增加追问与停顿续说 | [逐步完善对话](docs/getting-started/conversation.md) |
 | 已部署，想维护或排障 | [日常操作](docs/runbooks/operations.md) / [排障](docs/runbooks/troubleshooting.md) |
-| 想先做一次不会重启服务的检查 | [只读诊断](docs/reference/diagnostics.md)：配置、组件、进程与包一致性 |
+| 想先做一次不会重启服务的检查 | [S12A 只读诊断](docs/reference/diagnostics.md) · [LX06 包状态与日志](docs/runbooks/operations.md#lx06-日常操作) |
 | 只需要电脑提供语音合成 | [TTS 专用服务](docs/reference/server.md)：轻量安装，不加载 Whisper 或 LLM SDK |
 | 更新源码后，想知道具体怎么测 | [逐轮实际测试说明](docs/testing/README.md) |
 | 想了解探索过程 | [从串口到原生优先的故事](docs/history/journey.md) |

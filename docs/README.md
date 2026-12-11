@@ -41,7 +41,7 @@ S12A 选用服务端时参看[可选服务端](reference/server.md)。已安装 
 | 没响应、失败提示漏音、追问异常、音量或 TTS 问题 | [排障手册](runbooks/troubleshooting.md) |
 | 切换模型、选择 TTS、调整会话历史 | [配置参考](reference/configuration.md) |
 | 查看组件状态、停止或重启助手 | [日常操作](runbooks/operations.md) |
-| 只读检查安装和配置，不触发组件操作 | [只读诊断](reference/diagnostics.md) |
+| 检查当前安装和运行状态 | [S12A 只读诊断](reference/diagnostics.md) / [LX06 包状态与日志](runbooks/operations.md#lx06-日常操作) |
 | 比较 LX06 与 S12A 的分流、判停与追问 | [一次对话的完整过程](concepts/native-first.md) / [能力对照与实测](status.md) |
 | 打通 boot0 / boot1 SSH | [boot0 手册](runbooks/boot0-ssh.md) / [boot1 手册](runbooks/boot1-ssh.md) |
 | 系统切换后 SSH 失联、需要维护固件或控制 OTA | [双系统维护](runbooks/owner-maintenance.md) |
