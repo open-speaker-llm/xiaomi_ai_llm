@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Language" content="zh-CN">
   <meta name="applicable-device" content="pc,mobile">
-  <title>小爱音箱支持型号：只实测 MDZ-25-DA / S12A</title>
-  <meta name="description" content="xiaomi_ai_llm 只在小米 AI 音箱 MDZ-25-DA（系统代号 S12A，Amlogic A113X）上实测。其他小爱音箱型号未测试，命令不能照搬。">
-  <meta name="keywords" content="小爱音箱型号,MDZ-25-DA,S12A,小米AI音箱,小爱同学大模型,DeepSeek">
+  <title>小爱音箱实测型号 · S12A 与 LX06</title>
+  <meta name="description" content="xiaomi_ai_llm 已在 S12A（MDZ-25-DA）和 LX06 的指定固件上实测。按型号选择安装步骤。">
+  <meta name="keywords" content="小爱音箱型号,MDZ-25-DA,S12A,LX06,小米AI音箱,小爱同学大模型,DeepSeek">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://open-speaker-llm.github.io/xiaomi_ai_llm/models.html">
   <link rel="alternate" hreflang="zh-CN" href="https://open-speaker-llm.github.io/xiaomi_ai_llm/models.html">
   <meta property="og:type" content="article">
   <meta property="og:locale" content="zh_CN">
-  <meta property="og:title" content="只实测小米 AI 音箱 MDZ-25-DA / S12A">
-  <meta property="og:description" content="产品型号、系统代号和主板丝印不是同一串字符。其他型号未测试。">
+  <meta property="og:title" content="小爱音箱实测型号 · S12A 与 LX06">
+  <meta property="og:description" content="核对 S12A 与 LX06 的实测固件、启动分区和部署条件。">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/models.html">
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-news-demo.jpg">
   <link rel="stylesheet" href="site.css">
@@ -35,21 +35,17 @@
   </header>
   <main class="wrap">
     <h1>支持型号</h1>
-    <p class="lead">仓库只实测过一款小米 AI 音箱。外观相似的其他型号没有测过，固件和接口不能假定相同。</p>
+    <p class="lead">先核对机型、固件和启动分区，再选择该机型的安装步骤。</p>
     <table>
       <thead>
-        <tr><th>项</th><th>实测值</th></tr>
+        <tr><th>机型</th><th>实测固件</th><th>上手入口</th></tr>
       </thead>
       <tbody>
-        <tr><td>产品型号</td><td>MDZ-25-DA</td></tr>
-        <tr><td>系统 hostname / 内部代号</td><td>S12A</td></tr>
-        <tr><td>主板丝印</td><td><code>DKSND-S12C-ECHO-AB-20180820</code></td></tr>
-        <tr><td>主控</td><td>Amlogic A113X</td></tr>
+        <tr><td>S12A（MDZ-25-DA）</td><td><code>1.54.8 / boot0</code>、<code>1.76.54 / boot1</code></td><td><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md">串口与 SSH</a></td></tr>
+        <tr><td>LX06</td><td><code>1.94.14 / boot0</code>，板号 <code>3</code></td><td><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">从已有 SSH 部署分流包</a></td></tr>
       </tbody>
     </table>
-    <p>丝印、hostname 和产品型号不一致。文档按实测并列，没有把它们收成一个名字。</p>
-    <p>本仓库对 open-xiaoai 的说明里出现过 LX06 / OH2P。那是另一个项目的机型，这个仓库不支持它们。</p>
-    <p>硬件细节和串口位置见 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/hardware.md">设备与准备</a>。安装顺序见 <a href="install.html">安装准备</a>。</p>
+    <p><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/hardware.md">设备与准备</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">能力与实测结果</a> · <a href="install.html">安装准备</a></p>
     <footer>
       <p>自有代码 MIT。不是小米官方的兼容性列表。</p>
     </footer>

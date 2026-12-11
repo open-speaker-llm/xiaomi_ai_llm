@@ -16,18 +16,17 @@
 
 ## 把音箱用起来
 
-按下面的顺序，每完成一层再增加下一层。已经完成的步骤可以跳过。
+先核对[设备与准备](reference/hardware.md)中的机型与固件。按所在阶段找入口。
 
-| 顺序 | 要回答的问题 | 阅读入口 | 完成标志 |
-|---|---|---|---|
-| 1 | 我的音箱是否适用，需要准备什么？ | [设备与准备](reference/hardware.md) | 确认型号、固件、串口与恢复条件 |
-| 2 | 如何取得可靠的维护入口？ | [从零接入](getting-started/bringup.md) | 可以 SSH，具备备份和恢复路径 |
-| 3 | 怎样让它回答第一个问题？ | [跑通第一轮对话](getting-started/quickstart.md) | 原生命令和 LLM 问答分别通过 |
-| 4 | 怎样继续追问，避免首轮提前截断？ | [逐步完善对话](getting-started/conversation.md) | 分别验收追问与首轮判停 |
-| 5 | 断电之后如何自己恢复？ | [配置自启动](runbooks/autostart.md) | 整机重启后无需手动拉起 |
-| 6 | 平时怎样检查、调整和恢复？ | [日常操作](runbooks/operations.md) | 能区分客户端、ASR 和判停的状态 |
+| 阶段 | S12A · MDZ-25-DA | LX06 · `1.94.14` · `boot0` |
+|---|---|---|
+| 确认 SSH 和恢复条件 | [串口与双系统接入](getting-started/bringup.md) | [确认 LX06 的准备条件](getting-started/bringup.md) |
+| 跑通原厂报时和模型问答 | [部署 S12A 客户端](getting-started/quickstart.md#s12a-部署) | [构建并试用 LX06 分流包](getting-started/quickstart.md#lx06-部署) |
+| 验收免唤醒追问 | [逐步完善对话](getting-started/conversation.md) | [逐步完善对话](getting-started/conversation.md) |
+| 整机重启后自动运行 | [S12A 自启动](runbooks/autostart.md) | [LX06 自启动](runbooks/autostart.md#lx06-自启动) |
+| 运行、停止与恢复 | [S12A 日常操作](runbooks/operations.md) | [LX06 日常操作](runbooks/operations.md#lx06-日常操作) |
 
-选用服务端时，再读[可选服务端](reference/server.md)；它不是音箱直连方案的前置步骤。已经安装本地判停包的设备应按[组件整包维护说明](../device/native_endpoint/README.md)操作，不重新照抄首次部署步骤。
+S12A 选用服务端时参看[可选服务端](reference/server.md)。已安装 S12A 本地判停包时，按[组件整包维护说明](../device/native_endpoint/README.md)更新。LX06 的验证包直接使用音箱上的客户端和设备端 TTS。
 
 ## 理解它为什么这样工作
 
@@ -43,7 +42,7 @@
 | 切换模型、选择 TTS、调整会话历史 | [配置参考](reference/configuration.md) |
 | 查看组件状态、停止或重启助手 | [日常操作](runbooks/operations.md) |
 | 只读检查安装和配置，不触发组件操作 | [只读诊断](reference/diagnostics.md) |
-| 查看 LX06 分流、提示音、续听和 S12A 验收范围 | [LX06 与旧机型验证](testing/2026-12-11-lx06-route-regression.md) |
+| 比较 LX06 与 S12A 的分流、判停与追问 | [一次对话的完整过程](concepts/native-first.md) / [能力对照与实测](status.md) |
 | 打通 boot0 / boot1 SSH | [boot0 手册](runbooks/boot0-ssh.md) / [boot1 手册](runbooks/boot1-ssh.md) |
 | 系统切换后 SSH 失联、需要维护固件或控制 OTA | [双系统维护](runbooks/owner-maintenance.md) |
 | 构建失败提示 guard / 原生追问 / 首轮判停 / 端侧 TTS | [guard](../device/aivs_guard/README.md) / [native_asr](../device/native_asr/README.md) / [native_endpoint](../device/native_endpoint/README.md) / [ettsc](../device/ettsc/README.md) |

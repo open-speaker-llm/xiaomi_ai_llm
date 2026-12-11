@@ -159,13 +159,13 @@ def parse(path: Path):
 
 def page(english: bool, intro: str, sections) -> str:
     if english:
-        title = "FAQ: Xiaomi XiaoAI speaker LLM, DeepSeek, MDZ-25-DA"
+        title = "Xiaomi XiaoAI speaker LLM FAQ for S12A and LX06"
         description = (
-            "FAQ for the Xiaomi AI Speaker MDZ-25-DA (S12A): tested model, soldering, "
+            "FAQ for S12A (MDZ-25-DA) and LX06: tested model, soldering, "
             "offline use, an always-on computer, native XiaoAI, switching LLMs, web search, "
             "follow-up exit phrases, cost, and the MIT license."
         )
-        keywords = "Xiaomi XiaoAI speaker LLM,DeepSeek,MDZ-25-DA,S12A,FAQ"
+        keywords = "Xiaomi XiaoAI speaker LLM,DeepSeek,MDZ-25-DA,S12A,LX06,FAQ"
         canonical = SITE + "en/faq.html"
         lang = "en"
         content_language = "en"
@@ -180,12 +180,12 @@ def page(english: bool, intro: str, sections) -> str:
   <link rel="alternate" hreflang="zh-CN" href="{SITE}faq.html">
   <link rel="alternate" hreflang="x-default" href="{SITE}">"""
     else:
-        title = "小爱音箱接入 DeepSeek 常见问题（MDZ-25-DA）"
+        title = "小爱音箱接入 DeepSeek 常见问题（S12A 与 LX06）"
         description = (
-            "小爱音箱接入 DeepSeek 的常见问题：支持型号 MDZ-25-DA / S12A、要不要焊接、"
+            "小爱音箱接入 DeepSeek 的常见问题：支持型号 S12A 与 LX06、要不要焊接、"
             "是否离线、要不要电脑常驻、原生功能、切换大模型、联网搜索、免唤醒追问怎么结束、费用和 MIT 许可证。"
         )
-        keywords = "小爱音箱,小爱音箱接入DeepSeek,常见问题,MDZ-25-DA,S12A,大模型,免唤醒"
+        keywords = "小爱音箱,小爱音箱接入DeepSeek,常见问题,MDZ-25-DA,S12A,LX06,大模型,免唤醒"
         canonical = SITE + "faq.html"
         lang = "zh-CN"
         content_language = "zh-CN"

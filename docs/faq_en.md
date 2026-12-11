@@ -15,19 +15,20 @@ Each answer was checked against the current code and docs. If the repo does not 
 
 ## Which speaker models are supported?
 
-Only one has been tested: the **Xiaomi AI Speaker, product model MDZ-25-DA**. The system hostname and internal codename are **S12A**. The SoC is an Amlogic A113X. The PCB silkscreen reads `DKSND-S12C-ECHO-AB-20180820`, which is not the same string as the product model or the hostname. The docs list all three as measured, and do not collapse them into one name.
+| Tested speaker | Firmware |
+|---|---|
+| S12A (product model MDZ-25-DA) | `boot0` `1.54.8`, `boot1` `1.76.54` |
+| LX06 | `boot0` `1.94.14`, board `3` |
 
-No other model has been tested. A similar case does not mean the firmware or the connector is the same. The commands are not portable.
+Check the model and firmware before choosing the installation path. [Hardware and preparation](reference/hardware.md) · [On-device results](status.md)
 
 <a id="hardware"></a>
 
 ## Do I have to solder or flash the speaker?
 
-No soldering. Open the back cover with a Phillips screwdriver. The board already has a JST UART socket. The cable used in the docs is an **SH1.0 to 2.54 mm Dupont 3-pin** lead. The USB-TTL example is a CH340. Three wires: adapter TX to speaker RX, adapter RX to speaker TX, GND to GND. **115200 8N1**. Do not connect the adapter's 5V or 3.3V pin to the board, and do not trust wire color for TX, RX, and GND. Check the pins with a meter first.
+S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. [S12A bring-up](getting-started/bringup.md)
 
-This is not a flash that replaces the system and takes over the microphone and playback. XiaoAI's own recognition and device control stay in place. If SSH is not already available, a startup script has to be written into the system partition so dropbear starts. The boot0 and boot1 runbooks both modify the matching rootfs; the boot1 runbook records an `mtd` write of `system1`. A bad partition write can leave the device unable to boot. UART stays the recovery path after SSH works. If SSH already works, the docs say not to rewrite the partition just to follow the steps again.
-
-The commands live in those pages, not here: [hardware](reference/hardware.md), [bring-up](getting-started/bringup.md), [boot0 SSH](runbooks/boot0-ssh.md), [boot1 SSH](runbooks/boot1-ssh.md).
+The LX06 route package requires working SSH. Upload the trial package to `/tmp`. The persistent package uses the speaker's existing maintenance entry. [LX06 setup](getting-started/quickstart.md#lx06-部署)
 
 <a id="offline"></a>
 
@@ -42,6 +43,8 @@ The docs say that without a network, only native XiaoAI remains. Optional boot1 
 <a id="always-on"></a>
 
 ## Does a computer or NAS have to stay on?
+
+The verified LX06 package calls DeepSeek and EdgeTTS from the speaker and uses Xiaomi for follow-up recognition. A computer is used for building, uploading, and maintenance. The settings below apply to S12A.
 
 You need a computer to deploy, copy files, and change configuration. You do not necessarily need one for everyday conversation.
 
@@ -61,15 +64,19 @@ The status page says: with on-device TTS and native follow-up, a Mac does not ha
 
 ## Do lights, weather, and the other native features still work?
 
-Yes. That is the main path, called native-first. Lights, weather, time, and volume, when XiaoAI already handles them, still go to XiaoAI. boot0 looks at domain, action, and failure text in the native result. boot1 first checks whether the utterance names the LLM. The default patterns are `DEEPSEEK`, `DeepSeek`, and `deepseek`. Otherwise it waits for XiaoAI's failure prompt and only then sends the turn to the LLM.
+XiaoAI keeps time announcements, lights, and common smart-home commands. Both LX06 and S12A can hand matching open questions to the model after the usual wake word.
 
-boot1 uses text rules. The docs say an unseen failure sentence can be missed, and a similar normal answer can be misread. Not every utterance is guaranteed to route correctly.
+- LX06 checks the final recognition text. It checks common native commands before matching open-question patterns. Unmatched utterances stay with XiaoAI.
+- S12A boot0 uses fields and failure text in the native result.
+- S12A boot1 can hand off automatically on a matching native failure message. Naming DeepSeek also gives a direct route.
 
-During LLM playback you can wake XiaoAI again for device control, and playback continues. That is the behavior described in the docs and the demo. Stopping the LLM answer by voice while it is playing is not implemented.
+S12A has an on-device test for native control during LLM playback. On LX06, a new wake word during follow-up listening returned control to XiaoAI and played a time announcement. [How routing works](concepts/native-first.md) · [On-device results](status.md)
 
 <a id="llm"></a>
 
 ## Which LLMs are supported, how do I switch, and is there web search?
+
+The verified LX06 package uses DeepSeek with automatic web search turned off. The backend and search settings below apply to S12A. [Configuration](reference/configuration.md)
 
 On the direct-from-speaker path, set `BACKEND` in `/data/native_first.env` on the device and restart the client when it is idle. Defaults in the current script:
 
@@ -92,9 +99,11 @@ Web search exists only when the speaker calls the model itself and `BACKEND=deep
 
 ## How do I know the LLM is answering, and when it has finished?
 
+On LX06 with cues enabled, two sounds and a green light signal handoff. The light becomes a green chase during playback. After the complete answer, the native light effect returns and a single sound plays before follow-up listening starts. [On-device results](status.md#已有验证证据)
+
 Green status feedback already existed. [PR #17](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17), merged on 2026-11-06, adds audio cues: with on-device streaming, “dong-dong” and the green takeover light signal routing to the LLM. Web search first says “搜索中，请稍等。” (Searching, please wait). The green light rotates when the first filler or answer audio starts playing.
 
-A single “dong” after the complete answer signals that the turn has finished. With the boot1 real-time follow-up component installed and enabled, listening resumes after the end cue, with a steady green light; you can continue without the wake word. Do not rely on an end cue after playback failure or a new wake interrupting the turn. Firmware-managed `native_multirounds` skips the end cue.
+A single “dong” after the complete answer signals that the turn has finished. With the S12A boot1 real-time follow-up component installed and enabled, listening resumes after the end cue, with a steady green light; you can continue without the wake word. Do not rely on an end cue after playback failure or a new wake interrupting the turn. Firmware-managed `native_multirounds` skips the end cue.
 
 See [configuration](reference/configuration.md) for supported paths and controls: `LLM_ROUTE_BEEP` for the route cue, `LLM_END_BEEP` for the end cue, and `LLM_WEB_FILLER` for the search filler (empty disables it). Suppression of the native “欸” follow-up prompt is separate from the new “dong-dong” cue.
 
@@ -102,15 +111,17 @@ See [configuration](reference/configuration.md) for supported paths and controls
 
 ## Can I ask follow-ups without the wake word, and how does that end?
 
-Yes, but copying the example config is not enough. The matching component has to be installed and enabled. On boot1, after an LLM answer finishes playing, the speaker can listen again without another “小爱同学”, in the same context. The words still come from Xiaomi's cloud. A steady green light means it is ready for the next utterance. Native VAD decides when speech has stopped. After the end cue, real-time follow-up uses `FOLLOWUP_TIMEOUT` (8 seconds by default) as the listening turn’s timeout limit. Native VAD or a session-end event may stop listening earlier; it is not a guaranteed full 8-second wait. Without the end-cue path, `NATIVE_ASR_LISTEN_TIMEOUT` (20 seconds by default) is the whole-turn safety timeout. Staying quiet ends the session.
+LX06 boot0 uses live Xiaomi recognition with the matching package and follow-up enabled. Wait until the end cue finishes before speaking. The deployed LX06 profile enables spoken exit phrases. The S12A example leaves them off. That exit behavior is still pending a dedicated on-device test. [Follow-up setup](getting-started/conversation.md)
 
-boot0 follow-up is a different path: record on the device, then Xiaomi file recognition. The status page lists it as experimental. The boot1 native follow-up component does not transfer onto boot0.
+With the matching component installed and enabled, S12A boot1 can listen again after the answer and keep the same context. The words still come from Xiaomi's cloud. A steady green light means it is ready for the next utterance. Native VAD decides when speech has stopped. After the end cue, real-time follow-up uses `FOLLOWUP_TIMEOUT` (8 seconds by default) as the listening turn’s timeout limit. Native VAD or a session-end event may stop listening earlier; it is not a guaranteed full 8-second wait. Without the end-cue path, `NATIVE_ASR_LISTEN_TIMEOUT` (20 seconds by default) is the whole-turn safety timeout. Staying quiet ends the session.
 
-Spoken exit phrases are off by default. In [`device/native_first_client.sh`](../device/native_first_client.sh), anything other than `FOLLOWUP_EXIT_ENABLED=1` returns immediately. The example config is `0`. After you set it to `1` and restart the client while idle, the session ends only if a follow-up window is already open and the utterance is exactly one of these five:
+S12A boot0 records on the speaker, then sends the audio file to Xiaomi for recognition. A contextual follow-up has passed on-device testing.
+
+When `FOLLOWUP_EXIT_ENABLED=1`, the client ends a follow-up session if you say one of these five phrases by itself.
 
 **结束对话, 退出对话, 停止对话, 不聊了, 退下**
 
-Leading and trailing space is allowed, and so is trailing `。！？.!?`. The same words in the first question are not intercepted. “不要结束对话”, “请结束对话”, and “不要再讲了” are not in the list. The status page says real listening checks for this switch are not finished.
+Leading and trailing space and trailing `。！？.!?` are allowed. The match applies to these phrases during follow-up listening.
 
 Saying “小爱同学” again during follow-up hands the turn back to XiaoAI. Details: [exit phrases](reference/configuration.md#用结束语退出追问).
 
@@ -120,9 +131,9 @@ Saying “小爱同学” again during follow-up hands the turn back to XiaoAI. 
 
 The README names [mi-gpt](https://github.com/idootop/mi-gpt) and [open-xiaoai](https://github.com/idootop/open-xiaoai) as projects this repo learned from, and says both repositories are archived and no longer maintained. [comparison.md](concepts/comparison.md) classifies where each approach attaches. Its notes were collected in 2026-06. It is not a current feature or maintenance review. Check those repositories for their present state.
 
-mi-gpt uses Xiaomi account interfaces, and the program runs on a computer or NAS. This project does not poll an account. The client runs on the speaker, which means opening the case for UART, and only MDZ-25-DA has been tested.
+mi-gpt uses Xiaomi account interfaces, and the program runs on a computer or NAS. This project does not poll an account. The client runs on the speaker. Setup depends on the speaker and its firmware.
 
-In this repo's description, open-xiaoai flashes the speaker and takes over audio. The models named there include LX06 / OH2P. This project leaves XiaoAI recognition and device control on the original path and sends only open questions to the LLM. It does not support LX06 / OH2P. The README says the `/data/init.sh` autostart approach comes from open-xiaoai.
+In this repo's description, open-xiaoai flashes the speaker and takes over audio. The models named there include LX06 / OH2P. This project leaves XiaoAI recognition and device control on the original path and sends only open questions to the LLM. This repository's LX06 setup uses its own route package and verified firmware. [LX06 setup](getting-started/quickstart.md#lx06-部署)
 
 Both can use an OpenAI-compatible API. The difference recorded here is where the software attaches.
 

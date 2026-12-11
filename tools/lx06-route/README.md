@@ -1,10 +1,10 @@
 # LX06 原厂语音分流
 
-适用范围为 LX06、ROM `1.94.14`、板号 `3`、`boot0`。原厂负责唤醒、识别和判停。客户端收到最终识别文本后，将匹配开放问答的请求交给 DeepSeek。报时和家控继续由小米处理。DeepSeek 播完可用原厂收音继续追问。
+本工具用于 LX06 `1.94.14`、板号 `3`、`boot0`。需已有 SSH 和适用于该固件的恢复入口。[开始使用](../../docs/getting-started/quickstart.md#lx06-部署) · [原理与机型差异](../../docs/concepts/native-first.md)
 
 ## 构建
 
-需要 Python 3、Zig 和在本机保存的已验证输入。构建器会核对每份输入的摘要，再生成包内清单。构建过程在主机完成，设备 API 密钥由设备上的客户端读取。
+在开发机上准备 Python 3、Zig 和下表列出的本机输入。仓库提供构建源码和脚本，这四项输入需要从保存在本机的已验证材料取得。构建器会逐项核对摘要，并生成包清单。
 
 | 输入 | 本机文件 |
 | --- | --- |
@@ -29,44 +29,57 @@ python3 tools/lx06-route/build_package.py "$OUTPUT/ram-package" \
   --native-followup --voice-cues
 ```
 
-对于已装有验证过的共享运行时的设备，在同一构建命令中改用新的输出目录，并加上 `--shared-runtime /path/to/verified-shared-runtime`。该目录提供 `core.tar.xz` 和 `xzdec`，对应音箱上 `/data/lx06-full/` 的两份文件。紧凑包使用它们提供 TTS 和解码器。
+上述命令生成临时包。`--native-followup` 开启原厂续听，`--voice-cues` 开启接管提示音。两项都开启时，完整回答播完后会播放收尾单声。
 
-## 临时启动与恢复
+如果设备已有经验证的共享运行时，可以在同一构建命令中把输出目录改为 `"$OUTPUT/compact-package"`，并加上 `--shared-runtime /path/to/verified-shared-runtime`。该目录提供与设备 `/data/lx06-full/` 一致的 `core.tar.xz` 和 `xzdec`。构建器分别核对共享 TTS 和解码器。部署见[持久部署与自启动](../../docs/runbooks/autostart.md#lx06-自启动)。
 
-先确认设备的型号、ROM、板号和启动分区。通过设备已配置的 SSH 连接执行下列检查。
+## 安装前核对
+
+使用已有的 SSH 连接，在音箱上读取设备信息。五项应依次对应 `LX06`、`1.94.14`、`3`、`boot0`、`/dev/mtdblock4 squashfs`，且根分区为只读挂载。
 
 ```sh
 micocfg_model
 uci -c /usr/share/mico get version.version.ROM
 fw_env -g board_id
 fw_env -g boot_part
+awk '$2=="/" { print $1, $3, $4 }' /proc/mounts
 ```
 
-API 密钥单独保存为音箱的 `/data/lx06-full/api_key`，文件权限为 `0600`，目录权限为 `0700`，所有者为 root。测试或发布中提交的是源码和脱敏验收结论。
+管理器启动前会核对包摘要。`MemAvailable` 的启动门槛为 `35000 KiB`，运行门槛为 `12288 KiB`。在音箱先确认原厂语音可用，再安装或更新包。
 
-临时包的设备目录是 `/tmp/lx06-route-package`。在音箱上创建此目录后，从 Mac 将构建目录里的 `core.tar.xz`、`install.sha256`、`manager.sh`、`payload.sha256` 和 `xzdec` 上传进去。`SPEAKER` 和 `SSH_PORT` 使用已核对的设备 SSH 地址和端口。
+## 临时启动与恢复
+
+在开发机上设置 SSH 地址和端口。下面的值是示例。
 
 ```sh
-ssh -p "$SSH_PORT" "$SPEAKER" 'umask 077; mkdir -m 700 /tmp/lx06-route-package'
-scp -O -P "$SSH_PORT" \
-  "$OUTPUT/ram-package/core.tar.xz" "$OUTPUT/ram-package/install.sha256" \
-  "$OUTPUT/ram-package/manager.sh" "$OUTPUT/ram-package/payload.sha256" \
-  "$OUTPUT/ram-package/xzdec" "$SPEAKER:/tmp/lx06-route-package/"
+SPEAKER=root@192.0.2.10
+SSH_PORT=22
+```
+
+首次部署时，在开发机准备只包含 DeepSeek API 密钥的私有文件，文件末尾也省略换行。`KEY_FILE` 指向它的位置。设备上的目录权限应为 `0700`，密钥文件为 `0600`，均由 root 拥有。已配置密钥时可以沿用。
+
+```sh
+KEY_FILE=/path/to/private/deepseek-api-key
+chmod 600 "$KEY_FILE" &&
+  ssh -p "$SSH_PORT" "$SPEAKER" 'umask 077; mkdir -p /data/lx06-full && chmod 700 /data/lx06-full' &&
+  scp -O -p -P "$SSH_PORT" "$KEY_FILE" "$SPEAKER:/data/lx06-full/api_key"
+```
+
+临时包的设备目录是 `/tmp/lx06-route-package`。在开发机执行以下命令。若目录已存在，先核对现有包和状态。已有活动包时，先用它自己的管理脚本停用并确认恢复。
+
+```sh
+ssh -p "$SSH_PORT" "$SPEAKER" 'umask 077; mkdir -m 700 /tmp/lx06-route-package' &&
+  scp -O -p -P "$SSH_PORT" \
+    "$OUTPUT/ram-package/core.tar.xz" "$OUTPUT/ram-package/install.sha256" \
+    "$OUTPUT/ram-package/manager.sh" "$OUTPUT/ram-package/payload.sha256" \
+    "$OUTPUT/ram-package/xzdec" "$SPEAKER:/tmp/lx06-route-package/"
 ```
 
 然后在设备上核对文件、启动和检查状态。
 
 ```sh
-cd /tmp/lx06-route-package
-sha256sum -c install.sha256
-sh manager.sh start
-sh manager.sh status
+cd /tmp/lx06-route-package && sha256sum -c install.sha256 && sh manager.sh start
+sh /tmp/lx06-route-package/manager.sh status
 ```
 
-看到 `FULL_READY` 后再进行语音试验。停用时执行原包的 `sh manager.sh stop`，核对 `/tmp/lx06-full/stopped` 为 `RESTORED`。已有活动包时，先用它自己的管理脚本停止。这样原厂服务能够按原归属恢复。
-
-紧凑包的设备目录是 `/data/lx06-route`。开机启动由设备已有的维护入口调用 `/data/lx06-route/manager.sh boot`。已有自启动配置时，先备份活动包和入口，按该设备的维护流程更新入口中固定的 `manager.sh` 摘要。更新后重启并检查 `FULL_READY`。
-
-## 验收
-
-从报时、开放问答和连续两次追问开始。转 DeepSeek 时亮绿灯并响两声。正文播报时是绿色跑马灯。收尾单声播完后，原厂麦克风再开启追问。静默时应回到待机。[设备与兼容性验证](../../docs/testing/2026-12-11-lx06-route-regression.md)
+`START_REQUESTED` 表示开始启动，等状态返回 `FULL_READY` 再进行[首轮语音验收](../../docs/getting-started/quickstart.md#lx06-部署)。停止、恢复和查看日志按[LX06 日常操作](../../docs/runbooks/operations.md#lx06-日常操作)执行。

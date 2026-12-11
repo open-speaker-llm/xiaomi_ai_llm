@@ -4,9 +4,35 @@
 
 本文用于已经部署的音箱。第一次安装从[快速上手](../getting-started/quickstart.md)进入；参数含义查[配置参考](../reference/configuration.md)，异常症状查[排障手册](troubleshooting.md)。命令使用[统一登录别名](../README.md#文档约定)。
 
+同一台音箱只运行当前机型对应的客户端。LX06 通过分流包管理器维护，S12A 使用设备客户端及已安装的组件管理器。
+
+<a id="lx06-日常操作"></a>
+
+## LX06 日常操作
+
+在音箱 SSH 会话里选实际正在使用的包目录。持久包位于 `/data/lx06-route`，临时包位于 `/tmp/lx06-route-package`。
+
+```sh
+PACKAGE=/data/lx06-route
+sh "$PACKAGE/manager.sh" status
+tail -n 60 /tmp/lx06-full/run/client.log
+```
+
+`FULL_READY` 表示客户端和原生适配已就绪。实际是否能唤醒、播报和追问，用[语音验收](../getting-started/quickstart.md#lx06-部署)确认。需要定位接管时序时，查看同一轮的 `[LX06-ROUTE-RECEIVED]` 和 `[LX06-ROUTE-POST]`。后者记录 `final_to_post_ms`，从原厂最终识别计到 POST 发出。
+
+音箱空闲时，用同一包停止并确认原厂恢复。
+
+```sh
+sh "$PACKAGE/manager.sh" stop && cat /tmp/lx06-full/stopped
+```
+
+看到 `RESTORED` 后做一次原厂报时。若停止失败，保留现场日志，按[LX06 排障](troubleshooting.md#lx06-排障)核对。手动恢复同一包时执行 `sh "$PACKAGE/manager.sh" start`，再检查状态。跨版本或从临时包换到持久包时，按[持久部署与自启动](autostart.md#lx06-自启动)操作。
+
 <a id="2-音箱登录"></a>
 
 ## 先确认现在运行的是什么
+
+以下命令适用于 S12A。
 
 想先检查配置、组件和包一致性，可使用[只读诊断](../reference/diagnostics.md)。它不执行配置或状态管理器，不停止服务；状态输出仅是快照迹象，不能代替下面的组件检查和真人问答。
 
