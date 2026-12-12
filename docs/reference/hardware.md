@@ -6,8 +6,8 @@
 
 | 系统代号 | 已实测固件 | 上手入口 |
 |---|---|---|
-| S12A（产品型号 MDZ-25-DA） | `boot0` `1.54.8`、`boot1` `1.76.54` | [从零接入](../getting-started/bringup.md) |
-| LX06 | `boot0` `1.94.14`、板号 `3`、只读根分区 `/dev/mtdblock4` | [LX06 分流包](../getting-started/quickstart.md#lx06-部署) |
+| 初代小米 AI 音箱（S12A，产品型号 MDZ-25-DA） | `boot0` `1.54.8`、`boot1` `1.76.54` | [从零接入](../getting-started/bringup.md) |
+| 小爱音箱 Pro（LX06） | `boot0` `1.94.14`、板号 `3`、只读根分区 `/dev/mtdblock4` | [LX06 分流包](../getting-started/quickstart.md#lx06-部署) |
 
 ### S12A
 

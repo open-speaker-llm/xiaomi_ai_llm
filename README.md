@@ -9,13 +9,19 @@
 
 [English](README_en.md) | 简体中文
 
-> 让小米 AI 音箱直连 DeepSeek。开灯、报时由小爱处理，匹配的开放问题由大模型回答，播完可免唤醒追问。
+> **继初代小米 AI 音箱（S12A）之后，小爱音箱 Pro（LX06）也能直连 DeepSeek 了。**
 
-音箱上的客户端复用小米的唤醒和识别。转入大模型时，音箱调用云端 API，再用在线 EdgeTTS 播报。
+还是喊“小爱同学”。问时间、开灯，小爱照常处理。说“用一句话介绍杭州西湖”，DeepSeek 自动接话，播完还能接着问。两款音箱遇到符合分流规则的开放问题，都不用额外喊“呼叫 DeepSeek”。
+
+本期实测的 LX06 为 `1.94.14 / boot0`，板号 `3`。部署前需有 SSH 和恢复入口，并自备 DeepSeek API 密钥。
+
+[第 5 期 · 看小爱音箱 Pro 实拍](https://www.bilibili.com/video/BV12eCfzKECQ/) · [核对型号和固件](docs/reference/hardware.md) · [LX06 上手](docs/getting-started/quickstart.md#lx06-部署) · [S12A 上手](docs/getting-started/quickstart.md#s12a-部署)
+
+[![第 5 期 · 从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！](docs/assets/bilibili-lx06.jpg)](https://www.bilibili.com/video/BV12eCfzKECQ/)
 
 | 项 | 事实 |
 |---|---|
-| 实测型号 | [S12A（MDZ-25-DA）](docs/getting-started/quickstart.md#s12a-部署) 和 [LX06](docs/getting-started/quickstart.md#lx06-部署)。固件范围见[设备与准备](docs/reference/hardware.md) |
+| 实测型号 | [S12A（MDZ-25-DA）](docs/getting-started/quickstart.md#s12a-部署) 和 [小爱音箱 Pro（LX06）](docs/getting-started/quickstart.md#lx06-部署)。固件范围见[设备与准备](docs/reference/hardware.md) |
 | 是否离线 | 否。识别、大模型和 EdgeTTS 都在云端；音箱上是客户端 |
 | 是否要电脑常驻 | LX06 验证包由音箱直连模型和 TTS。S12A 选用设备端 TTS 时也可直连，保留示例的服务端 TTS 时需对应服务在线 |
 | 模型 | LX06 验证包使用 DeepSeek。S12A 可配置 DeepSeek、GLM、Kimi、MiniMax 或其他 OpenAI 兼容接口 |
@@ -23,11 +29,14 @@
 
 常见问题：[docs/faq.md](docs/faq.md)（[English](docs/faq_en.md)）。
 
-![同一台音箱：小爱开灯 → 问 DeepSeek → 免唤醒追问](docs/assets/demo-native-vs-llm.gif)
+## 实机展示
+
+| 初代小米 AI 音箱（S12A） | 小爱音箱 Pro（LX06） |
+|:---:|:---:|
+| <img src="docs/assets/demo-native-vs-llm.gif" alt="S12A 开灯、问 DeepSeek 并免唤醒追问" width="162"> | [<img src="docs/assets/lx06-deepseek-green.jpg" alt="小爱音箱 Pro（LX06）切到 DeepSeek 时亮绿灯" width="418">](https://www.bilibili.com/video/BV12eCfzKECQ/) |
+| [S12A 上手](docs/getting-started/quickstart.md#s12a-部署) | [LX06 上手](docs/getting-started/quickstart.md#lx06-部署) |
 
 ## 视频系列
-
-[![第 3 期：让小爱联网搜最新新闻，播到一半喊"开灯"，灯亮了、新闻没停](docs/assets/bilibili-news-demo.jpg)](https://www.bilibili.com/video/BV1bu4u6GEEL/)
 
 | 期数 | 标题 | 讲什么 | 链接 |
 |---|---|---|---|
@@ -35,10 +44,11 @@
 | 2 | 「小爱同学，呼叫 DeepSeek！」老款小爱直连大模型，原理一次讲清 | 原理 | [Bilibili](https://www.bilibili.com/video/BV1Vzja69ELB/) |
 | 3 | 让小爱联网搜最新新闻，播到一半喊"开灯"，灯亮了、新闻没停 | 联网搜新闻、播报中开灯（回声消除） | [Bilibili](https://www.bilibili.com/video/BV1bu4u6GEEL/)（1:40） |
 | 4 | 小爱现在是不是大模型在回答？这次听声音就知道 | 声音提示 | [Bilibili](https://www.bilibili.com/video/BV16W4E6XEtv/)（3:57，已发布 2026-11-07） |
+| 5 | 从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！ | 小爱音箱 Pro（LX06）实拍，原厂报时、开灯和 DeepSeek 问答 | [Bilibili](https://www.bilibili.com/video/BV12eCfzKECQ/)（1:55，已发布 2026-12-12） |
 
 [YouTube · Demo](https://www.youtube.com/watch?v=1R8bhbN42KE) — 面向海外观众
 
-> **S12A 联网搜索**。音箱直连 DeepSeek（`LLM_PIPELINE=native`、`BACKEND=deepseek`）时默认 `LLM_WEB_SEARCH=auto`：先判断问题是否需要实时信息（新闻、价格、营业状态、指定网页等）；需要时调用 DeepSeek 官方 Search/Fetch 接口，回答时说明来源。每轮会多一次判断请求，首声可能略慢；可设 `LLM_WEB_SEARCH=off` 关闭。LX06 验证包采用此设置。见[联网搜索参考](docs/reference/native-web-search.md)。
+> **S12A 联网搜索**。音箱直连 DeepSeek（`LLM_PIPELINE=native`、`BACKEND=deepseek`）时默认 `LLM_WEB_SEARCH=auto`：先判断问题是否需要实时信息（新闻、价格、营业状态、指定网页等）；需要时调用 DeepSeek 官方 Search/Fetch 接口，回答时说明来源。每轮会多一次判断请求，首声可能略慢；可设 `LLM_WEB_SEARCH=off` 关闭。LX06 验证包默认关闭自动联网搜索。见[联网搜索参考](docs/reference/native-web-search.md)。
 
 ### 哪些在音箱上，哪些在云端
 
