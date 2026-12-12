@@ -24,7 +24,7 @@
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
   <meta property="og:image:alt" content="Episode 5 with the white Xiaomi AI Speaker and black XiaoAI Speaker Pro">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="../site.css">
+  <link rel="stylesheet" href="../site.css?v=20261212">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -41,7 +41,7 @@
   }
   </script>
 </head>
-<body>
+<body class="home">
   <header class="top">
     <div class="wrap">
       <p class="brand"><a href="../">xiaomi_ai_llm</a></p>
@@ -56,20 +56,36 @@
     </div>
   </header>
   <main class="wrap">
-    <h1>Xiaomi XiaoAI speaker LLM</h1>
-    <p class="lead">The original Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. XiaoAI handles time checks and lights. DeepSeek answers matching questions without an extra command.</p>
-    <p><a href="https://www.bilibili.com/video/BV12eCfzKECQ/">Watch episode 5 on Bilibili</a> · <a href="../models.html">Check your firmware</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 setup</a> (Chinese)</p>
-    <p class="en">初代小米 AI 音箱（S12A）与小爱音箱 Pro（LX06）均已实测。</p>
+    <h1>DeepSeek on XiaoAI speakers</h1>
+    <p class="lead">The <strong>XiaoAI Speaker Pro (LX06)</strong> now connects directly to DeepSeek, just like the original Xiaomi AI Speaker (S12A).</p>
+    <a class="episode" href="https://www.bilibili.com/video/BV12eCfzKECQ/">
+      <img src="../assets/bilibili-lx06.jpg" width="1920" height="1080" fetchpriority="high"
+           alt="Episode 5, DeepSeek on the original Xiaomi AI Speaker and XiaoAI Speaker Pro">
+      <span>
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="16" fill="currentColor"/>
+          <path d="M12 8l13 8-13 8Z" fill="#1c1917"/>
+        </svg>
+        Bilibili · 1:55
+      </span>
+    </a>
+    <div class="setup-links">
+      <a class="setup" href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 setup</a>
+      <a class="setup" href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">S12A setup</a>
+      <a href="../models.html">Check your model and firmware</a>
+    </div>
+    <p class="setup-note">Both models need SSH access. The Pro also needs a recovery method. <a href="../install.html">Setup requirements</a> and guides are in Chinese.</p>
 
-    <h2>Tested speakers</h2>
+    <h2>See both speakers in action</h2>
+    <p>XiaoAI still turns on the lights and tells the time. Ask XiaoAI to describe West Lake in one sentence and DeepSeek answers without an extra command.</p>
     <div class="device-gallery">
       <figure>
-        <img class="shot" src="../assets/demo-native-vs-llm.gif" alt="S12A turns on a light, answers with DeepSeek, and listens for a follow-up" loading="lazy">
-        <figcaption><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">Original Xiaomi AI Speaker (S12A) setup</a></figcaption>
+        <img class="shot" width="432" height="768" src="../assets/demo-native-vs-llm.gif" alt="S12A turns on a light, answers with DeepSeek, and listens for a follow-up" loading="lazy">
+        <figcaption>S12A · Lights and Q&amp;A</figcaption>
       </figure>
       <figure>
-        <a href="https://www.bilibili.com/video/BV12eCfzKECQ/"><img class="shot" src="../assets/lx06-deepseek-green.jpg" alt="Green light on the XiaoAI Speaker Pro (LX06) during DeepSeek handoff" loading="lazy"></a>
-        <figcaption><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">XiaoAI Speaker Pro (LX06) setup</a> · <a href="https://www.bilibili.com/video/BV12eCfzKECQ/">Watch demo</a></figcaption>
+        <a href="https://www.bilibili.com/video/BV12eCfzKECQ/"><img class="shot" width="900" height="620" src="../assets/lx06-deepseek-green.jpg" alt="Green light on the XiaoAI Speaker Pro (LX06) during DeepSeek handoff" loading="lazy"></a>
+        <figcaption>LX06 · The light turns green when DeepSeek answers.</figcaption>
       </figure>
     </div>
 
@@ -103,7 +119,7 @@
       <li><a href="faq.html">FAQ</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/faq_en.md">docs/faq_en.md</a></li>
       <li><a href="../models.html">Tested hardware</a> (Chinese)</li>
       <li><a href="../install.html">Installation by model</a> (Chinese)</li>
-      <li><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 quickstart</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">On-device results</a> (Chinese)</li>
+      <li><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 quickstart</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">S12A quickstart</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">On-device results</a> (Chinese)</li>
     </ul>
 
     <h2>Code and videos</h2>

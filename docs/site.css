@@ -69,7 +69,80 @@ ul, ol { padding-left: 1.2rem; }
 
 .lead { font-size: 1.08rem; }
 
-.en { color: var(--muted); }
+.home h1 {
+  margin-top: 1.8rem;
+  font-size: clamp(1.45rem, 6.5vw, 2.25rem);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.home .lead:lang(zh) strong { white-space: nowrap; }
+
+@media (max-width: 25rem) {
+  .home nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+  }
+}
+
+.episode {
+  display: block;
+  position: relative;
+  margin: 1.35rem 0 1rem;
+  border-radius: 0.8rem;
+  overflow: hidden;
+  color: #fff;
+  background: #0a0b0e;
+}
+
+.episode img { display: block; width: 100%; height: auto; }
+
+.episode span {
+  position: absolute;
+  bottom: 12%;
+  left: 7%;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  font-size: clamp(0.72rem, 3vw, 1rem);
+  font-weight: 600;
+  text-shadow: 0 1px 4px #000;
+}
+
+.episode svg { width: 2em; height: 2em; color: #ffb665; }
+.episode:hover svg { color: #fff; }
+.home a:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+
+.setup-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.8rem;
+  font-size: 1rem;
+}
+
+.setup-links .setup {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--ink);
+  border-radius: 0.5rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper);
+  text-decoration: none;
+}
+
+.setup-links .setup:first-child { color: var(--paper); background: var(--ink); }
+.setup-links a:last-child { margin-left: auto; }
+.setup-links a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.setup-note { color: var(--muted); font-size: 0.92rem; }
+
+@media (max-width: 38rem) {
+  .setup-links { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .setup-links .setup { padding: 0.6rem 0; text-align: center; font-size: 0.9rem; }
+  .setup-links a:last-child { grid-column: 1 / -1; margin-left: 0; }
+}
 
 table {
   width: 100%;
@@ -99,13 +172,18 @@ img.demo, img.shot {
 
 .device-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  /* Match the heights of the portrait GIF (432×768) and landscape photo (900×620). */
+  grid-template-columns: 31fr 80fr;
   gap: 1rem;
 }
 
 .device-gallery figure { margin: 0; min-width: 0; }
-.device-gallery .shot { aspect-ratio: 16 / 10; object-fit: contain; }
-.device-gallery figcaption { margin-top: 0.4rem; }
+.device-gallery figcaption { margin-top: 0.4rem; font-size: 0.94rem; color: var(--muted); }
+
+@media (max-width: 34rem) {
+  .device-gallery { grid-template-columns: 1fr; text-align: center; }
+  .device-gallery figure:first-child { width: min(100%, 12rem); margin: auto; }
+}
 
 code {
   font-family: "Sarasa Mono SC", "Noto Sans Mono", ui-monospace, monospace;
