@@ -10,6 +10,7 @@
 - 第 2 期：[「小爱同学，呼叫 DeepSeek！」老款小爱直连大模型，原理一次讲清](https://www.bilibili.com/video/BV1Vzja69ELB/)
 - 第 3 期：[让小爱联网搜最新新闻，播到一半喊"开灯"，灯亮了、新闻没停](https://www.bilibili.com/video/BV1bu4u6GEEL/)（1:40）
 - 第 4 期：[小爱现在是不是大模型在回答？这次听声音就知道](https://www.bilibili.com/video/BV16W4E6XEtv/)（3:57，已发布 2026-11-07）
+- 第 5 期 · [从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！](https://www.bilibili.com/video/BV12eCfzKECQ/)（1:55，已发布 2026-12-12）
 
 <a id="models"></a>
 
@@ -17,8 +18,8 @@
 
 | 实测设备 | 固件 |
 |---|---|
-| S12A（产品型号 MDZ-25-DA） | `boot0` `1.54.8`、`boot1` `1.76.54` |
-| LX06 | `boot0` `1.94.14`、板号 `3` |
+| 初代小米 AI 音箱（S12A，产品型号 MDZ-25-DA） | `boot0` `1.54.8`、`boot1` `1.76.54` |
+| 小爱音箱 Pro（LX06） | `boot0` `1.94.14`、板号 `3` |
 
 核对产品型号、系统代号和固件后，再按对应步骤接入。[设备与准备](reference/hardware.md) · [真机验证](status.md)
 

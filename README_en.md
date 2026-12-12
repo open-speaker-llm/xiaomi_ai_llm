@@ -9,15 +9,21 @@
 
 English | [简体中文](README.md)
 
-> **Make an old Xiaomi AI speaker talk to DeepSeek (or any OpenAI-compatible LLM). Lights, weather and volume stay with native XiaoAI; questions it can't answer go to the LLM — and you can keep asking follow-ups without the wake word.**
+> **The original Xiaomi AI Speaker (S12A) and the XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek.**
 
-The client runs on S12A (MDZ-25-DA) and LX06 speakers. XiaoAI keeps the wake word, recognition, and smart-home control. The speaker sends matching open questions to a cloud LLM and plays the answer using online EdgeTTS.
+Say “小爱同学” as usual. XiaoAI handles lights and time checks. Ask for a one-sentence introduction to West Lake and DeepSeek answers without an extra command. The speaker uses Xiaomi's speech recognition and online EdgeTTS.
+
+The LX06 in episode 5 runs `1.94.14 / boot0` on board `3`. You need working SSH, a recovery method and your own DeepSeek API key.
+
+[Watch episode 5 · XiaoAI Speaker Pro](https://www.bilibili.com/video/BV12eCfzKECQ/) · [Check your firmware](docs/reference/hardware.md) · [LX06 setup](docs/getting-started/quickstart.md#lx06-部署) · [S12A setup](docs/getting-started/quickstart.md#s12a-部署)
+
+[![Episode 5 · The original Xiaomi AI Speaker and XiaoAI Speaker Pro with DeepSeek](docs/assets/bilibili-lx06.jpg)](https://www.bilibili.com/video/BV12eCfzKECQ/)
 
 | Item | Fact |
 |---|---|
 | Tested hardware | [S12A (MDZ-25-DA)](docs/getting-started/quickstart.md#s12a-部署) and [XiaoAI Speaker Pro (LX06)](docs/getting-started/quickstart.md#lx06-部署). See [firmware requirements](docs/reference/hardware.md) |
 | Offline | No. Recognition, the LLM and EdgeTTS are cloud services; the speaker runs the client |
-| Always-on computer | Not required when the speaker calls the LLM and `TTS_ENGINE=device`. The example config defaults `TTS_ENGINE` to `server`, which needs that service online |
+| Always-on computer | The verified LX06 package calls DeepSeek and EdgeTTS directly. S12A can do the same with on-device TTS. The S12A example uses `TTS_ENGINE=server`, which requires the TTS server to stay online |
 | Models | The verified LX06 package uses DeepSeek. S12A can use DeepSeek, GLM, Kimi, MiniMax, or another OpenAI-compatible API |
 | License | [MIT](LICENSE) for code written in this repo. Not an official Xiaomi product |
 
@@ -25,14 +31,12 @@ Common questions: [docs/faq_en.md](docs/faq_en.md) ([中文](docs/faq.md)).
 
 ## Tested speakers
 
-| S12A voice demo | XiaoAI Speaker Pro (LX06) |
-|---|---|
-| ![S12A turns on a light, answers with DeepSeek, and listens for a follow-up](docs/assets/demo-native-vs-llm.gif) | ![Green light on the XiaoAI Speaker Pro (LX06) during DeepSeek handoff](docs/assets/lx06-deepseek-green.jpg) |
+| Original Xiaomi AI Speaker (S12A) | XiaoAI Speaker Pro (LX06) |
+|:---:|:---:|
+| <img src="docs/assets/demo-native-vs-llm.gif" alt="S12A turns on a light, answers with DeepSeek, and listens for a follow-up" width="162"> | [<img src="docs/assets/lx06-deepseek-green.jpg" alt="Green light on the XiaoAI Speaker Pro (LX06) during DeepSeek handoff" width="418">](https://www.bilibili.com/video/BV12eCfzKECQ/) |
 | [S12A setup](docs/getting-started/quickstart.md#s12a-部署) | [LX06 setup](docs/getting-started/quickstart.md#lx06-部署) |
 
 ## Video series
-
-[![第 3 期：让小爱联网搜最新新闻，播到一半喊"开灯"，灯亮了、新闻没停](docs/assets/bilibili-news-demo.jpg)](https://www.bilibili.com/video/BV1bu4u6GEEL/)
 
 Bilibili episodes use their original Chinese titles.
 
@@ -42,10 +46,11 @@ Bilibili episodes use their original Chinese titles.
 | 2 | 「小爱同学，呼叫 DeepSeek！」老款小爱直连大模型，原理一次讲清 | How it works | [Bilibili](https://www.bilibili.com/video/BV1Vzja69ELB/) |
 | 3 | 让小爱联网搜最新新闻，播到一半喊"开灯"，灯亮了、新闻没停 | Web news search and light control during playback (echo cancellation) | [Bilibili](https://www.bilibili.com/video/BV1bu4u6GEEL/) (1:40) |
 | 4 | 小爱现在是不是大模型在回答？这次听声音就知道 | Audio cues | [Bilibili](https://www.bilibili.com/video/BV16W4E6XEtv/) (3:57, Published 2026-11-07) |
+| 5 | 从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！ | XiaoAI Speaker Pro (LX06) demo with native light control, time checks and DeepSeek | [Bilibili](https://www.bilibili.com/video/BV12eCfzKECQ/) (1:55, Published 2026-12-12) |
 
 [YouTube · Demo](https://www.youtube.com/watch?v=1R8bhbN42KE) — Native XiaoAI vs. LLM on the same speaker
 
-> **S12A web search.** With the speaker calling DeepSeek directly (`LLM_PIPELINE=native`, `BACKEND=deepseek`), `LLM_WEB_SEARCH=auto` is the default. The speaker first decides whether a question needs live information (news, prices, opening hours, a given web page). If it does, it calls DeepSeek's official Search/Fetch API and names its sources in the answer. This adds a routing request to each LLM turn, so the first audio may come a little later. Set `LLM_WEB_SEARCH=off` to disable it. The verified LX06 package uses this setting. See [docs/reference/native-web-search.md](docs/reference/native-web-search.md).
+> **S12A web search.** With the speaker calling DeepSeek directly (`LLM_PIPELINE=native`, `BACKEND=deepseek`), `LLM_WEB_SEARCH=auto` is the default. The speaker first decides whether a question needs live information (news, prices, opening hours, a given web page). If it does, it calls DeepSeek's official Search/Fetch API and names its sources in the answer. This adds a routing request to each LLM turn, so the first audio may come a little later. Set `LLM_WEB_SEARCH=off` to disable it. The verified LX06 package has automatic web search turned off. See [docs/reference/native-web-search.md](docs/reference/native-web-search.md).
 
 ## What it's like
 
