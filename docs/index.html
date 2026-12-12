@@ -25,7 +25,7 @@
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
   <meta property="og:image:alt" content="第 5 期封面，白色初代小米 AI 音箱和黑色小爱音箱 Pro 并排摆放">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="site.css?v=20261212">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -42,7 +42,7 @@
   }
   </script>
 </head>
-<body>
+<body class="home">
   <header class="top">
     <div class="wrap">
       <p class="brand"><a href="./">小爱音箱与大模型</a></p>
@@ -57,20 +57,36 @@
     </div>
   </header>
   <main class="wrap">
-    <h1>小爱音箱接入 DeepSeek / 大模型</h1>
-    <p class="lead">继初代小米 AI 音箱（S12A）之后，小爱音箱 Pro（LX06）也能直连 DeepSeek 了。还是喊“小爱同学”，问时间、开灯由小爱处理。说“用一句话介绍杭州西湖”，不用点名 DeepSeek。</p>
-    <p><a href="https://www.bilibili.com/video/BV12eCfzKECQ/">第 5 期 · 看小爱音箱 Pro 实拍</a> · <a href="models.html">核对型号和固件</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 上手</a></p>
-    <p class="en">Tested on the original Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06).</p>
+    <h1>让小爱音箱直连 DeepSeek</h1>
+    <p class="lead">继初代小米 AI 音箱（S12A）之后，<strong>小爱音箱 Pro（LX06）</strong>也跑通了。</p>
+    <a class="episode" href="https://www.bilibili.com/video/BV12eCfzKECQ/">
+      <img src="assets/bilibili-lx06.jpg" width="1920" height="1080" fetchpriority="high"
+           alt="第 5 期，初代小米 AI 音箱和小爱音箱 Pro 都接上了 DeepSeek">
+      <span>
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="16" fill="currentColor"/>
+          <path d="M12 8l13 8-13 8Z" fill="#1c1917"/>
+        </svg>
+        B 站实拍 · 1:55
+      </span>
+    </a>
+    <div class="setup-links">
+      <a class="setup" href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">Pro（LX06）上手</a>
+      <a class="setup" href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">初代（S12A）上手</a>
+      <a href="models.html">核对型号和固件</a>
+    </div>
+    <p class="setup-note">请先确认能通过 SSH 登录音箱。Pro 还需要可用的恢复入口。<a href="install.html">查看准备步骤</a></p>
 
     <h2>实机展示</h2>
+    <p>照常喊“小爱同学”。开灯、报时由小爱处理。说“用一句话介绍杭州西湖”，DeepSeek 就会回答，不用额外喊口令。</p>
     <div class="device-gallery">
       <figure>
-        <img class="shot" src="assets/demo-native-vs-llm.gif" alt="S12A 开灯、问 DeepSeek 并免唤醒追问" loading="lazy">
-        <figcaption><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">初代小米 AI 音箱（S12A）上手</a></figcaption>
+        <img class="shot" width="432" height="768" src="assets/demo-native-vs-llm.gif" alt="S12A 开灯、问 DeepSeek 并免唤醒追问" loading="lazy">
+        <figcaption>初代 S12A · 开灯和问答</figcaption>
       </figure>
       <figure>
-        <a href="https://www.bilibili.com/video/BV12eCfzKECQ/"><img class="shot" src="assets/lx06-deepseek-green.jpg" alt="小爱音箱 Pro（LX06）切到 DeepSeek 时亮绿灯" loading="lazy"></a>
-        <figcaption><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">小爱音箱 Pro（LX06）上手</a> · <a href="https://www.bilibili.com/video/BV12eCfzKECQ/">看实拍</a></figcaption>
+        <a href="https://www.bilibili.com/video/BV12eCfzKECQ/"><img class="shot" width="900" height="620" src="assets/lx06-deepseek-green.jpg" alt="小爱音箱 Pro（LX06）切到 DeepSeek 时亮绿灯" loading="lazy"></a>
+        <figcaption>小爱音箱 Pro（LX06）· 切到 DeepSeek 时亮绿灯</figcaption>
       </figure>
     </div>
 
@@ -105,7 +121,7 @@
 
     <h2>安装要做什么</h2>
     <p>S12A 可从串口和 SSH 开始接入。LX06 从已有 SSH 和恢复入口开始试用分流包。</p>
-    <p><a href="install.html">安装准备</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 上手</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">能力与实测结果</a></p>
+    <p><a href="install.html">安装准备</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 上手</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">S12A 上手</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">能力与实测结果</a></p>
 
     <h2>常见问题</h2>
     <ul>
