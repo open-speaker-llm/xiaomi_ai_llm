@@ -10,6 +10,7 @@ Each answer was checked against the current code and docs. If the repo does not 
 - Episode 2: [「小爱同学，呼叫 DeepSeek！」老款小爱直连大模型，原理一次讲清](https://www.bilibili.com/video/BV1Vzja69ELB/)
 - Episode 3: [让小爱联网搜最新新闻，播到一半喊"开灯"，灯亮了、新闻没停](https://www.bilibili.com/video/BV1bu4u6GEEL/) (1:40)
 - Episode 4: [小爱现在是不是大模型在回答？这次听声音就知道](https://www.bilibili.com/video/BV16W4E6XEtv/) (3:57, Published 2026-11-07)
+- Episode 5 · [从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！](https://www.bilibili.com/video/BV12eCfzKECQ/) (1:55, Published 2026-12-12)
 
 <a id="models"></a>
 
@@ -17,8 +18,8 @@ Each answer was checked against the current code and docs. If the repo does not 
 
 | Tested speaker | Firmware |
 |---|---|
-| S12A (product model MDZ-25-DA) | `boot0` `1.54.8`, `boot1` `1.76.54` |
-| LX06 | `boot0` `1.94.14`, board `3` |
+| Original Xiaomi AI Speaker (S12A, MDZ-25-DA) | `boot0` `1.54.8`, `boot1` `1.76.54` |
+| XiaoAI Speaker Pro (LX06) | `boot0` `1.94.14`, board `3` |
 
 Check the model and firmware before choosing the installation path. [Hardware and preparation](reference/hardware.md) · [On-device results](status.md)
 

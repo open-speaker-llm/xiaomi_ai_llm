@@ -1,8 +1,8 @@
 # xiaomi_ai_llm
 
-> 小米 AI 音箱 S12A 和 LX06 上的语音客户端。家控和报时由小爱处理，匹配的开放问题转给云端大模型，在线 EdgeTTS 播报。
+> 初代小米 AI 音箱（S12A）和小爱音箱 Pro（LX06）都能直连 DeepSeek。家控和报时由小爱处理，匹配的开放问题转给云端大模型，在线 EdgeTTS 播报。
 
-> A client on S12A (MDZ-25-DA) and LX06. Native XiaoAI handles smart-home commands and time announcements. The speaker sends matching questions to a cloud LLM and plays the answer with EdgeTTS.
+> The original Xiaomi AI Speaker (S12A, MDZ-25-DA) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. Native XiaoAI handles smart-home commands and time announcements. The speaker sends matching questions to a cloud LLM and plays the answer with EdgeTTS.
 
 本页不列速度或延迟数字。
 
@@ -45,4 +45,5 @@
 - 第 2 期：[「小爱同学，呼叫 DeepSeek！」老款小爱直连大模型，原理一次讲清](https://www.bilibili.com/video/BV1Vzja69ELB/)
 - 第 3 期：[让小爱联网搜最新新闻，播到一半喊"开灯"，灯亮了、新闻没停](https://www.bilibili.com/video/BV1bu4u6GEEL/)（1:40）
 - 第 4 期：[小爱现在是不是大模型在回答？这次听声音就知道](https://www.bilibili.com/video/BV16W4E6XEtv/)（3:57，已发布 2026-11-07）
+- 第 5 期 · [从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！](https://www.bilibili.com/video/BV12eCfzKECQ/)（1:55，已发布 2026-12-12）
 - [YouTube](https://www.youtube.com/watch?v=1R8bhbN42KE)

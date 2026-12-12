@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Language" content="en">
   <meta name="applicable-device" content="pc,mobile">
-  <title>Xiaomi XiaoAI speaker LLM — DeepSeek on MDZ-25-DA</title>
-  <meta name="description" content="A client on S12A (MDZ-25-DA) and LX06. Native XiaoAI keeps lights and weather. Open questions go to a cloud LLM such as DeepSeek, spoken with online EdgeTTS. Not an on-device LLM, and not an official Xiaomi product.">
-  <meta name="keywords" content="Xiaomi XiaoAI speaker LLM,XiaoAI,DeepSeek,MDZ-25-DA,S12A,LX06,Xiaomi AI speaker">
+  <title>DeepSeek on the Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06)</title>
+  <meta name="description" content="The original Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. XiaoAI handles time checks and lights. DeepSeek answers matching questions without an extra command.">
+  <meta name="keywords" content="Xiaomi XiaoAI speaker LLM,XiaoAI Speaker Pro,XiaoAI,DeepSeek,MDZ-25-DA,S12A,LX06,Xiaomi AI speaker">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://open-speaker-llm.github.io/xiaomi_ai_llm/en/">
   <link rel="alternate" hreflang="en" href="https://open-speaker-llm.github.io/xiaomi_ai_llm/en/">
@@ -18,11 +18,11 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="zh_CN">
   <meta property="og:site_name" content="xiaomi_ai_llm">
-  <meta property="og:title" content="Xiaomi XiaoAI speaker LLM">
-  <meta property="og:description" content="Client tested on S12A (MDZ-25-DA) and LX06. Native XiaoAI stays for lights and weather. The LLM and EdgeTTS are cloud services. Not official Xiaomi software.">
+  <meta property="og:title" content="DeepSeek on the Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06)">
+  <meta property="og:description" content="The original Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. XiaoAI handles time checks and lights. DeepSeek answers matching questions without an extra command.">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/en/">
-  <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-news-demo.jpg">
-  <meta property="og:image:alt" content="The same speaker answers with DeepSeek and can still turn on a light">
+  <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
+  <meta property="og:image:alt" content="Episode 5 with the white Xiaomi AI Speaker and black XiaoAI Speaker Pro">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="../site.css">
   <script type="application/ld+json">
@@ -31,11 +31,11 @@
     "@type": "SoftwareSourceCode",
     "@id": "https://open-speaker-llm.github.io/xiaomi_ai_llm/#software",
     "name": "xiaomi_ai_llm",
-    "description": "Client on S12A (MDZ-25-DA) and LX06. Native XiaoAI keeps lights, weather and similar commands. Open questions go to a cloud LLM called by the speaker, then online EdgeTTS. The model does not run on the speaker. Not an official Xiaomi product.",
+    "description": "The original Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. XiaoAI handles time checks and lights. DeepSeek answers matching questions without an extra command.",
     "codeRepository": "https://github.com/open-speaker-llm/xiaomi_ai_llm",
     "url": "https://open-speaker-llm.github.io/xiaomi_ai_llm/",
     "programmingLanguage": ["Shell", "Python", "C", "Rust"],
-    "runtimePlatform": ["Xiaomi AI Speaker MDZ-25-DA (S12A)", "LX06"],
+    "runtimePlatform": ["Xiaomi AI Speaker MDZ-25-DA (S12A)", "XiaoAI Speaker Pro (LX06)"],
     "license": "https://opensource.org/licenses/MIT",
     "author": {"@type": "Organization", "name": "open-speaker-llm"}
   }
@@ -57,26 +57,35 @@
   </header>
   <main class="wrap">
     <h1>Xiaomi XiaoAI speaker LLM</h1>
-    <p class="lead">A client on S12A (MDZ-25-DA) and LX06. Native XiaoAI still handles lights, weather and similar commands. Open questions go to a cloud LLM the speaker calls directly, and online EdgeTTS speaks the answer. The model does not run on the speaker, and the LLM path does not work offline.</p>
-    <p class="en">小米 AI 音箱 S12A 和 LX06 上的客户端。开灯、天气仍走小爱，开放问题直连云端大模型。不是离线方案，也不是小米官方产品。</p>
+    <p class="lead">The original Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. XiaoAI handles time checks and lights. DeepSeek answers matching questions without an extra command.</p>
+    <p><a href="https://www.bilibili.com/video/BV12eCfzKECQ/">Watch episode 5 on Bilibili</a> · <a href="../models.html">Check your firmware</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 setup</a> (Chinese)</p>
+    <p class="en">初代小米 AI 音箱（S12A）与小爱音箱 Pro（LX06）均已实测。</p>
 
-    <h2>Facts from the repo</h2>
+    <h2>Tested speakers</h2>
+    <div class="device-gallery">
+      <figure>
+        <img class="shot" src="../assets/demo-native-vs-llm.gif" alt="S12A turns on a light, answers with DeepSeek, and listens for a follow-up" loading="lazy">
+        <figcaption><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">Original Xiaomi AI Speaker (S12A) setup</a></figcaption>
+      </figure>
+      <figure>
+        <a href="https://www.bilibili.com/video/BV12eCfzKECQ/"><img class="shot" src="../assets/lx06-deepseek-green.jpg" alt="Green light on the XiaoAI Speaker Pro (LX06) during DeepSeek handoff" loading="lazy"></a>
+        <figcaption><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">XiaoAI Speaker Pro (LX06) setup</a> · <a href="https://www.bilibili.com/video/BV12eCfzKECQ/">Watch demo</a></figcaption>
+      </figure>
+    </div>
+
+    <h2>Requirements</h2>
     <table>
       <thead>
-        <tr><th>Item</th><th>What the repo says</th></tr>
+        <tr><th>Item</th><th>Details</th></tr>
       </thead>
       <tbody>
-        <tr><td>Tested speakers</td><td>S12A (MDZ-25-DA) and LX06</td></tr>
+        <tr><td>Tested speakers</td><td>Original Xiaomi AI Speaker (S12A, MDZ-25-DA) and XiaoAI Speaker Pro (LX06)</td></tr>
         <tr><td>Offline</td><td>No. Recognition, the LLM and EdgeTTS are cloud services. The speaker runs the client.</td></tr>
-        <tr><td>Always-on computer</td><td>Not required when the speaker calls the LLM and <code>TTS_ENGINE=device</code>. The example config defaults TTS to <code>server</code>, which needs that service online.</td></tr>
+        <tr><td>Always-on computer</td><td>The verified LX06 package calls DeepSeek and EdgeTTS directly. S12A can do the same with on-device TTS. The S12A example uses <code>TTS_ENGINE=server</code>, which requires the TTS server to stay online.</td></tr>
         <tr><td>LLMs</td><td>The verified LX06 package uses DeepSeek. S12A can be configured for DeepSeek, GLM, Kimi, MiniMax, or another OpenAI-compatible API</td></tr>
         <tr><td>License</td><td>MIT for code written in this repo. Not an official Xiaomi product.</td></tr>
       </tbody>
     </table>
-
-    <h2>S12A demo</h2>
-    <p>The same speaker: XiaoAI turns on a light, DeepSeek answers, then a follow-up without the wake word. Follow-up without the wake word needs its component installed. No timing figures are attached to this clip.</p>
-    <img class="demo" src="../assets/demo-native-vs-llm.gif" alt="Same MDZ-25-DA: native light control, a DeepSeek answer, then a follow-up without the wake word">
 
     <h2>How it works</h2>
     <ol>
@@ -104,6 +113,7 @@
       <li><a href="https://www.bilibili.com/video/BV1Vzja69ELB/">Bilibili episode 2: 「小爱同学，呼叫 DeepSeek！」老款小爱直连大模型，原理一次讲清</a></li>
       <li><a href="https://www.bilibili.com/video/BV1bu4u6GEEL/">Bilibili episode 3: 让小爱联网搜最新新闻，播到一半喊&quot;开灯&quot;，灯亮了、新闻没停</a> (1:40)</li>
       <li><a href="https://www.bilibili.com/video/BV16W4E6XEtv/">Bilibili episode 4: 小爱现在是不是大模型在回答？这次听声音就知道</a> (3:57, Published 2026-11-07)</li>
+      <li><a href="https://www.bilibili.com/video/BV12eCfzKECQ/">Bilibili episode 5 · 从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！</a> (1:55, Published 2026-12-12)</li>
       <li><a href="https://www.youtube.com/watch?v=1R8bhbN42KE">YouTube</a></li>
     </ul>
     <footer>
