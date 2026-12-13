@@ -47,6 +47,20 @@ python3 tools/lx06-route/build_package.py "$OUTPUT/ram-package" \
 
 `--native-followup` 开启原厂续听，`--voice-cues` 开启接管提示音。两项都开启时，完整回答播完后会播放收尾单声。
 
+### 搜索、追问与模型选择
+
+上例默认直连 DeepSeek，关闭自动搜索。需要查新闻或读取指定网页时，把最后一行换成以下内容。
+
+```sh
+  --native-followup --voice-cues --backend deepseek --web-search auto
+```
+
+音箱会先判断是否需要联网。搜索、网页读取和回答可能产生额外用量。关闭搜索时将 `auto` 改为 `off` 并重新构建。首轮和追问均保留原厂判停。
+
+换其他模型时，只保留一个 `--backend`，取值为 `glm`、`kimi` 或 `minimax`。省略 `--web-search auto`。构建器会拒绝不支持的组合。各模型的[密钥文件和实测范围](../../docs/reference/configuration.md#lx06-分流包)不同。
+
+播放结束后，等单声提示音结束再直接追问。单独说“换个话题”或“重新开始”，听到确认语后说新问题。单独说“结束对话”退出追问。[查看验收口令与搜索日志](../../docs/testing/2026-12-13-lx06-parity.md#语音复验)。
+
 ### 从临时试用转为持久部署
 
 先做完[语音验收](../../docs/getting-started/quickstart.md#lx06-验收)。已有经验证的共享运行时和开机维护入口时，复用 `"$OUTPUT/components"`。仅重跑上面 `python3` 开始的构建命令，把输出目录改为 `"$OUTPUT/compact-package"`，并加上 `--shared-runtime /path/to/verified-shared-runtime`。该目录提供与设备 `/data/lx06-full/` 一致的 `core.tar.xz` 和 `xzdec`。构建器分别核对共享 TTS 和解码器。部署见[持久部署与自启动](../../docs/runbooks/autostart.md#lx06-自启动)。
@@ -68,6 +82,8 @@ chmod 600 "$KEY_FILE" &&
   ssh -p "$SSH_PORT" "$SPEAKER" 'umask 077; mkdir -p /data/lx06-full && chmod 700 /data/lx06-full' &&
   scp -O -p -P "$SSH_PORT" "$KEY_FILE" "$SPEAKER:/data/lx06-full/api_key"
 ```
+
+上例用于 DeepSeek。选择其他模型时，同时更换本机的 `KEY_FILE` 和上传目标。例如 Kimi 使用自己的密钥，目标为 `"$SPEAKER:/data/lx06-full/api_key.kimi"`。密钥单独留在设备上，部署包不包含密钥。
 
 临时包的设备目录是 `/tmp/lx06-route-package`。在开发机执行以下命令。若目录已存在，先核对现有包和状态。已有活动包时，先用它自己的管理脚本停用并确认恢复。
 

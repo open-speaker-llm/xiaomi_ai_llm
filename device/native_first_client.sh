@@ -2451,7 +2451,11 @@ end_native_queue_drain() {
 
 finish_llm_playback() {
     [ -z "${ROUTE_BEEP_DIR:-}" ] || route_beep_end
-    if [ "${1:-}" = quiet ]; then
+    if [ -n "${LX06_ROUTE_DIALOG:-}" ]; then
+        # The route never froze the factory player. A second wake may be
+        # speaking now, so do not stop or drain that unrelated dialog.
+        restore_llm_master_volume
+    elif [ "${1:-}" = quiet ]; then
         # The synchronous SDK gate (or ASR-only followup) prevented native
         # audio for this turn from reaching the player in the first place.
         resume_native_player 0
@@ -3227,14 +3231,16 @@ llm_open_stream() {
         # Optional private credentials transport; legacy callers keep their path.
         [ ! -L "$LLM_AUTH_HEADER_FILE" ] && [ -f "$LLM_AUTH_HEADER_FILE" ] &&
             [ "$(ls -ln "$LLM_AUTH_HEADER_FILE" | awk '{print $1 " " $2 " " $3 " " $4}')" = '-rw------- 1 0 0' ] || return 1
+        # Keep grounded prompts (including a whole page) out of argv. The
+        # timing helper forwards stdin to curl without reading the body.
         if [ -n "${LX06_ROUTE_DIALOG:-}" ] && [ -n "${LX06_ROUTE_FINAL_MS:-}" ] &&
             [ -n "${LX06_ROUTE_EVENT_MS:-}" ]; then
-            "$NATIVE_ASR_CTL" route-curl "$LX06_ROUTE_DIALOG" "$LX06_ROUTE_FINAL_MS" "$LX06_ROUTE_EVENT_MS" \
+            printf '%s' "$req" | "$NATIVE_ASR_CTL" route-curl "$LX06_ROUTE_DIALOG" "$LX06_ROUTE_FINAL_MS" "$LX06_ROUTE_EVENT_MS" \
                 curl -q -v -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
-                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' -d "$req"
+                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' --data-binary @-
         else
-            curl -q -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
-                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' -d "$req" 2>/dev/null
+            printf '%s' "$req" | curl -q -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
+                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' --data-binary @- 2>/dev/null
         fi
     else
         curl -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
@@ -4581,7 +4587,8 @@ route_beep_end() {
 }
 
 lx06_route_led_worker() {
-    local dir="$1" dialog="$2" pixel=0 previous effects
+    local dir="$1" dialog="$2" pixel=0 effects
+    local solid=200 head=255 near=128 far=64 solid_rgb head_rgb near_rgb far_rgb
     . "$LX06_FULL_RUNTIME/common.sh" || exit 1
     [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] || exit 0
     full_playback_led_wait_idle "$dialog" "$dir/stop" 1 || exit 0
@@ -4594,14 +4601,28 @@ lx06_route_led_worker() {
         fi
     ' EXIT
     trap 'exit 0' HUP INT TERM
-    full_playback_led_rgb 0x006000 || exit 1
-    log "[LX06-LED] solid green rgb=0,96,0 monotonic_ms=$(monotonic_ms)"
+    # LX06 led_rgb stores green in bits 8..15. Format once, outside the animation.
+    solid_rgb=$(printf '0x00%02x00' "$solid")
+    head_rgb=$(printf '0x00%02x00' "$head")
+    near_rgb=$(printf '0x00%02x00' "$near")
+    far_rgb=$(printf '0x00%02x00' "$far")
+    full_playback_led_rgb "$solid_rgb" || exit 1
+    log "[LX06-LED] solid green rgb=0,$solid,0 monotonic_ms=$(monotonic_ms)"
     while [ ! -e "$dir/playing" ] && [ ! -e "$dir/stop" ]; do sleep 0.08; done
     [ ! -e "$dir/stop" ] || exit 0
     full_playback_led_idle || full_playback_led_wait_idle "$dialog" "$dir/stop" 0 || exit 0
-    full_playback_led_rgb 0 && full_playback_led_pixel "$pixel" 0x006000 || exit 1
-    log "[LX06-LED] green chase rgb=0,96,0 step_ms=80 monotonic_ms=$(monotonic_ms)"
+    full_playback_led_rgb 0 || exit 1
+    local first_frame=1
     while [ ! -e "$dir/stop" ]; do
+        # Clear only the expired tail, then draw both trailing pixels and the head.
+        full_playback_led_pixel "$(((pixel+15)%18))" 0 &&
+            full_playback_led_pixel "$(((pixel+16)%18))" "$far_rgb" &&
+            full_playback_led_pixel "$(((pixel+17)%18))" "$near_rgb" &&
+            full_playback_led_pixel "$pixel" "$head_rgb" || exit 1
+        if [ "$first_frame" = 1 ]; then
+            log "[LX06-LED] green chase rgb=0,$head,0 step_ms=80 trail=$near,$far monotonic_ms=$(monotonic_ms)"
+            first_frame=0
+        fi
         sleep 0.08
         [ ! -e "$dir/stop" ] || exit 0
         if [ "$((pixel % 6))" = 5 ]; then
@@ -4611,9 +4632,7 @@ lx06_route_led_worker() {
                 full_playback_led_rgb 0 || exit 1
             fi
         fi
-        previous=$pixel
         pixel=$(((pixel+1)%18))
-        full_playback_led_pixel "$previous" 0 && full_playback_led_pixel "$pixel" 0x006000 || exit 1
     done
     exit 0
 }
@@ -6193,11 +6212,28 @@ lx06_route_play_turn() {
 
 lx06_route_followup() {
     local session_id="$1" next_text="$2" turn=1
+    local wake_before wake_after wake_file=/tmp/native_followup/physical-wake
     local SUPPRESS_DUP_SECONDS="$SUPPRESS_DUP_SECONDS"
     local LLM_NATIVE_QUEUE_QUIET=1 LLM_END_BEEP_PLAYED=0 LLM_HISTORY_SAVE_PID=""
     CURRENT_SESSION_ID="$session_id"
     NATIVE_DIALOG_HANDED_OFF=0
-    while lx06_route_play_turn "$session_id" "$next_text"; do
+    while :; do
+        wake_before=""
+        if [ -f "$wake_file" ]; then IFS= read -r wake_before < "$wake_file" || :; fi
+        if [ -n "$next_text" ]; then
+            lx06_route_play_turn "$session_id" "$next_text" || break
+        else
+            # A reset prompt is local conversation control, never a model turn.
+            reset_followup_session || { finish_llm_playback quiet; break; }
+            session_id=$CURRENT_SESSION_ID
+            turn=0
+        fi
+        wake_after=""
+        if [ -f "$wake_file" ]; then IFS= read -r wake_after < "$wake_file" || :; fi
+        if [ "$wake_after" != "$wake_before" ]; then
+            log "[LX06-PARALLEL] playback completed, leaving microphone with native wake"
+            break
+        fi
         # The route blocks the firmware's answer, so there is no queued audio
         # to drain before opening the firmware's own next capture.
         LLM_NATIVE_QUEUE_QUIET=1
@@ -6210,6 +6246,10 @@ lx06_route_followup() {
         [ -n "$LX06_ROUTE_DIALOG" ] || break
         LX06_ROUTE_FINAL_MS=""
         LX06_ROUTE_EVENT_MS=""
+        if is_followup_reset_command "$FOLLOWUP_TEXT"; then
+            next_text=""
+            continue
+        fi
         next_text="$FOLLOWUP_TEXT"
         SUPPRESS_DUP_SECONDS=0
         turn=$((turn+1))
@@ -6259,7 +6299,7 @@ lx06_route_loop() {
     : > "$EVENT_LOG"
     mkfifo -m 600 "$EVENT_FIFO" || return 1
     exec 3<>"$EVENT_FIFO"
-    (umask 077; set -C; printf 'LX06_ROUTE_OWNER_V1 %s %s\n' "$$" "$ticks" > "$owner") || return 1
+    (umask 077; set -C; printf 'LX06_ROUTE_OWNER_V2 %s %s %s %s\n' "$$" "$ticks" "$BACKEND" "$LLM_WEB_SEARCH" > "$owner") || return 1
     set_state "IDLE"
     log "[IDLE] 等待原生唤醒词：小爱同学，使用原厂判停和接管通知"
     while true; do

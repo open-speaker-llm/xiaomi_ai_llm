@@ -13,12 +13,15 @@ NATIVE = ROOT / 'device/native_asr'
 
 
 class LX06RouteEventsTest(unittest.TestCase):
-    def test_followup_with_private_auth_does_not_use_first_turn_timing_wrapper(self):
+    def test_private_stream_uses_stdin_and_only_traces_the_first_turn(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             header = root / 'auth.headers'
             header.write_text('Authorization: Bearer synthetic-test-token\n')
             header.chmod(0o600)
+            # A fetched page can push a single argv item past Linux's limit.
+            body = b'{"content":"' + b'page content ' * 12000 + b'"}'
+            (root / 'request').write_bytes(body)
             native_web = shlex.quote(str(ROOT / 'device/lib/native_web.sh'))
             script = '. ' + native_web + '\n' + r'''
 LLM_AUTH_HEADER_FILE="$FIX/auth.headers"
@@ -34,9 +37,15 @@ llm_web_init() { :; }
 llm_web_enrich() { LLM_WEB_MESSAGES="$1"; }
 llm_web_left_ms() { echo 0; }
 llm_web_mark() { :; }
-llm_build_request() { echo '{}'; }
-trace_curl() { printf 'traced:%s:%s:%s\n' "$2" "$3" "$4"; }
-curl() { printf 'plain\n'; }
+llm_build_request() { cat "$FIX/request"; }
+read_request() {
+    case " $* " in *"page content"*|*"synthetic-test-token"*) return 2;; esac
+    case " $* " in *" --data-binary @- "*) ;; *) return 3;; esac
+    case " $* " in *" -H @$LLM_AUTH_HEADER_FILE "*) ;; *) return 4;; esac
+    cmp - "$FIX/request"
+}
+trace_curl() { read_request "$@" && printf 'traced:%s:%s:%s\n' "$2" "$3" "$4"; }
+curl() { read_request "$@" && printf 'plain\n'; }
 LX06_ROUTE_FINAL_MS=1000
 LX06_ROUTE_EVENT_MS=1005
 llm_open_stream '[]' || exit 1
@@ -66,8 +75,29 @@ int main(void) {
         "为什么客厅灯关不掉", "关灯，然后解释为什么天空是蓝色的", "客厅灯开了吗", "调高一点"};
     const char *open[] = {"为什么天空是蓝色的", "为什么灯泡会发热", "比较电磁炉和燃气灶",
         "帮我写一句提醒大家关灯的话", "用一句话解释为什么海水是咸的"};
-    for (size_t i = 0; i < ROUTE_COUNT(native); i++) assert(!lx06_open_question(native[i]));
-    for (size_t i = 0; i < ROUTE_COUNT(open); i++) assert(lx06_open_question(open[i]));
+    for (size_t i = 0; i < ROUTE_COUNT(native); i++) assert(lx06_classify(native[i], "deepseek", 1) == STOCK);
+    for (size_t i = 0; i < ROUTE_COUNT(open); i++) assert(lx06_classify(open[i], "deepseek", 1) == OPEN);
+    assert(lx06_classify("呼叫 DeepSeek", "deepseek", 1) == NAMED);
+    assert(lx06_classify("小爱同学，问问DeepSeek，介绍西湖", "deepseek", 1) == NAMED);
+    assert(lx06_classify("DeepSeek查一下最新消息", "deepseek", 1) == NAMED);
+    assert(lx06_classify("调高 DeepSeek 的音量", "deepseek", 1) == STOCK);
+    assert(lx06_classify("问问DeepSeek，开灯", "deepseek", 1) == STOCK);
+    assert(lx06_classify("DeepSeek音箱关灯", "deepseek", 1) == STOCK);
+    assert(lx06_classify("问问DeepSeek，介绍西湖", "glm", 0) == STOCK);
+    assert(lx06_classify("呼叫Kimi，给我讲故事", "kimi", 0) == NAMED);
+    assert(lx06_classify("最近三天有什么AI新闻", "deepseek", 1) == WEB);
+    assert(lx06_classify("小爱同学，帮我搜一下最近三天的 AI 新闻，只说一条，带上日期和来源。", "deepseek", 1) == WEB);
+    assert(lx06_classify("小爱同学，介绍一下杭州西湖，讲三十秒。", "deepseek", 1) == OPEN);
+    assert(lx06_classify("小爱同学，打开台灯。", "deepseek", 1) == STOCK);
+    assert(lx06_classify("小爱同学，问问 DeepSeek，用一句话介绍西湖。", "deepseek", 1) == NAMED);
+    assert(lx06_classify("最近三天有什么AI新闻", "deepseek", 0) == STOCK);
+    assert(lx06_classify("播放今天的新闻", "deepseek", 1) == STOCK);
+    assert(lx06_classify("听新闻", "deepseek", 1) == STOCK);
+    assert(lx06_classify("请问 DeepSeek 解释一下月食", "deepseek", 1) == NAMED);
+    assert(lx06_classify("帮我查一下天气", "deepseek", 1) == STOCK);
+    assert(lx06_classify("帮我查一下最新的电影票房", "deepseek", 1) == WEB);
+    assert(lx06_classify("读一下网页https://example.com", "deepseek", 1) == WEB);
+    assert(lx06_classify("西湖边几月赏荷", "deepseek", 1) == WATCH_FAILURE);
 }
 ''')
             binary = Path(temp) / 'intent'
@@ -125,6 +155,7 @@ log() { printf '%s\n' "$*"; }
 set_state() { printf 'state:%s\n' "$1"; }
 clear_busy() { printf 'busy:cleared\n'; }
 is_followup_exit_command() { return 1; }
+is_followup_reset_command() { return 1; }
 send_text_and_play() {
     printf 'played:%s:%s:%s:%s\n' "$1" "$2" "$LX06_ROUTE_DIALOG" "$LX06_ROUTE_FINAL_MS"
     [ "$1" = "$CURRENT_SESSION_ID" ] && [ "$3" = normal ] && [ "$1" != failed ]
@@ -168,7 +199,8 @@ lx06_route_followup failed 介绍杭州西湖
                 (root / 'effect').write_text('2\n')
                 (root / 'event.log').write_text('selected-dialog\n')
                 source = common.replace('/tmp/lx06-full', temp).replace('/tmp/silent.flag', temp + '/silent.flag')
-                source = source.replace('/sys/devices/i2c-0/0-003a/led_rgb', temp + '/rgb')
+                # Keep the complete write sequence so we can reconstruct each frame.
+                source = source.replace('> /sys/devices/i2c-0/0-003a/led_rgb', '>> ' + temp + '/rgb')
                 source = source.replace('/tmp/mico_aivs_lab/event.log', temp + '/event.log')
                 source = source.replace(' 1 0 0"', f' 1 {os.getuid()} {os.getgid()}"')
                 (root / 'runtime/common.sh').write_text(source)
@@ -191,14 +223,21 @@ llm_aplay() {
     for audio do :; done
     cat "$audio" > "$FIX/played"
     attempt=0
-    until grep -Eq '^([1-9]|1[0-6]) 0x006000$' "$FIX/rgb"; do
+    until grep -qx '2 0x00ff00' "$FIX/rgb"; do
         attempt=$((attempt+1))
         [ "$attempt" -lt 50 ] || return 90
         sleep 0.05
     done
     case "$MODE" in
-        native) echo 3 > "$FIX/effect"; echo 'factory pixel' > "$FIX/rgb" ;;
+        native) echo 3 > "$FIX/effect"; echo 'factory pixel' >> "$FIX/rgb" ;;
         interrupted) return 42 ;;
+        complete)
+            # Include the transition from LED 17 back to LED 0.
+            until [ "$(grep -cx '0 0x00ff00' "$FIX/rgb")" -ge 2 ]; do
+                attempt=$((attempt+1))
+                [ "$attempt" -lt 85 ] || return 91
+                sleep 0.05
+            done ;;
     esac
 }
 if ( . "$LX06_FULL_RUNTIME/common.sh"; full_playback_led_wait_idle other-dialog "$LX06_ROUTE_LED_DIR/stop" 1 ); then
@@ -207,8 +246,9 @@ fi
 test ! -e "$FIX/thinking-cleared" || exit 86
 lx06_route_led_worker "$LX06_ROUTE_LED_DIR" selected-dialog &
 led=$!
+trap ': > "$LX06_ROUTE_LED_DIR/stop"; wait "$led" 2>/dev/null || :' EXIT
 attempt=0
-until grep -qx '17 0x006000' "$FIX/rgb"; do
+until grep -qx '17 0x00c800' "$FIX/rgb"; do
     attempt=$((attempt+1))
     [ "$attempt" -lt 50 ] || exit 89
     sleep 0.05
@@ -218,6 +258,7 @@ lx06_stream_play_worker "$FIX/stream" &
 player=$!
 wait "$player"; code=$?
 wait "$led"
+trap - EXIT
 exit "$code"
 '''
                 result = subprocess.run(['sh', '-c', script], capture_output=True, text=True, timeout=7,
@@ -227,7 +268,27 @@ exit "$code"
                 phases = [result.stdout.index(marker) for marker in (
                     '[LX06-LED] solid green', '[LX06-LED] green chase', '[LX06-LED] native restored')]
                 self.assertEqual(phases, sorted(phases))
-                self.assertEqual((root / 'rgb').read_text().strip(), final_pixel)
+                writes = (root / 'rgb').read_text().splitlines()
+                self.assertEqual(writes[:18], [f'{i} 0x00c800' for i in range(18)])
+                self.assertEqual(writes[-1], final_pixel)
+                ring = [0] * 18
+                heads = []
+                for line in writes[18:]:
+                    if line == 'factory pixel':
+                        break
+                    index, rgb = line.split()
+                    pixel = int(index)
+                    ring[pixel] = int(rgb, 0)
+                    if ring[pixel] == 0x00ff00:
+                        self.assertEqual(pixel, len(heads) % 18)
+                        heads.append(pixel)
+                        expected = [0] * 18
+                        for offset, green in enumerate((255, 128, 64)):
+                            expected[(pixel - offset) % 18] = green << 8
+                        self.assertEqual(ring, expected)
+                self.assertGreaterEqual(len(heads), 19 if mode == 'complete' else 3)
+                if mode != 'native':
+                    self.assertEqual(ring, [0] * 18)
                 self.assertFalse((root / 'run/playback-led.active').exists())
 
     @unittest.skipUnless(shutil.which('cc'), 'C compiler required')

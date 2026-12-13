@@ -54,7 +54,7 @@ static int route_curl(int argc, char **argv) {
         int line_start = 1, sent = 0;
         while (fgets(line, sizeof(line), trace)) {
             unsigned status;
-            if (line_start && !sent && !strncmp(line, "> POST /chat/completions ", 25)) {
+            if (line_start && !sent && !strncmp(line, "> POST /", 8) && strstr(line, "/chat/completions ")) {
                 uint32_t post_ms = now_ms();
                 fprintf(stderr, "[LX06-ROUTE-POST] dialog=%s final_ms=%u event_ms=%u curl_ms=%u post_ms=%u final_to_event_ms=%u final_to_curl_ms=%u final_to_post_ms=%u\n",
                         id, final_ms, event_ms, curl_ms, post_ms, event_ms - final_ms,

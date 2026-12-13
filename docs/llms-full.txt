@@ -67,7 +67,7 @@ S12A 满足以下条件时也可脱离常驻电脑。
 
 开灯、报时和常见设备控制由小爱处理。LX06 和 S12A 都能在符合条件时自动转给模型，首轮只需用“小爱同学”唤醒。两款机型在不同阶段判断是否接管。
 
-- LX06 从原厂最终识别文本判断。先排除报时和常见控制句式，再匹配开放问题，未匹配的表达继续交给小爱。
+- LX06 从原厂最终识别文本判断。报时和常见控制交给小爱。可点名当前模型，也可直接问开放问题。其他问题先由小爱回答，识别到同一轮明确的失败提示时再尝试接管。
 - S12A boot0 结合原厂结果的能力类别和失败文本判断。
 - S12A boot1 可从原厂失败播报自动接管，也可以点名 DeepSeek 直接触发。
 
@@ -77,7 +77,7 @@ S12A 满足以下条件时也可脱离常驻电脑。
 
 ## 支持哪些大模型？怎么切换？能联网搜索吗？
 
-LX06 验证包使用 DeepSeek，自动联网搜索设为关闭。下面的后端选择和联网搜索设置用于 S12A。[配置参考](reference/configuration.md)
+LX06 默认用 DeepSeek。构建时加 `--web-search auto` 开启搜索和网页读取，省略则关闭。也可用 `--backend` 选择 GLM、Kimi 或 MiniMax。三者各用自己的密钥，尚未实测云端回答。[配置参考](reference/configuration.md)
 
 S12A 音箱直连时，修改 `/data/native_first.env` 的 `BACKEND`，空闲时重启客户端。各后端的默认模型如下。
 
@@ -114,7 +114,7 @@ LX06 启用提示音后，接管时双声和绿灯，正文播放时是绿色跑
 
 安装并启用相应组件后可以免唤醒追问。S12A boot1 在大模型回答播完后开启一段原厂续听，使用小米云识别，沿用同一段上下文。绿灯常亮时可以接着说。这段由原生 VAD 判断说完没有。结束音后的实时追问使用 `FOLLOWUP_TIMEOUT`（默认 8 秒）作为本轮收音超时上限；原生 VAD 或会话结束事件可以提前结束收听，并非保证等满 8 秒。未走结束音路径时使用 `NATIVE_ASR_LISTEN_TIMEOUT`（默认 20 秒）作为整轮保护超时。不说话就会结束。
 
-LX06 boot0 使用分流包内的原厂实时追问。S12A boot0 使用本机录音，再走小米文件识别。[逐步完善对话](getting-started/conversation.md)
+LX06 boot0 使用分流包内的原厂实时追问。单独说“换个话题”或“重新开始”，等确认语播完再说新问题。S12A boot0 使用本机录音，再走小米文件识别。[逐步完善对话](getting-started/conversation.md)
 
 S12A 示例配置默认关闭口头结束语，LX06 分流包的配置开启。启用 `FOLLOWUP_EXIT_ENABLED=1` 后，在追问窗口单独说出下面五句之一即可结束。该结束语功能的专门真机验证仍待补充。
 
@@ -136,7 +136,7 @@ S12A 示例配置默认关闭口头结束语，LX06 分流包的配置开启。�
 
 ## 费用怎么算？
 
-大模型 API 由服务商计费。S12A 自动联网还会发起判断、搜索或网页读取请求，可能增加用量。计费规则以服务商为准。[关闭搜索](reference/native-web-search.md#关闭与维护)
+大模型 API 由服务商计费。两款音箱开启自动搜索后还会发起判断、搜索或网页读取请求，可能增加用量。计费规则以服务商为准。[关闭搜索](reference/native-web-search.md#关闭与维护)
 
 音箱端 EdgeTTS 客户端无需单独配置语音合成密钥。小爱识别和家电控制继续使用设备原有的小米服务。
 
@@ -212,7 +212,7 @@ In [`device/native_first.env.example`](../device/native_first.env.example), `TTS
 
 XiaoAI keeps time announcements, lights, and common smart-home commands. Both LX06 and S12A can hand matching open questions to the model after the usual wake word.
 
-- LX06 checks the final recognition text. It checks common native commands before matching open-question patterns. Unmatched utterances stay with XiaoAI.
+- LX06 checks the final recognition text. It checks common native commands before matching open-question patterns. You can also name the configured model. For other eligible questions, the first explicit failure in the same dialog can trigger a handoff.
 - S12A boot0 uses fields and failure text in the native result.
 - S12A boot1 can hand off automatically on a matching native failure message. Naming DeepSeek also gives a direct route.
 
@@ -222,7 +222,7 @@ S12A has an on-device test for native control during LLM playback. On LX06, a ne
 
 ## Which LLMs are supported, how do I switch, and is there web search?
 
-The verified LX06 package uses DeepSeek with automatic web search turned off. The backend and search settings below apply to S12A. [Configuration](reference/configuration.md)
+LX06 defaults to DeepSeek. Add `--web-search auto` at build time for search and page reading. GLM, Kimi and MiniMax need separate builds and keys. Their cloud responses have not been verified on this speaker. [Configuration](reference/configuration.md)
 
 On the direct-from-speaker path, set `BACKEND` in `/data/native_first.env` on the device and restart the client when it is idle. Defaults in the current script:
 
@@ -257,7 +257,7 @@ See [configuration](reference/configuration.md) for supported paths and controls
 
 ## Can I ask follow-ups without the wake word, and how does that end?
 
-LX06 boot0 uses live Xiaomi recognition with the matching package and follow-up enabled. Wait until the end cue finishes before speaking. The deployed LX06 profile enables spoken exit phrases. The S12A example leaves them off. That exit behavior is still pending a dedicated on-device test. [Follow-up setup](getting-started/conversation.md)
+LX06 boot0 uses live Xiaomi recognition with the matching package and follow-up enabled. Wait until the end cue finishes before speaking. On LX06, say “换个话题” to start a new conversation after the confirmation prompt. The deployed profile also enables spoken exit phrases. The S12A example leaves them off. That exit behavior is still pending a dedicated on-device test. [Follow-up setup](getting-started/conversation.md)
 
 With the matching component installed and enabled, S12A boot1 can listen again after the answer and keep the same context. The words still come from Xiaomi's cloud. A steady green light means it is ready for the next utterance. Native VAD decides when speech has stopped. After the end cue, real-time follow-up uses `FOLLOWUP_TIMEOUT` (8 seconds by default) as the listening turn’s timeout limit. Native VAD or a session-end event may stop listening earlier; it is not a guaranteed full 8-second wait. Without the end-cue path, `NATIVE_ASR_LISTEN_TIMEOUT` (20 seconds by default) is the whole-turn safety timeout. Staying quiet ends the session.
 

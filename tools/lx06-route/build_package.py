@@ -25,6 +25,12 @@ SOURCES = {
     'native_asr.sh': 'device/lx06_full/native_asr.sh',
 }
 EXECUTABLE = {'native_first_client.sh', 'native_asr_ctl', 'client_supervisor', 'ettsc'}
+BACKENDS = {
+    'deepseek': ('https://api.deepseek.com', 'deepseek-flash'),
+    'glm': ('https://open.bigmodel.cn/api/paas/v4', 'glm-5.3-flash'),
+    'kimi': ('https://api.moonshot.cn/v1', 'kimi-k2.6'),
+    'minimax': ('https://api.minimaxi.com/v1', 'MiniMax-M2.7'),
+}
 
 
 def sha(data):
@@ -86,6 +92,33 @@ def compact_inputs(path, ettsc, decoder):
     return manifest({'core.tar.xz': core, 'xzdec': decoder})
 
 
+def route_profile(backend, search, followup, cues):
+    if search not in ('off', 'auto') or (search == 'auto' and backend != 'deepseek'):
+        raise ValueError('--web-search auto requires --backend deepseek')
+    base, model = BACKENDS[backend]
+    settings = {
+        'BACKEND': backend, 'LLM_API_BASE': base, 'LLM_MODEL': model,
+        'NATIVE_ENDPOINT_ENABLED': '0', 'FOLLOWUP_ENABLED': str(int(followup)),
+        'SYSTEM1_FOLLOWUP_ENABLED': '0', 'AIVS_GUARD_ENABLED': '0', 'AIVS_EARLY_GUARD_ENABLED': '0',
+        'FREEZE_NATIVE_PLAYER_ON_FALLBACK': '0', 'DEVICE_TTS_PERSISTENT': '0',
+        'DEVICE_TTS_EARLY_START': '0', 'DEVICE_TTS_PREWARM': '0', 'LLM_WEB_SEARCH': search,
+        'LLM_ROUTE_BEEP': str(int(cues)), 'LLM_END_BEEP': str(int(cues and followup)),
+    }
+    profile = read(ROOT / 'device/profiles/lx06-1.94.14-full.env').decode().splitlines()
+    seen = set()
+    for index, line in enumerate(profile):
+        name = line.partition('=')[0]
+        if name in settings:
+            if name in seen:
+                raise ValueError(f'duplicate profile setting: {name}')
+            profile[index] = f'{name}={settings[name]}'
+            seen.add(name)
+    if seen != settings.keys():
+        raise ValueError('incomplete route profile template')
+    # Avoid a second, speculative completion on this memory-constrained model.
+    return ('\n'.join(profile) + '\nLLM_WEB_SPECULATIVE=0\nLX06_ROUTE_EVENTS=1\n').encode()
+
+
 def build(args):
     if args.output.exists() or args.output.is_symlink():
         raise ValueError('output directory already exists')
@@ -102,23 +135,11 @@ def build(args):
     core = {name: read(ROOT / source) for name, source in SOURCES.items()}
     core.update(binaries)
     core['ettsc'] = ettsc
-    settings = {
-        'NATIVE_ENDPOINT_ENABLED': '0', 'FOLLOWUP_ENABLED': '1' if args.native_followup else '0',
-        'SYSTEM1_FOLLOWUP_ENABLED': '0', 'AIVS_GUARD_ENABLED': '0', 'AIVS_EARLY_GUARD_ENABLED': '0',
-        'FREEZE_NATIVE_PLAYER_ON_FALLBACK': '0', 'DEVICE_TTS_PERSISTENT': '0',
-        'DEVICE_TTS_EARLY_START': '0', 'DEVICE_TTS_PREWARM': '0', 'LLM_WEB_SEARCH': 'off',
-        'LLM_ROUTE_BEEP': '1' if args.voice_cues else '0',
-        'LLM_END_BEEP': '1' if args.voice_cues and args.native_followup else '0',
-    }
-    profile = read(ROOT / 'device/profiles/lx06-1.94.14-full.env').decode().splitlines()
-    for index, line in enumerate(profile):
-        name = line.partition('=')[0]
-        if name in settings:
-            profile[index] = f'{name}={settings[name]}'
-    core['full.env'] = ('\n'.join(profile) + '\nLX06_ROUTE_EVENTS=1\n').encode()
+    core['full.env'] = route_profile(args.backend, args.web_search, args.native_followup, args.voice_cues)
     core['capabilities.json'] = (json.dumps({
         'format': 1, 'mode': 'route-only', 'verified': {'json_abi': True},
         'native_followup': args.native_followup,
+        'backend': args.backend, 'web_search': args.web_search,
         'native_library_sha256': sha(core['native_asr.so']),
     }) + '\n').encode()
     core['manifest.sha256'] = manifest(core)
@@ -133,6 +154,10 @@ def build(args):
     package['core.tar.xz'] = archive(core)
     package['payload.sha256'] = manifest(package)
     template = read(ROOT / 'device/lx06_full/manager.sh')
+    if template.count(b'\nKEY_NAME=api_key\n') != 1:
+        raise ValueError('missing key selection in manager')
+    if args.backend != 'deepseek':
+        template = template.replace(b'\nKEY_NAME=api_key\n', f'\nKEY_NAME=api_key.{args.backend}\n'.encode())
     if template.count(b'@PAYLOAD_SHA@') != 1 or template.count(b'\nPACKAGE=$DATA\n') != 1:
         raise ValueError('manager template is invalid')
     template = template.replace(b'@PAYLOAD_SHA@', sha(package['payload.sha256']).encode())
@@ -158,6 +183,9 @@ def main():
     parser.add_argument('--shared-runtime', type=Path, help='use an existing verified shared runtime for the compact /data package')
     parser.add_argument('--native-followup', action='store_true')
     parser.add_argument('--voice-cues', action='store_true')
+    parser.add_argument('--backend', choices=tuple(BACKENDS), default='deepseek')
+    parser.add_argument('--web-search', choices=('off', 'auto'), default='off',
+                        help='enable DeepSeek search and page reading (extra API usage)')
     try:
         build(parser.parse_args())
     except (OSError, ValueError, tarfile.TarError) as exc:

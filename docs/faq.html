@@ -82,7 +82,7 @@
           "name": "开灯、天气这些原来的功能还能用吗？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "开灯、报时和常见设备控制由小爱处理。LX06 和 S12A 都能在符合条件时自动转给模型，首轮只需用“小爱同学”唤醒。两款机型在不同阶段判断是否接管。\nLX06 从原厂最终识别文本判断。先排除报时和常见控制句式，再匹配开放问题，未匹配的表达继续交给小爱。\nS12A boot0 结合原厂结果的能力类别和失败文本判断。\nS12A boot1 可从原厂失败播报自动接管，也可以点名 DeepSeek 直接触发。\n播放期间并行使用小爱有 S12A 的实测记录。LX06 已实测在续听阶段再次唤醒小爱并完成原厂报时。查看行为差异和验收范围。对话原理 · 当前状态"
+            "text": "开灯、报时和常见设备控制由小爱处理。LX06 和 S12A 都能在符合条件时自动转给模型，首轮只需用“小爱同学”唤醒。两款机型在不同阶段判断是否接管。\nLX06 从原厂最终识别文本判断。报时和常见控制交给小爱。可点名当前模型，也可直接问开放问题。其他问题先由小爱回答，识别到同一轮明确的失败提示时再尝试接管。\nS12A boot0 结合原厂结果的能力类别和失败文本判断。\nS12A boot1 可从原厂失败播报自动接管，也可以点名 DeepSeek 直接触发。\n播放期间并行使用小爱有 S12A 的实测记录。LX06 已实测在续听阶段再次唤醒小爱并完成原厂报时。查看行为差异和验收范围。对话原理 · 当前状态"
           }
         },
         {
@@ -90,7 +90,7 @@
           "name": "支持哪些大模型？怎么切换？能联网搜索吗？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "LX06 验证包使用 DeepSeek，自动联网搜索设为关闭。下面的后端选择和联网搜索设置用于 S12A。配置参考\nS12A 音箱直连时，修改 /data/native_first.env 的 BACKEND，空闲时重启客户端。各后端的默认模型如下。\nBACKEND | 不额外覆盖时的默认模型\ndeepseek（不填也是它） | deepseek-flash\nglm | glm-5.3-flash\nkimi | kimi-k2.6\nminimax | MiniMax-M2.7\nLLM_API_BASE、LLM_MODEL、LLM_API_KEY 的非空值会覆盖对应默认项。切换后端前先检查是否还保留旧值。S12A boot1 可用“问问 DeepSeek”加完整问题直接触发。切换服务商需要修改配置。\n其他 OpenAI 兼容接口可以使用上述覆盖项。本地模型（如 Ollama）尚未实测。可选电脑服务在 config.yaml 里还列有 Claude 和 OpenAI，仅用于 LLM_PIPELINE=server。\nS12A 直连 DeepSeek 时，LLM_WEB_SEARCH=auto 每轮多一次请求，判断是否需要查实时信息。需要时调用 Search 或 Fetch。设为 off 可同时关闭判断和搜索。其他后端和 server 模式不使用这项搜索。\n搜索失败后还会回答吗？ 默认 LLM_WEB_FALLBACK=answer。一般检索失败时，客户端要求模型说明未查到实时信息，继续回答能确认的部分。设为 fail 后改播固定失败提示。判断阶段遇到密钥或余额错误时会直接提示相应原因。失败处理和日志"
+            "text": "LX06 默认用 DeepSeek。构建时加 --web-search auto 开启搜索和网页读取，省略则关闭。也可用 --backend 选择 GLM、Kimi 或 MiniMax。三者各用自己的密钥，尚未实测云端回答。配置参考\nS12A 音箱直连时，修改 /data/native_first.env 的 BACKEND，空闲时重启客户端。各后端的默认模型如下。\nBACKEND | 不额外覆盖时的默认模型\ndeepseek（不填也是它） | deepseek-flash\nglm | glm-5.3-flash\nkimi | kimi-k2.6\nminimax | MiniMax-M2.7\nLLM_API_BASE、LLM_MODEL、LLM_API_KEY 的非空值会覆盖对应默认项。切换后端前先检查是否还保留旧值。S12A boot1 可用“问问 DeepSeek”加完整问题直接触发。切换服务商需要修改配置。\n其他 OpenAI 兼容接口可以使用上述覆盖项。本地模型（如 Ollama）尚未实测。可选电脑服务在 config.yaml 里还列有 Claude 和 OpenAI，仅用于 LLM_PIPELINE=server。\nS12A 直连 DeepSeek 时，LLM_WEB_SEARCH=auto 每轮多一次请求，判断是否需要查实时信息。需要时调用 Search 或 Fetch。设为 off 可同时关闭判断和搜索。其他后端和 server 模式不使用这项搜索。\n搜索失败后还会回答吗？ 默认 LLM_WEB_FALLBACK=answer。一般检索失败时，客户端要求模型说明未查到实时信息，继续回答能确认的部分。设为 fail 后改播固定失败提示。判断阶段遇到密钥或余额错误时会直接提示相应原因。失败处理和日志"
           }
         },
         {
@@ -106,7 +106,7 @@
           "name": "能免唤醒连续追问吗？怎么结束？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "安装并启用相应组件后可以免唤醒追问。S12A boot1 在大模型回答播完后开启一段原厂续听，使用小米云识别，沿用同一段上下文。绿灯常亮时可以接着说。这段由原生 VAD 判断说完没有。结束音后的实时追问使用 FOLLOWUP_TIMEOUT（默认 8 秒）作为本轮收音超时上限；原生 VAD 或会话结束事件可以提前结束收听，并非保证等满 8 秒。未走结束音路径时使用 NATIVE_ASR_LISTEN_TIMEOUT（默认 20 秒）作为整轮保护超时。不说话就会结束。\nLX06 boot0 使用分流包内的原厂实时追问。S12A boot0 使用本机录音，再走小米文件识别。逐步完善对话\nS12A 示例配置默认关闭口头结束语，LX06 分流包的配置开启。启用 FOLLOWUP_EXIT_ENABLED=1 后，在追问窗口单独说出下面五句之一即可结束。该结束语功能的专门真机验证仍待补充。\n结束对话、退出对话、停止对话、不聊了、退下\n允许句首句尾空白和句尾的 。！？.!?。规则仅匹配追问时单独说出的这五句。\n续听时再喊“小爱同学”，会把这一轮交回小爱。配置细节见 用结束语退出追问。"
+            "text": "安装并启用相应组件后可以免唤醒追问。S12A boot1 在大模型回答播完后开启一段原厂续听，使用小米云识别，沿用同一段上下文。绿灯常亮时可以接着说。这段由原生 VAD 判断说完没有。结束音后的实时追问使用 FOLLOWUP_TIMEOUT（默认 8 秒）作为本轮收音超时上限；原生 VAD 或会话结束事件可以提前结束收听，并非保证等满 8 秒。未走结束音路径时使用 NATIVE_ASR_LISTEN_TIMEOUT（默认 20 秒）作为整轮保护超时。不说话就会结束。\nLX06 boot0 使用分流包内的原厂实时追问。单独说“换个话题”或“重新开始”，等确认语播完再说新问题。S12A boot0 使用本机录音，再走小米文件识别。逐步完善对话\nS12A 示例配置默认关闭口头结束语，LX06 分流包的配置开启。启用 FOLLOWUP_EXIT_ENABLED=1 后，在追问窗口单独说出下面五句之一即可结束。该结束语功能的专门真机验证仍待补充。\n结束对话、退出对话、停止对话、不聊了、退下\n允许句首句尾空白和句尾的 。！？.!?。规则仅匹配追问时单独说出的这五句。\n续听时再喊“小爱同学”，会把这一轮交回小爱。配置细节见 用结束语退出追问。"
           }
         },
         {
@@ -122,7 +122,7 @@
           "name": "费用怎么算？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "大模型 API 由服务商计费。S12A 自动联网还会发起判断、搜索或网页读取请求，可能增加用量。计费规则以服务商为准。关闭搜索\n音箱端 EdgeTTS 客户端无需单独配置语音合成密钥。小爱识别和家电控制继续使用设备原有的小米服务。"
+            "text": "大模型 API 由服务商计费。两款音箱开启自动搜索后还会发起判断、搜索或网页读取请求，可能增加用量。计费规则以服务商为准。关闭搜索\n音箱端 EdgeTTS 客户端无需单独配置语音合成密钥。小爱识别和家电控制继续使用设备原有的小米服务。"
           }
         },
         {
@@ -193,13 +193,13 @@
 <h2>开灯、天气这些原来的功能还能用吗？</h2>
 <div class="a">
 <p>开灯、报时和常见设备控制由小爱处理。LX06 和 S12A 都能在符合条件时自动转给模型，首轮只需用“小爱同学”唤醒。两款机型在不同阶段判断是否接管。</p>
-<ul><li>LX06 从原厂最终识别文本判断。先排除报时和常见控制句式，再匹配开放问题，未匹配的表达继续交给小爱。</li><li>S12A boot0 结合原厂结果的能力类别和失败文本判断。</li><li>S12A boot1 可从原厂失败播报自动接管，也可以点名 DeepSeek 直接触发。</li></ul>
+<ul><li>LX06 从原厂最终识别文本判断。报时和常见控制交给小爱。可点名当前模型，也可直接问开放问题。其他问题先由小爱回答，识别到同一轮明确的失败提示时再尝试接管。</li><li>S12A boot0 结合原厂结果的能力类别和失败文本判断。</li><li>S12A boot1 可从原厂失败播报自动接管，也可以点名 DeepSeek 直接触发。</li></ul>
 <p>播放期间并行使用小爱有 S12A 的实测记录。LX06 已实测在续听阶段再次唤醒小爱并完成原厂报时。查看行为差异和验收范围。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/concepts/native-first.md#4-识别之后交给谁回答">对话原理</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">当前状态</a></p>
 </div>
 </article><article class="qa" id="llm">
 <h2>支持哪些大模型？怎么切换？能联网搜索吗？</h2>
 <div class="a">
-<p>LX06 验证包使用 DeepSeek，自动联网搜索设为关闭。下面的后端选择和联网搜索设置用于 S12A。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/configuration.md">配置参考</a></p>
+<p>LX06 默认用 DeepSeek。构建时加 <code>--web-search auto</code> 开启搜索和网页读取，省略则关闭。也可用 <code>--backend</code> 选择 GLM、Kimi 或 MiniMax。三者各用自己的密钥，尚未实测云端回答。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/configuration.md">配置参考</a></p>
 <p>S12A 音箱直连时，修改 <code>/data/native_first.env</code> 的 <code>BACKEND</code>，空闲时重启客户端。各后端的默认模型如下。</p>
 <table><tr><th><code>BACKEND</code></th><th>不额外覆盖时的默认模型</th></tr><tr><td><code>deepseek</code>（不填也是它）</td><td><code>deepseek-flash</code></td></tr><tr><td><code>glm</code></td><td><code>glm-5.3-flash</code></td></tr><tr><td><code>kimi</code></td><td><code>kimi-k2.6</code></td></tr><tr><td><code>minimax</code></td><td><code>MiniMax-M2.7</code></td></tr></table>
 <p><code>LLM_API_BASE</code>、<code>LLM_MODEL</code>、<code>LLM_API_KEY</code> 的非空值会覆盖对应默认项。切换后端前先检查是否还保留旧值。S12A <code>boot1</code> 可用“问问 DeepSeek”加完整问题<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/configuration.md#选择模型后端">直接触发</a>。切换服务商需要修改配置。</p>
@@ -219,7 +219,7 @@
 <h2>能免唤醒连续追问吗？怎么结束？</h2>
 <div class="a">
 <p>安装并启用相应组件后可以免唤醒追问。S12A boot1 在大模型回答播完后开启一段原厂续听，使用小米云识别，沿用同一段上下文。绿灯常亮时可以接着说。这段由原生 VAD 判断说完没有。结束音后的实时追问使用 <code>FOLLOWUP_TIMEOUT</code>（默认 8 秒）作为本轮收音超时上限；原生 VAD 或会话结束事件可以提前结束收听，并非保证等满 8 秒。未走结束音路径时使用 <code>NATIVE_ASR_LISTEN_TIMEOUT</code>（默认 20 秒）作为整轮保护超时。不说话就会结束。</p>
-<p>LX06 boot0 使用分流包内的原厂实时追问。S12A boot0 使用本机录音，再走小米文件识别。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/conversation.md">逐步完善对话</a></p>
+<p>LX06 boot0 使用分流包内的原厂实时追问。单独说“换个话题”或“重新开始”，等确认语播完再说新问题。S12A boot0 使用本机录音，再走小米文件识别。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/conversation.md">逐步完善对话</a></p>
 <p>S12A 示例配置默认关闭口头结束语，LX06 分流包的配置开启。启用 <code>FOLLOWUP_EXIT_ENABLED=1</code> 后，在追问窗口单独说出下面五句之一即可结束。该结束语功能的专门真机验证仍待补充。</p>
 <p><strong>结束对话、退出对话、停止对话、不聊了、退下</strong></p>
 <p>允许句首句尾空白和句尾的 <code>。！？.!?</code>。规则仅匹配追问时单独说出的这五句。</p>
@@ -234,7 +234,7 @@
 </article><article class="qa" id="cost">
 <h2>费用怎么算？</h2>
 <div class="a">
-<p>大模型 API 由服务商计费。S12A 自动联网还会发起判断、搜索或网页读取请求，可能增加用量。计费规则以服务商为准。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/native-web-search.md#关闭与维护">关闭搜索</a></p>
+<p>大模型 API 由服务商计费。两款音箱开启自动搜索后还会发起判断、搜索或网页读取请求，可能增加用量。计费规则以服务商为准。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/native-web-search.md#关闭与维护">关闭搜索</a></p>
 <p>音箱端 EdgeTTS 客户端无需单独配置语音合成密钥。小爱识别和家电控制继续使用设备原有的小米服务。</p>
 </div>
 </article><article class="qa" id="license">

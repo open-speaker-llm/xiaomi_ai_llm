@@ -44,7 +44,7 @@
 
 | 要改什么 | 去哪里改 |
 |---|---|
-| LX06 的密钥、提示音、追问 | [分流包配置](reference/configuration.md#lx06-分流包) · [构建参数](../tools/lx06-route/README.md#构建) |
+| LX06 换模型、查新闻、提示音和追问 | [分流包配置](reference/configuration.md#lx06-分流包) · [构建参数](../tools/lx06-route/README.md#构建) |
 | S12A 换 DeepSeek、GLM、Kimi、MiniMax 或兼容接口 | [BACKEND 与 LLM_API_BASE](reference/configuration.md#选择模型后端) · [重启生效](reference/configuration.md#修改后怎么生效) |
 | S12A 联网搜索、失败后如何回答 | [LLM_WEB_SEARCH 与 LLM_WEB_FALLBACK](reference/configuration.md#联网搜索) · [来源和失败处理](reference/native-web-search.md#回答来源和失败) |
 | S12A 换音色、改用电脑合成语音 | [TTS_ENGINE 与 DEVICE_TTS_VOICE](reference/configuration.md#再选文字怎样变成声音) · [启动 tts-only](reference/server.md#准备与启动) · [健康检查](reference/server.md#确认服务可用) |
@@ -76,7 +76,7 @@
 | 从哪个环节入手 | 实现、构建与验证 |
 |---|---|
 | 客户端和可选服务端 | [主脚本](../device/native_first_client.sh) · [协议模块与内嵌校验](reference/native-protocol.md) · [服务端接口](reference/server.md#常用接口) |
-| LX06 原厂分流 | [构建与校验](../tools/lx06-route/README.md) · [双机回归](testing/2026-12-11-lx06-route-regression.md) |
+| LX06 原厂分流 | [搜索与会话实测](testing/2026-12-13-lx06-parity.md) · [构建与校验](../tools/lx06-route/README.md) · [双机回归](testing/2026-12-11-lx06-route-regression.md) |
 | S12A 原生语音 | [失败提示拦截](../device/aivs_guard/README.md) · [实时追问](../device/native_asr/README.md) · [首轮判停](../device/native_endpoint/README.md) · [离线预检](../device/native_endpoint/RELEASE.md) |
 | 合成与播放 | [ettsc](../device/ettsc/README.md) · [Dirac](../device/dirac/README.md) |
 | S12A 固件维护 | [boot0 SSH](runbooks/boot0-ssh.md) · [boot1 SSH](runbooks/boot1-ssh.md) · [切换与恢复](runbooks/operations.md#切换系统) |

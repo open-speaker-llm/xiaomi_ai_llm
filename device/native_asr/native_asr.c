@@ -344,15 +344,18 @@ static int receive_json(int ok,void *json) {
             const void *payload = member(json, "payload"), *final = member(payload, "is_final");
             if (final && j_type(final) == 5 && j_bool(final)) {
                 const void *results = member(payload, "results");
-                if (results && j_type(results) == 6 && j_size(results) > 0)
-                    lx06_route_offer(id, string_member(j_index(results, 0), "text"), final_ms);
+                const char *text = results && j_type(results) == 6 && j_size(results) > 0 ?
+                    string_member(j_index(results, 0), "text") : "";
+                lx06_route_offer(id, text, final_ms);
             }
         }
-        if (((!strcmp(ns, "SpeechSynthesizer") && (!strcmp(name, "Speak") || !strcmp(name, "SpeakStream"))) ||
-             (!strcmp(ns, "AudioPlayer") && !strcmp(name, "Play"))) && direct_blocks_audio(id)) {
+        int speech = !strcmp(ns, "SpeechSynthesizer") && (!strcmp(name, "Speak") || !strcmp(name, "SpeakStream"));
+        if ((speech || (!strcmp(ns, "AudioPlayer") && !strcmp(name, "Play"))) &&
+            lx06_route_reply(id, speech ? string_member(member(json, "payload"), "text") : NULL)) {
             note("LX06_ROUTE_NATIVE_SUPPRESSED dialog=%s name=%s", id, name);
             return 0;
         }
+        if (!strcmp(ns, "Dialog") && !strcmp(name, "Finish")) (void)lx06_route_reply(id, NULL);
 #else
         const void *payload=member(json,"payload"), *final=member(payload,"is_final");
         if (result && final && j_type(final)==5 && j_bool(final)) {

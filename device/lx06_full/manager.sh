@@ -4,6 +4,7 @@
 set -u
 umask 077
 DATA=/data/lx06-full
+KEY_NAME=api_key
 PACKAGE=$DATA
 RUNTIME_FILES=$PACKAGE
 case "$PACKAGE" in
@@ -34,7 +35,7 @@ payload_ok() {
     [ "$(hash "$PACKAGE/payload.sha256")" = "$PAYLOAD_SHA" ] || return 1
     # Digest pins a host-generated closed list, not caller-controlled tar names.
     private_file "$PACKAGE/core.tar.xz" && private_file "$RUNTIME_FILES/xzdec" -rwx------ &&
-      private_file "$DATA/api_key" || return 1
+      private_file "$DATA/$KEY_NAME" || return 1
     if [ "$ROUTE_ONLY" = 0 ]; then
         private_file "$DATA/model.squashfs" && private_file "$DATA/cache_release" -rwx------ || return 1
     fi
@@ -350,21 +351,35 @@ run_service() {
 }
 boot_service() {
     [ "$PACKAGE_TAG" = LX06_ROUTE_PERSISTENT_V1 ] || return 1
-    local attempt=0 pns aivs
+    local attempt=0 pns aivs ptr last_pair= last_ptr=
     while [ "$attempt" -lt 45 ]; do
+        if manager_pid; then status_service; return $?; fi
+        # The stock mute switch can leave PCM in PREPARED or briefly RUNNING
+        # while mipns restarts. Defer without opening the mic or timing out.
+        if [ -e /tmp/mipns/mute ]; then
+            last_pair=; attempt=0
+            sleep 2
+            continue
+        fi
         pns=$(pidof mipns-xiaomi)
         aivs=$(pidof mico_aivs_lab)
+        ptr=
         case "$pns:$aivs" in
             *[!0-9:]*|:*|*:) ;;
             *)
-                if awk -v p="$pns" '$1=="state:" && $2=="RUNNING"{running=1}
-                    $1=="owner_pid" && $3==p{owner=1} END{exit !(running && owner)}' \
-                    /proc/asound/card0/pcm3c/sub0/status 2>/dev/null &&
-                    awk -v min="$START_MEMORY_KIB" '/^MemAvailable:/{ready=($2>=min)} END{exit !ready}' /proc/meminfo; then
-                    if manager_pid; then status_service; else run_service; fi
-                    return $?
-                fi ;;
+                ptr=$(awk -v p="$pns" '$1=="state:" && $2=="RUNNING"{running=1}
+                    $1=="owner_pid" && $3==p{owner=1}
+                    $1=="appl_ptr" && $3~/^[0-9]+$/{ptr=$3}
+                    END{if(running && owner) print ptr}' /proc/asound/card0/pcm3c/sub0/status 2>/dev/null) ;;
         esac
+        # Require two consecutive samples with the same daemons and moving audio.
+        if [ -n "$ptr" ] && [ -n "$last_ptr" ] && [ "$ptr" != "$last_ptr" ] &&
+            [ "$last_pair" = "$pns:$aivs" ] && [ ! -e /tmp/mipns/mute ] &&
+            awk -v min="$START_MEMORY_KIB" '/^MemAvailable:/{ready=($2>=min)} END{exit !ready}' /proc/meminfo; then
+            if manager_pid; then status_service; else run_service; fi
+            return $?
+        fi
+        last_pair=$pns:$aivs; last_ptr=$ptr
         attempt=$((attempt+1)); sleep 2
     done
     echo BOOT_STOCK_NOT_READY
