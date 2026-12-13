@@ -2,13 +2,34 @@
 
 # 小爱音箱 × DeepSeek
 
-**开灯、报时，还是喊“小爱同学”。** 问一句“小爱同学，用一句话介绍杭州西湖”，音箱响两声，绿灯亮起，DeepSeek 接话。等收尾音播完，直接追问 **“那什么时候去最好？”**
+**新闻还在播，灯已经亮了。** 让初代小爱音箱查查最近三天的 AI 新闻。听到一半，再喊“小爱同学，开灯”。小爱照常管灯，DeepSeek 的回答接着播。
 
-[▶ 看双机实拍 · 1:55](https://www.bilibili.com/video/BV12eCfzKECQ/)　[选我的音箱](#选择音箱)　[查配置与排障](docs/README.md#按任务查找)　[常见问题](docs/faq.md)　[English](README_en.md)
+初代和 Pro 都能自动把符合规则的问题交给大模型。**配置好设备直连后，电脑可以关机，无需额外的中转服务。** 识别、模型和语音合成仍需联网。
 
-[![点击播放第 5 期。白色初代小米 AI 音箱 S12A 和黑色小爱音箱 Pro LX06 并排，Pro 顶部亮起绿灯。](docs/assets/bilibili-lx06.jpg)](https://www.bilibili.com/video/BV12eCfzKECQ/)
+[选我的音箱](#选择音箱) · [六个使用场景](#六个使用场景) · [对比四个开源项目](#与同类项目对比) · [查配置与排障](docs/README.md#按任务查找) · [常见问题](docs/faq.md) · [English](README_en.md)
 
-小米 AI 音箱 LLM 助手在音箱上运行。它保留小爱原有的唤醒、识别和家电控制，把符合规则的问题交给大模型。上面是小爱音箱 Pro 启用提示音和追问后的对话示例。[接管提示音 WAV](asset/route-beep/dongdong_523.wav) · [看原理图](docs/concepts/native-first.md#2-把主线连起来) · [查实测记录](docs/status.md)
+| [▶ 初代 S12A · 边播新闻边开灯 · 1:40](https://www.bilibili.com/video/BV1bu4u6GEEL/) | [▶ 小爱音箱 Pro LX06 · 连续追问 · 1:55](https://www.bilibili.com/video/BV12eCfzKECQ/) |
+|:---:|:---:|
+| [![初代小米 AI 音箱和亮起的台灯](docs/assets/bilibili-news-demo.jpg)](https://www.bilibili.com/video/BV1bu4u6GEEL/) | [![白色初代小爱与亮起绿灯的黑色小爱音箱 Pro](docs/assets/bilibili-lx06.jpg)](https://www.bilibili.com/video/BV12eCfzKECQ/) |
+
+<a id="用起来是什么样"></a>
+<a id="工作原理"></a>
+<a id="首轮停顿续说"></a>
+
+<a id="谁来回答什么时候接着问"></a>
+
+## 六个使用场景
+
+| 你说或做什么 | 音箱怎样回应 |
+|---|---|
+| **照常喊“小爱同学”** | 小爱负责报时和家控。符合[分流规则](docs/concepts/native-first.md#4-识别之后交给谁回答)的开放问题自动交给大模型，无需另喊口令。 |
+| **关掉电脑** | LX06 验证包直接访问模型和在线语音服务。S12A 需[配置模型直连和设备端语音合成](docs/faq.md#always-on)，追问用小米识别。 |
+| **“最近三天有什么 AI 新闻？”** | S12A 直连 DeepSeek 时会[按问题和上下文决定是否搜索](docs/reference/native-web-search.md)。近期新闻查日期和来源，介绍西湖可以直接答。 |
+| **新闻播到一半，喊“小爱同学，开灯”** | S12A `boot1` [实测开关灯时播报仍在继续](docs/history/2026-09-09-parallel-wake-reference.md#验证)。语音叫停模型播报尚未实现。 |
+| **“带上日期和来源……”停一下，再补“每条一句话”** | S12A `boot1` 启用[首轮本地判停](docs/getting-started/conversation.md#2-再处理首轮停顿续说)后，可以把停顿前后的话识别为同一次提问。 |
+| **听完西湖介绍，接着问“那什么时候去最好？”** | 开启追问后可直接接着聊。LX06 和 S12A `boot1` 实时收音，启用提示音时等单声播完再说。S12A `boot0` 先录音再送小米识别。[选择追问方式](docs/getting-started/conversation.md) |
+
+LX06 验证包关闭自动搜索和首轮本地判停。边播边开灯的实测记录来自初代。[机型和实测范围](docs/status.md) · [分流原理图](docs/concepts/native-first.md#2-把主线连起来) · [接管提示音 WAV](asset/route-beep/dongdong_523.wav)
 
 <a id="硬件与风险声明"></a>
 <a id="开始之前先确认适用范围"></a>
@@ -30,9 +51,7 @@
 <a id="服务端能力"></a>
 <a id="当前边界"></a>
 
-**需要联网，也需要自己的模型 API 密钥。** 小米云负责识别，模型服务生成文字，在线语音合成（TTS）把文字读出来。模型和搜索可能产生费用。[数据去向](docs/faq.md#offline) · [费用](docs/faq.md#cost)
-
-**电脑能关吗？** LX06 验证包可以。S12A 模板默认用电脑合成语音。想关掉电脑，请选[音箱直连模型和设备端 TTS](docs/getting-started/quickstart.md#2-选好回答的声音从哪里来)，追问使用小米识别。
+**需要自己的模型 API 密钥。** 模型和搜索可能产生费用。S12A 模板默认由电脑合成语音，要关机请选[方案 A](docs/getting-started/quickstart.md#方案-a--电脑可以关机)。[数据去向](docs/faq.md#offline) · [费用](docs/faq.md#cost)
 
 <a id="从哪里开始读"></a>
 <a id="快速启动已完成部署时"></a>
@@ -49,16 +68,19 @@
 
 [文档中心](docs/README.md) · [按关键词查文档](https://open-speaker-llm.github.io/xiaomi_ai_llm/#find) · [术语表](docs/concepts/glossary.md) · [从串口到原生优先的故事](docs/history/journey.md)
 
-<a id="用起来是什么样"></a>
-<a id="工作原理"></a>
-<a id="首轮停顿续说"></a>
+<a id="与同类项目对比"></a>
+<a id="从-mi-gpt--open-xiaoai-迁移过来"></a>
 
-## 谁来回答，什么时候接着问
+## 小爱接大模型，哪种方式适合你？
 
-- **问时间、开灯**。小爱处理常见指令。两款音箱判断开放问题的依据不同，同一句话可能由不同的一方回答。[分流规则](docs/concepts/native-first.md#4-识别之后交给谁回答)
-- **查新闻**。S12A 直连 DeepSeek 时默认自动判断是否[联网搜索](docs/reference/native-web-search.md)。LX06 验证包关闭搜索。S12A 还可以配置 GLM、Kimi、MiniMax 或其他 OpenAI 兼容接口。
-- **追问“那下雨天呢？”** LX06 和 S12A `boot1` 启用实时追问和提示音后，等单声结束再说。S12A `boot0` 先录音，再交给小米识别。保持安静可退出。[追问与停顿续说](docs/getting-started/conversation.md)
-- **回答还在播**。S12A 有边播边开灯的实测记录。语音停止正在播放的大模型回答尚未实现。全天稳定性仍待验证。[能力边界](docs/status.md#仍需明确的边界)
+| 你最在意什么 | 可以先看 | 日常要运行什么 |
+|---|---|---|
+| 保留小爱家控，家里少开一台设备 | [本项目](docs/faq.md#always-on) | 直连配置下，客户端在音箱上运行。安装需要 SSH 和匹配的固件 |
+| 从小米账号入手，试不同模型 | [XiaoGPT](https://github.com/yihong0618/xiaogpt) | 在另一台设备上运行 Python 程序或 Docker 容器 |
+| 自定义角色、音色和长短期记忆 | [MiGPT](https://github.com/idootop/mi-gpt) | 在另一台设备上运行 Node.js 程序或 Docker 容器 |
+| 自定义唤醒词，自己设计语音交互 | [Open-XiaoAI](https://github.com/idootop/open-xiaoai) | 音箱端客户端配合服务端程序 |
+
+表中列出各项目官方入门方式。S12A 也能[切换到 GLM、Kimi、MiniMax 或其他 OpenAI 兼容接口](docs/reference/configuration.md#选择模型后端)。[查看架构、安装代价和对比依据](docs/concepts/comparison.md)
 
 ## 视频系列
 
@@ -86,12 +108,10 @@
 
 <a id="仓库结构"></a>
 <a id="测试"></a>
-<a id="与同类项目对比"></a>
-<a id="从-mi-gpt--open-xiaoai-迁移过来"></a>
 
 ## 一起完善它
 
-想读源码，从[客户端](device/native_first_client.sh)、[分流包](tools/lx06-route/README.md)和[组件索引](docs/README.md#读源码和验证改动)入手。从 mi-gpt 或 open-xiaoai 过来，可以先看[三种接入路线](docs/concepts/comparison.md)。
+想读源码，从[客户端](device/native_first_client.sh)、[分流包](tools/lx06-route/README.md)和[组件索引](docs/README.md#读源码和验证改动)入手。
 
 遇到问题时，先[查已有 Issue](https://github.com/open-speaker-llm/xiaomi_ai_llm/issues)，再按[反馈清单](docs/runbooks/troubleshooting.md#反馈问题)提供机型、固件和脱敏现象。欢迎报告错链、补充测试结果。
 

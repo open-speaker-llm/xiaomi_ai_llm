@@ -20,6 +20,7 @@
 
 ## 文档
 
+- [本项目、XiaoGPT、MiGPT 和 Open-XiaoAI 的部署取舍](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/concepts/comparison.md#四个项目怎么选)
 - [按任务查找](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/README.md#按任务查找)
 - [LX06 分流包与输入](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md)
 - [运行和恢复](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/operations.md)

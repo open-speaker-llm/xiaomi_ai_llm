@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Language" content="en">
   <meta name="applicable-device" content="pc,mobile">
   <title>DeepSeek on the Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06)</title>
-  <meta name="description" content="The original Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. XiaoAI handles time checks and lights. DeepSeek answers matching questions without an extra command.">
+  <meta name="description" content="See the original S12A switch on a light while reading the news and the LX06 Pro handle two follow-ups. Both can reach DeepSeek directly. Compare four open-source projects.">
   <meta name="keywords" content="Xiaomi XiaoAI speaker LLM,XiaoAI Speaker Pro,XiaoAI,DeepSeek,MDZ-25-DA,S12A,LX06,Xiaomi AI speaker">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://open-speaker-llm.github.io/xiaomi_ai_llm/en/">
@@ -19,19 +19,19 @@
   <meta property="og:locale:alternate" content="zh_CN">
   <meta property="og:site_name" content="xiaomi_ai_llm">
   <meta property="og:title" content="DeepSeek on the Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06)">
-  <meta property="og:description" content="The original Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. XiaoAI handles time checks and lights. DeepSeek answers matching questions without an extra command.">
+  <meta property="og:description" content="See the original S12A switch on a light while reading the news and the LX06 Pro handle two follow-ups. Both can reach DeepSeek directly. Compare four open-source projects.">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/en/">
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
   <meta property="og:image:alt" content="Episode 5 with the white Xiaomi AI Speaker and black XiaoAI Speaker Pro">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="../site.css?v=20261213">
+  <link rel="stylesheet" href="../site.css?v=20261213-2">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
     "@id": "https://open-speaker-llm.github.io/xiaomi_ai_llm/#software",
     "name": "xiaomi_ai_llm",
-    "description": "The original Xiaomi AI Speaker (S12A) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. XiaoAI handles time checks and lights. DeepSeek answers matching questions without an extra command.",
+    "description": "See the original S12A switch on a light while reading the news and the LX06 Pro handle two follow-ups. Both can reach DeepSeek directly. Compare four open-source projects.",
     "codeRepository": "https://github.com/open-speaker-llm/xiaomi_ai_llm",
     "url": "https://open-speaker-llm.github.io/xiaomi_ai_llm/",
     "programmingLanguage": ["Shell", "Python", "C", "Rust"],
@@ -57,21 +57,75 @@
     </div>
   </header>
   <main class="wrap">
-    <section class="hero">
+    <section class="hero" aria-label="Choose a speaker demo">
+      <input type="radio" id="demo-original" name="demo" checked>
+      <input type="radio" id="demo-pro" name="demo">
       <div class="hero-copy">
-        <p class="eyebrow">Open source audio &nbsp; / &nbsp; S12A + LX06</p>
-        <h1>XiaoAI for lights.<br><em>DeepSeek</em> for more.</h1>
-        <p class="lead">Ask XiaoAI to describe West Lake. After the answer, ask when to visit. With follow-ups enabled, say the wake word just once.</p>
+        <div class="demo-picker">
+          <label for="demo-original">Original · S12A</label>
+          <label for="demo-pro">Pro · LX06</label>
+        </div>
+        <h1>
+          <span class="original">The light comes on.<br><em>The news plays on.</em></span>
+          <span class="pro">One wake word.<br><em>Two follow-ups.</em></span>
+        </h1>
+        <div aria-live="polite">
+          <p class="lead original">On the original S12A, ask XiaoAI to turn on the light while it reads the news DeepSeek found. The report continues as the light comes on.</p>
+          <p class="lead pro">Ask the Pro to describe West Lake. After the chime, ask “When should I visit?” Then ask “What if it rains?” The Pro remembers the topic.</p>
+        </div>
         <div class="actions">
-          <a class="button" href="#start">Get started ↓</a>
-          <a class="play" href="https://www.bilibili.com/video/BV12eCfzKECQ/"><span aria-hidden="true">▶</span> Demo · 1:55</a>
+          <a class="button original" href="https://www.bilibili.com/video/BV1bu4u6GEEL/"><span aria-hidden="true">▶</span> Watch demo · 1:40</a>
+          <a class="button pro" href="https://www.bilibili.com/video/BV12eCfzKECQ/"><span aria-hidden="true">▶</span> Watch demo · 1:55</a>
+          <a class="play" href="#start">Get started ↓</a>
         </div>
       </div>
       <div class="hero-photo">
-        <img src="../assets/bilibili-lx06.jpg" width="1920" height="1080" fetchpriority="high"
-             alt="The original Xiaomi AI Speaker and the black XiaoAI Speaker Pro with its green light on">
+        <img class="original" src="../assets/bilibili-news-demo.jpg" width="1920" height="1080" fetchpriority="high"
+             alt="The original white Xiaomi AI Speaker next to a lit lamp">
+        <img class="pro" src="../assets/bilibili-lx06.jpg" width="1920" height="1080"
+             alt="The Pro lights up green beside the original speaker">
       </div>
     </section>
+    <section id="highlights">
+      <div class="section-heading">
+        <h2>What can each speaker do?</h2>
+        <a href="#compare">Compare four projects →</a>
+      </div>
+      <ul class="features">
+        <li>
+          <span>S12A + LX06</span>
+          <h3><a href="faq.html#native">Keep XiaoAI controls <span aria-hidden="true">↗</span></a></h3>
+          <p>XiaoAI handles lights and time checks. Matching questions go to the model without a second command.</p>
+        </li>
+        <li>
+          <span>S12A + LX06</span>
+          <h3><a href="faq.html#always-on">Turn off the computer <span aria-hidden="true">↗</span></a></h3>
+          <p>Direct mode needs internet access, but no separate relay. The speaker calls the model and speech services.</p>
+        </li>
+        <li>
+          <span>S12A + LX06</span>
+          <h3><a href="faq.html#followup">Keep the conversation going <span aria-hidden="true">↗</span></a></h3>
+          <p>With follow-ups enabled, ask “When should I visit?” The speaker remembers you were talking about West Lake.</p>
+        </li>
+        <li>
+          <span>S12A · DeepSeek</span>
+          <h3><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/native-web-search.md">Search when needed <span aria-hidden="true">↗</span></a></h3>
+          <p>A question about West Lake can get a direct answer. For recent news, automatic search checks dates and sources.</p>
+        </li>
+        <li>
+          <span>S12A · boot1</span>
+          <h3><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/history/2026-09-09-parallel-wake-reference.md#验证">Use the lights mid-answer <span aria-hidden="true">↗</span></a></h3>
+          <p>In the S12A test, XiaoAI heard a light command during playback and the answer kept playing.</p>
+        </li>
+        <li>
+          <span>S12A · boot1</span>
+          <h3><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/conversation.md#2-再处理首轮停顿续说">Pause to finish a thought <span aria-hidden="true">↗</span></a></h3>
+          <p>Optional local speech detection lets you pause briefly and add “one sentence each” to your first question.</p>
+        </li>
+      </ul>
+      <p class="note">The Pro package has web search and local endpoint detection off. Light control during playback was tested on the original. <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">Check test results →</a></p>
+    </section>
+
     <section id="start">
       <div class="section-heading">
         <h2>Start with your speaker</h2>
@@ -120,6 +174,20 @@
         </ul>
         <button type="button" hidden id="more" aria-controls="results">Show all topics</button>
       </div>
+    </section>
+
+    <section id="compare">
+      <div class="section-heading">
+        <h2>Which project fits your setup?</h2>
+        <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/concepts/comparison.md">Trade-offs and sources →</a>
+      </div>
+      <ul class="routes">
+        <li><a href="faq.html#always-on">xiaomi_ai_llm ↗</a><strong>Keep home controls without a second host</strong><span>The client runs on the speaker in direct mode. Setup requires SSH and matching firmware.</span></li>
+        <li><a href="https://github.com/yihong0618/xiaogpt">XiaoGPT ↗</a><strong>Try models with a Xiaomi account</strong><span>Run a Python program or Docker container on another device.</span></li>
+        <li><a href="https://github.com/idootop/mi-gpt">MiGPT ↗</a><strong>Customize personas, memory and voices</strong><span>Run a Node.js program or Docker container on another device.</span></li>
+        <li><a href="https://github.com/idootop/open-xiaoai">Open-XiaoAI ↗</a><strong>Design wake words and voice interactions</strong><span>Install a client on the speaker and pair it with a server.</span></li>
+      </ul>
+      <p class="note">These are the documented starting points. S12A uses a TTS server by default. To run without a computer, <a href="faq.html#always-on">check direct mode requirements</a>.</p>
     </section>
 
     <section class="experience">
@@ -171,6 +239,6 @@
       <p><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm">Source</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/troubleshooting.md#反馈问题">Report an issue</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/history/journey.md">Project history</a></p>
     </footer>
   </main>
-  <script src="../find.js" defer></script>
+  <script src="../find.js?v=20261213-2" defer></script>
 </body>
 </html>
