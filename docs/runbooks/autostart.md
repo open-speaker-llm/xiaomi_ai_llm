@@ -26,9 +26,16 @@
 
 # 配置自启动：让音箱重启后自己恢复
 
-手动启动并完成真实问答后，再配置对应机型的开机入口。
+[文档中心](../README.md) › [准备](../getting-started/bringup.md) → [首次问答](../getting-started/quickstart.md) → [追问](../getting-started/conversation.md) → **自启动**
 
-<a id="lx06-自启动"></a>
+先确认手动启动后可以报时、回答并恢复待机。重启前记录现有启动入口和恢复方法。
+
+| 机型 | 启动入口 | 重启后先看 |
+|---|---|---|
+| [LX06](#lx06-自启动) | 原有维护入口调用紧凑包的 `manager.sh boot` | `FULL_READY` |
+| [S12A](#s12a) | 当前系统的 `rc.local` 调用共享的 `/data/init.sh` | [自启动日志、HOOK 和 IDLE](#4-单独验证整机启动) |
+
+**只操作对应机型。** 若只想结束 LX06 试用，直接[停止临时包](operations.md#lx06-停止)。
 
 ## LX06 自启动
 
@@ -36,11 +43,27 @@
 
 1. 已有活动包时，用它自己的管理器停止并确认 `RESTORED`。备份旧包和开机入口，已有持久包时一并保留原有的管理器摘要。
 2. 将紧凑包上传到音箱的 `/data/lx06-route/`。该目录由 root 拥有，权限为 `0700`。上传构建产物中的 `core.tar.xz`、`install.sha256`、`manager.sh`、`payload.sha256`、`shared.sha256`，保留文件权限。在该目录运行 `sha256sum -c install.sha256`。
+
+   **仅首次创建持久包目录时**，在电脑上沿用[临时部署时的 SSH 变量](../../tools/lx06-route/README.md#临时启动与恢复)和 `OUTPUT`。下面的命令仅在新目录创建成功后上传。目录已存在时先核对运行包与备份，不直接覆盖。
+
+   ```sh
+   ssh -p "$SSH_PORT" "$SPEAKER" 'umask 077; mkdir -m 700 /data/lx06-route' &&
+     scp -O -p -P "$SSH_PORT" \
+       "$OUTPUT/compact-package/core.tar.xz" "$OUTPUT/compact-package/install.sha256" \
+       "$OUTPUT/compact-package/manager.sh" "$OUTPUT/compact-package/payload.sha256" \
+       "$OUTPUT/compact-package/shared.sha256" "$SPEAKER:/data/lx06-route/" &&
+     ssh -p "$SSH_PORT" "$SPEAKER" 'cd /data/lx06-route && sha256sum -c install.sha256'
+   ```
+
+   校验失败时，保留原有开机入口，停止后面的操作。
+
 3. 在已有的 LX06 开机维护入口中配置 `sh /data/lx06-route/manager.sh boot`。按现有入口的维护方法更新它固定的管理器摘要。`boot` 会等待原厂语音就绪，并在原入口的管理下持续运行。
 4. 重启后检查 `sh /data/lx06-route/manager.sh status` 返回 `FULL_READY`。再验证报时、开放问答、无唤醒词追问和静默回待机。此时也会使用本次启动生成的运行目录。
 5. 需要撤回时，使用当前包的管理器停止，恢复备份的包和启动入口，然后重启确认所需服务。若只想保留原厂，停用既有启动入口中的分流包启动项。
 
 开机维护入口是持久部署的前置条件。首次试用按[LX06 上手](../getting-started/quickstart.md#lx06-部署)操作。停止和恢复见[LX06 日常操作](operations.md#lx06-日常操作)。
+
+<a id="s12a"></a>
 
 ## 1. 理解启动入口
 

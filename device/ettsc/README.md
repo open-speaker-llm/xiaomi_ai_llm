@@ -1,12 +1,10 @@
 # ettsc — 音箱端直连 EdgeTTS 客户端
 
-音箱自己 wss 连微软 EdgeTTS、Sec-MS-GEC 鉴权、拿 MP3，交原生 `miplayer` 播。
-**不需要 Mac、不需要任何 TTS 微服务。** 作为 `native_first_client.sh` 的端侧 TTS 一档（`TTS_ENGINE=device`），
-与 Mac Server TTS（`TTS_ENGINE=server`）通过配置开关二选一。
+S12A 配置 `TTS_ENGINE=device` 后，由音箱上的 `ettsc` 连接微软的在线语音合成服务。语音合成需要联网，电脑可以关机。配置 `TTS_ENGINE=server` 时，电脑上的合成服务需要在线。
+
+流式播放时，`ettsc` 在音箱上把 MP3 解码成 PCM，客户端用 `aplay` 播放。下方 `miplayer` 命令用于单独试听 MP3。LX06 分流包使用[另一份已验证的构建输入](../../tools/lx06-route/README.md#构建)。
 
 ## 为什么是这个实现
-
-踩坑后定下的一条硬约束（细节见 memory `edgetts-device-side-wss`）：
 
 **纯阻塞 IO，不用 tokio。** tokio 的 epoll 异步 reactor 在这台音箱（musl 静态 / kernel 4.9 / zig 构建）上不工作：
 TCP 内核层能连上但 `connect().await` 永不返回、握手永不发出（早期以为是路由器代理/TLS 库的问题，实为此）。
@@ -20,17 +18,19 @@ TLS 用 **rustls + 内置 webpki 根证书**：纯 Rust、无需系统 CA / `SSL
 
 ## 构建与部署
 
+在 Mac 上从仓库根目录开始。示例使用 [SSH 别名 xiaomi](../../docs/README.md#文档约定)。已有 `/data/ettsc` 时，先备份现用程序和配置。首次安装后回到[设备端 TTS 设置](../../docs/getting-started/quickstart.md#方案-a--电脑可以关机)。
+
 ```sh
 # 一次性工具链
 brew install rustup zig
+export PATH="$(brew --prefix rustup)/bin:$HOME/.cargo/bin:$PATH"
 rustup default stable && rustup target add arm-unknown-linux-musleabihf
 cargo install cargo-zigbuild
 
-./build.sh            # 交叉编译 -> dist/ettsc
-./deploy.sh           # scp 到 192.168.8.152:/data/ettsc（可传 host 参数）
+device/ettsc/build.sh && device/ettsc/deploy.sh xiaomi
 ```
 
-`dist/ettsc` 是本地构建产物，不提交到仓库；首次使用端侧 EdgeTTS 前需要先运行 `./build.sh`，再运行 `./deploy.sh`。未来如果发布 GitHub Release，可把预编译二进制作为附件提供，但当前仓库只保存源码和构建脚本。
+构建产物为 `device/ettsc/dist/ettsc`，部署脚本将它复制到音箱 `/data/ettsc`。仓库只提供源码和构建脚本。
 
 ## MP3 解码依赖安全补丁
 

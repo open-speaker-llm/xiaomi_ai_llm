@@ -1,5 +1,7 @@
 # 可选服务端
 
+[文档中心](../README.md) · [准备与启动](#准备与启动) · [健康检查](#确认服务可用) · [接口](#常用接口) · [TTS 排障](../runbooks/troubleshooting.md#9-tts-路线排障)
+
 音箱可以自己调用 LLM 和 EdgeTTS。只有选择服务端 TTS、服务端 LLM/TTS 一体链路，或研究旧 Mac ASR 路线时，才需要本页的 FastAPI 服务。
 
 ## 它在链路中的位置

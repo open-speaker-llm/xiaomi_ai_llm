@@ -2,37 +2,50 @@
 
 # 日常操作：检查、调整与恢复
 
-本文用于已经部署的音箱。第一次安装从[快速上手](../getting-started/quickstart.md)进入；参数含义查[配置参考](../reference/configuration.md)，异常症状查[排障手册](troubleshooting.md)。命令使用[统一登录别名](../README.md#文档约定)。
+[文档中心](../README.md) · [LX06 包状态](#lx06-日常操作) · [S12A 客户端](#s12a) · [修改配置](#修改配置) · [切换系统](#切换系统)
+
+本文用于已经部署的音箱。第一次安装从[快速上手](../getting-started/quickstart.md)进入；参数含义查[配置参考](../reference/configuration.md)，异常症状查[排障手册](troubleshooting.md)。S12A 使用[登录别名 xiaomi](../README.md#文档约定)。
 
 同一台音箱只运行当前机型对应的客户端。LX06 通过分流包管理器维护，S12A 使用设备客户端及已安装的组件管理器。
 
-<a id="lx06-日常操作"></a>
-
 ## LX06 日常操作
 
-在音箱 SSH 会话里选实际正在使用的包目录。持久包位于 `/data/lx06-route`，临时包位于 `/tmp/lx06-route-package`。
+在**音箱**的同一个 SSH 窗口执行。先按实际启动方式选择一行，设置 `PACKAGE`。两个目录可能同时存在，应使用启动本轮服务的那个包。
+
+| 启动方式 | 先执行 |
+|---|---|
+| 首次试用，临时包 | `PACKAGE=/tmp/lx06-route-package` |
+| 已持久部署，紧凑包 | `PACKAGE=/data/lx06-route` |
+
+再查状态和最近 60 行日志。
 
 ```sh
-PACKAGE=/data/lx06-route
-sh "$PACKAGE/manager.sh" status
+sh "${PACKAGE:?请先设置 PACKAGE}/manager.sh" status
 tail -n 60 /tmp/lx06-full/run/client.log
 ```
 
-`FULL_READY` 表示客户端和原生适配已就绪。实际是否能唤醒、播报和追问，用[语音验收](../getting-started/quickstart.md#lx06-部署)确认。需要定位接管时序时，查看同一轮的 `[LX06-ROUTE-RECEIVED]` 和 `[LX06-ROUTE-POST]`。后者记录 `final_to_post_ms`，从原厂最终识别计到 POST 发出。
+`FULL_READY` 表示客户端和原生适配已就绪。实际是否能唤醒、播报和追问，用[语音验收](../getting-started/quickstart.md#lx06-验收)确认。需要定位接管时序时，查看同一轮的 `[LX06-ROUTE-RECEIVED]` 和 `[LX06-ROUTE-POST]`。后者记录 `final_to_post_ms`，从原厂最终识别计到 POST 发出。
 
-音箱空闲时，用同一包停止并确认原厂恢复。
+<a id="lx06-停止"></a>
+
+### 停止试用或恢复原厂语音
+
+先按[上表](#lx06-日常操作)设置 `PACKAGE`，等音箱空闲。用同一个包停止并确认恢复。
 
 ```sh
-sh "$PACKAGE/manager.sh" stop && cat /tmp/lx06-full/stopped
+sh "${PACKAGE:?请先设置 PACKAGE}/manager.sh" stop && cat /tmp/lx06-full/stopped
 ```
 
-看到 `RESTORED` 后做一次原厂报时。若停止失败，保留现场日志，按[LX06 排障](troubleshooting.md#lx06-排障)核对。手动恢复同一包时执行 `sh "$PACKAGE/manager.sh" start`，再检查状态。跨版本或从临时包换到持久包时，按[持久部署与自启动](autostart.md#lx06-自启动)操作。
+看到 `RESTORED` 后做一次原厂报时。若停止失败，保留现场日志，按[LX06 排障](troubleshooting.md#lx06-排障)核对。手动恢复同一包时执行 `sh "${PACKAGE:?请先设置 PACKAGE}/manager.sh" start`，再检查状态。跨版本或从临时包换到持久包时，按[持久部署与自启动](autostart.md#lx06-自启动)操作。
 
+---
+
+<a id="s12a"></a>
 <a id="2-音箱登录"></a>
 
 ## 先确认现在运行的是什么
 
-以下命令适用于 S12A。
+**以下命令只适用于 S12A。** [确认固件](../reference/hardware.md#核对-s12a-系统) · [启停](#客户端) · [追问与判停](#已安装组件的状态与恢复) · [自启动日志](#自启动与可选服务端)
 
 想先检查配置、组件和包一致性，可使用[只读诊断](../reference/diagnostics.md)。它不执行配置或状态管理器，不停止服务；状态输出仅是快照迹象，不能代替下面的组件检查和真人问答。
 
@@ -132,7 +145,16 @@ tail -n 40 /tmp/native_followup/events.log
 
 ## 修改配置
 
-设备配置在 `/data/native_first.env`，模板在仓库 `device/native_first.env.example`。修改前保存实际配置备份，空闲时停止客户端，再编辑和启动。
+设备配置在 `/data/native_first.env`，模板在仓库 `device/native_first.env.example`。只改参数时无须重新上传模板。先在音箱上备份到仅自己可读的目录，记录输出路径。备份也含密钥，请勿外传。
+
+```sh
+(umask 077
+ backup=$(mktemp -d /data/native-env.XXXXXX) &&
+ cp /data/native_first.env "$backup/native_first.env" &&
+ printf '%s\n' "$backup/native_first.env")
+```
+
+确认备份成功。等客户端空闲后[停止客户端](#客户端)，编辑配置。保存后按原来的启动方式启动，重新验证报时和模型出声。需要撤回时，等客户端空闲并停止后，用刚才的备份还原配置，再按同样步骤验证。
 
 ```sh
 vi /data/native_first.env

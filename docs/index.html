@@ -25,7 +25,7 @@
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
   <meta property="og:image:alt" content="第 5 期封面，白色初代小米 AI 音箱和黑色小爱音箱 Pro 并排摆放">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="site.css?v=20261212">
+  <link rel="stylesheet" href="site.css?v=20261213">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -45,114 +45,133 @@
 <body class="home">
   <header class="top">
     <div class="wrap">
-      <p class="brand"><a href="./">小爱音箱与大模型</a></p>
-      <nav>
+      <p class="brand"><a href="./">小爱音箱 × DeepSeek</a></p>
+      <nav aria-label="主导航">
         <a href="./" aria-current="page">首页</a>
-        <a href="faq.html">常见问题</a>
+        <a href="models.html">机型</a>
         <a href="install.html">安装</a>
-        <a href="models.html">型号</a>
+        <a href="faq.html">常见问题</a>
+        <a href="#find">查文档</a>
         <a href="en/">English</a>
-        <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub</a>
+        <a class="repo" href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub ↗</a>
       </nav>
     </div>
   </header>
   <main class="wrap">
-    <h1>让小爱音箱直连 DeepSeek</h1>
-    <p class="lead">继初代小米 AI 音箱（S12A）之后，<strong>小爱音箱 Pro（LX06）</strong>也跑通了。</p>
-    <a class="episode" href="https://www.bilibili.com/video/BV12eCfzKECQ/">
-      <img src="assets/bilibili-lx06.jpg" width="1920" height="1080" fetchpriority="high"
-           alt="第 5 期，初代小米 AI 音箱和小爱音箱 Pro 都接上了 DeepSeek">
-      <span>
-        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-          <circle cx="16" cy="16" r="16" fill="currentColor"/>
-          <path d="M12 8l13 8-13 8Z" fill="#1c1917"/>
-        </svg>
-        B 站实拍 · 1:55
-      </span>
-    </a>
-    <div class="setup-links">
-      <a class="setup" href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">Pro（LX06）上手</a>
-      <a class="setup" href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">初代（S12A）上手</a>
-      <a href="models.html">核对型号和固件</a>
-    </div>
-    <p class="setup-note">请先确认能通过 SSH 登录音箱。Pro 还需要可用的恢复入口。<a href="install.html">查看准备步骤</a></p>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">开源语音助手 &nbsp; / &nbsp; S12A + LX06</p>
+        <h1>开灯，还是小爱。<br><em>DeepSeek</em> 接着聊。</h1>
+        <p class="lead">“小爱同学，用一句话介绍杭州西湖。” 听完回答，直接追问“那什么时候去最好？” 开启追问后，只要唤醒一次。</p>
+        <div class="actions">
+          <a class="button" href="#start">选择我的音箱 ↓</a>
+          <a class="play" href="https://www.bilibili.com/video/BV12eCfzKECQ/"><span aria-hidden="true">▶</span> 看实机演示 · 1:55</a>
+        </div>
+      </div>
+      <div class="hero-photo">
+        <img src="assets/bilibili-lx06.jpg" width="1920" height="1080" fetchpriority="high"
+             alt="白色初代小米 AI 音箱和亮着绿灯的黑色小爱音箱 Pro">
+      </div>
+    </section>
+    <section id="start">
+      <div class="section-heading">
+        <h2>从你的音箱开始</h2>
+        <a href="models.html">如何确认型号 →</a>
+      </div>
+      <div class="models">
+        <article>
+          <h3><span>S12A</span>初代小米 AI 音箱</h3>
+          <p class="firmware">MDZ-25-DA · 1.54.8 / boot0 · 1.76.54 / boot1</p>
+          <p>已有 SSH 可直接装客户端。首次建立 SSH 需准备串口和恢复入口。模板默认由电脑提供语音合成。</p>
+          <div class="pair">
+            <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#s12a">准备串口和 SSH →</a>
+            <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">我已能登录 →</a>
+          </div>
+        </article>
+        <article>
+          <h3><span>LX06</span>小爱音箱 Pro</h3>
+          <p class="firmware">板号 3 · 1.94.14 / boot0</p>
+          <p>需要已有 SSH、恢复入口和四份本机构建材料。先试用临时包，确认报时和追问可用后再设置自启动。</p>
+          <div class="pair">
+            <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06">检查四项条件 →</a>
+            <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">试用分流包 →</a>
+          </div>
+        </article>
+      </div>
+      <p class="note">两款音箱都需要联网和自备模型 API 密钥。仅在自有或授权设备上操作。 <a href="faq.html#license">风险与隐私</a></p>
+    </section>
 
-    <h2>实机展示</h2>
-    <p>照常喊“小爱同学”。开灯、报时由小爱处理。说“用一句话介绍杭州西湖”，DeepSeek 就会回答，不用额外喊口令。</p>
-    <div class="device-gallery">
-      <figure>
-        <img class="shot" width="432" height="768" src="assets/demo-native-vs-llm.gif" alt="S12A 开灯、问 DeepSeek 并免唤醒追问" loading="lazy">
-        <figcaption>初代 S12A · 开灯和问答</figcaption>
+    <section id="find" aria-labelledby="find-title">
+      <div class="section-heading">
+        <h2 id="find-title">查文档</h2>
+        <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/README.md">完整目录 →</a>
+      </div>
+      <div class="finder">
+        <div id="filter" hidden>
+          <label for="query">按机型、症状、日志或配置项筛选</label>
+          <input type="search" id="query" aria-controls="results" maxlength="120" autocomplete="off" spellcheck="false"
+                 placeholder="试试「没声音」「LX06 追问」或 FULL_READY">
+          <span role="status" id="count"></span>
+        </div>
+        <ul id="results">
+          <li><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/operations.md#s12a">S12A 状态与日志</a></li>
+          <li><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/operations.md#lx06-日常操作">LX06 状态与日志</a></li>
+          <li><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/configuration.md">模型与声音设置</a></li>
+          <li><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/troubleshooting.md">故障排查</a></li>
+        </ul>
+        <button type="button" hidden id="more" aria-controls="results">展开全部主题</button>
+      </div>
+    </section>
+
+    <section class="experience">
+      <div>
+        <h2>听到哪一声可以追问？</h2>
+        <p>小爱负责唤醒和语音识别。音箱上的客户端按规则把问题交给云端模型。小爱音箱 Pro 开启提示音和实时追问后，可以这样听。</p>
+        <ol class="cues">
+          <li><b>“咚咚”</b>绿灯亮起，DeepSeek 接话。</li>
+          <li><b>回答中</b>绿色跑马灯转动，音箱正在播报。</li>
+          <li><b>“咚”</b>等这声播完，直接追问。不说话就回到待机。</li>
+        </ol>
+        <div class="pair">
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/concepts/native-first.md#2-把主线连起来">看分流原理图 →</a>
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">查实测范围 →</a>
+        </div>
+      </div>
+      <figure class="gallery">
+        <img width="432" height="768" src="assets/demo-native-vs-llm.gif" alt="初代音箱开灯、回答和续听" loading="lazy">
+        <img width="900" height="620" src="assets/lx06-deepseek-green.jpg" alt="小爱音箱 Pro 的接管绿灯" loading="lazy">
+        <figcaption>左为初代音箱演示，右为 Pro 接管时的绿灯。</figcaption>
       </figure>
-      <figure>
-        <a href="https://www.bilibili.com/video/BV12eCfzKECQ/"><img class="shot" width="900" height="620" src="assets/lx06-deepseek-green.jpg" alt="小爱音箱 Pro（LX06）切到 DeepSeek 时亮绿灯" loading="lazy"></a>
-        <figcaption>小爱音箱 Pro（LX06）· 切到 DeepSeek 时亮绿灯</figcaption>
-      </figure>
-    </div>
-
-    <h2>使用条件</h2>
-    <table>
-      <thead>
-        <tr><th>项</th><th>说明</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>实测型号</td><td>初代小米 AI 音箱（S12A，MDZ-25-DA）和小爱音箱 Pro（LX06）</td></tr>
-        <tr><td>是否离线</td><td>否。识别、大模型和 EdgeTTS 都在云端；音箱上是客户端</td></tr>
-        <tr><td>是否要电脑一直开着</td><td>LX06 验证包直连 DeepSeek 和 EdgeTTS，电脑可以关机。S12A 使用设备端 TTS 也可以关机，使用示例配置的 <code>TTS_ENGINE=server</code> 时需要 TTS 服务在线</td></tr>
-        <tr><td>模型</td><td>LX06 验证包使用 DeepSeek。S12A 支持配置 DeepSeek、GLM、Kimi、MiniMax 和其他 OpenAI 兼容接口</td></tr>
-        <tr><td>许可证</td><td>本仓库自有代码 MIT。不是小米官方产品</td></tr>
-      </tbody>
-    </table>
-
-    <h2>它怎么工作</h2>
-    <ol>
-      <li>唤醒小爱。语音识别仍走小米云。</li>
-      <li>音箱上的客户端决定这句话交给小爱，还是转给大模型。</li>
-      <li>转给大模型时，默认由音箱直接调用你配置的云 API。设备端流式链路用“咚咚”加绿灯提示接管；S12A 启用自动联网搜索后，搜索时先播垫话：“搜索中，请稍等。”</li>
-      <li>回答用 EdgeTTS 播出来；合成失败时可以退回小爱自己的语音。</li>
-      <li>LX06 和 S12A boot1 启用实时追问时，等收尾提示播完再直接问。LX06 的正文播报会显示绿色跑马灯，结束后恢复原厂灯效。</li>
-    </ol>
-    <p>绿灯状态反馈原本就有，提示音、垫话和结束音来自 2026-11-06 合并的 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17">PR #17</a>。开关见<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/configuration.md">配置参考</a>：<code>LLM_ROUTE_BEEP</code>、<code>LLM_END_BEEP</code>、<code>LLM_WEB_FILLER</code>。固件自行收音的 <code>native_multirounds</code> 模式跳过结束音。</p>
-    <p>更细的过程在仓库里的 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/concepts/native-first.md">一次对话的完整过程</a>。</p>
-
-    <h2>支持型号</h2>
-    <p>S12A 已实测 <code>1.54.8 / boot0</code> 和 <code>1.76.54 / boot1</code>。LX06 已实测 <code>1.94.14 / boot0</code>，板号 <code>3</code>。</p>
-    <p><a href="models.html">型号说明</a></p>
-
-    <h2>安装要做什么</h2>
-    <p>S12A 可从串口和 SSH 开始接入。LX06 从已有 SSH 和恢复入口开始试用分流包。</p>
-    <p><a href="install.html">安装准备</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 上手</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">S12A 上手</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">能力与实测结果</a></p>
-
-    <h2>常见问题</h2>
-    <ul>
-      <li><a href="faq.html#models">支持哪些型号？</a></li>
-      <li><a href="faq.html#hardware">要不要焊接，要不要刷机？</a></li>
-      <li><a href="faq.html#offline">是不是在音箱上跑大模型？能离线吗？</a></li>
-      <li><a href="faq.html#always-on">需要电脑或 NAS 一直开着吗？</a></li>
-      <li><a href="faq.html#native">开灯、天气这些原来的功能还能用吗？</a></li>
-      <li><a href="faq.html#llm">支持哪些大模型？怎么切换？能联网搜索吗？</a></li>
-      <li><a href="faq.html#audio-feedback">怎么知道是大模型在回答、什么时候说完了？</a></li>
-      <li><a href="faq.html#followup">能免唤醒连续追问吗？怎么结束？</a></li>
-      <li><a href="faq.html#compare">和 mi-gpt、open-xiaoai 有什么不同？</a></li>
-      <li><a href="faq.html#cost">费用怎么算？</a></li>
-      <li><a href="faq.html#license">有什么风险？用的是什么许可证？</a></li>
-    </ul>
-    <p>完整回答在 <a href="faq.html">常见问题</a>，仓库原文是 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/faq.md">docs/faq.md</a>。英文：<a href="en/faq.html">English FAQ</a>。</p>
-
-    <h2>代码和视频</h2>
-    <ul>
-      <li><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub 仓库</a></li>
-      <li><a href="https://www.bilibili.com/video/BV1ShjG6tEVz/">B 站第 1 期：小爱答不上来的问题，自动转给 DeepSeek：老音箱直连大模型，家电照常控制</a></li>
-      <li><a href="https://www.bilibili.com/video/BV1Vzja69ELB/">B 站第 2 期：「小爱同学，呼叫 DeepSeek！」老款小爱直连大模型，原理一次讲清</a></li>
-      <li><a href="https://www.bilibili.com/video/BV1bu4u6GEEL/">B 站第 3 期：让小爱联网搜最新新闻，播到一半喊&quot;开灯&quot;，灯亮了、新闻没停</a>（1:40）</li>
-      <li><a href="https://www.bilibili.com/video/BV16W4E6XEtv/">B 站第 4 期：小爱现在是不是大模型在回答？这次听声音就知道</a>（3:57，已发布 2026-11-07）</li>
-      <li><a href="https://www.bilibili.com/video/BV12eCfzKECQ/">B 站第 5 期 · 从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！</a>（1:55，已发布 2026-12-12）</li>
-      <li><a href="https://www.youtube.com/watch?v=1R8bhbN42KE">YouTube</a></li>
-    </ul>
-
+    </section>
+    <section class="more-info">
+      <div>
+        <h2>开始前常问</h2>
+        <ul>
+          <li><a href="faq.html#always-on">电脑或 NAS 要一直开着吗？</a></li>
+          <li><a href="faq.html#offline">能离线使用吗？语音会发到哪里？</a></li>
+          <li><a href="faq.html#llm">可以换模型、联网查新闻吗？</a></li>
+          <li><a href="faq.html#cost">哪些请求可能产生费用？</a></li>
+          <li><a href="faq.html#native">开灯和报时还能照常使用吗？</a></li>
+        </ul>
+        <a href="faq.html">全部常见问题 →</a>
+      </div>
+      <div>
+        <h2>实机视频</h2>
+        <ul>
+          <li><a href="https://www.bilibili.com/video/BV12eCfzKECQ/"><span>05</span> 小爱音箱 Pro 也接上了 DeepSeek</a></li>
+          <li><a href="https://www.bilibili.com/video/BV16W4E6XEtv/"><span>04</span> 听提示音分辨谁在回答</a></li>
+          <li><a href="https://www.bilibili.com/video/BV1bu4u6GEEL/"><span>03</span> 播着新闻也能开灯</a></li>
+          <li><a href="https://www.bilibili.com/video/BV1Vzja69ELB/"><span>02</span> 音箱直连大模型的原理</a></li>
+          <li><a href="https://www.bilibili.com/video/BV1ShjG6tEVz/"><span>01</span> 初代音箱的第一轮问答</a></li>
+        </ul>
+        <a href="https://www.youtube.com/watch?v=1R8bhbN42KE">YouTube →</a>
+      </div>
+    </section>
     <footer>
-      <p>自有代码 MIT。不是小米或小爱的官方项目。只在自己拥有或已获授权的设备上使用。拆机和写系统分区有变砖和失去保修的风险。</p>
+      <p>非小米官方项目。自有代码采用 MIT 许可证。拆机或写分区可能导致无法启动或保修失效。</p>
+      <p><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm">查看源码</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/troubleshooting.md#反馈问题">反馈问题</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/history/journey.md">项目故事</a></p>
     </footer>
   </main>
+  <script src="find.js" defer></script>
 </body>
 </html>

@@ -16,6 +16,16 @@ sh device/dirac/build.sh /tmp/native-first-dirac-build
 - `dirac_aplay.sh` → `/data/dirac_aplay.sh`
 - 更新后的 `device/native_first_client.sh` → `/data/native_first_client.sh`
 
+**首次安装**时，先完成[同版客户端上传](../../docs/getting-started/quickstart.md#1-上传客户端建立私有配置)。确认客户端已停止，两个播放文件均不存在，再在电脑的仓库根目录执行。已有任一文件时，先核对版本和备份，按下方回滚说明安排维护。
+
+```sh
+ssh xiaomi 'test ! -e /data/native_first_dirac.so && test ! -e /data/dirac_aplay.sh' &&
+  scp -O /tmp/native-first-dirac-build/native_first_dirac.so device/dirac/dirac_aplay.sh xiaomi:/data/ &&
+  ssh xiaomi 'chmod 700 /data/native_first_dirac.so /data/dirac_aplay.sh'
+```
+
+按[客户端操作](../../docs/runbooks/operations.md#客户端)启动。复测短句并查看[播放日志](#日志)。
+
 客户端 `llm_aplay` 为各个 LLM PCM/WAV 播放入口调用此包装器；`LD_PRELOAD` 仅传给该 aplay，不配置全局预加载，不修改 rootfs、原生播放器、麦克风、AEC 或唤醒转交逻辑。单独运行初始化程序再启动 aplay 无效，因为进程内状态不会跨 exec 保存。
 
 `LLM_DIRAC_ENABLED=0` 可选择普通播放。若初始化运行时失败，会记录非零返回码，保留原播放行为，不能将其视为音效已生效或实际可听。数字增益仍为 2.0，Master 默认沿用原生实际值，旧的 +10（+5 dB）补偿改为默认关闭；显式配置仍可覆盖。校准和后续实测见[音量与失败提示记录](../../docs/history/2026-09-10-volume-failure-gate.md)。

@@ -17,35 +17,54 @@
   <meta property="og:description" content="核对 S12A 与 LX06 的实测固件、启动分区和部署条件。">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/models.html">
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
-  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="site.css?v=20261213">
 </head>
 <body>
   <header class="top">
     <div class="wrap">
-      <p class="brand"><a href="./">小爱音箱与大模型</a></p>
-      <nav>
+      <p class="brand"><a href="./">小爱音箱 × DeepSeek</a></p>
+      <nav aria-label="主导航">
         <a href="./">首页</a>
-        <a href="faq.html">常见问题</a>
+        <a href="models.html" aria-current="page">机型</a>
         <a href="install.html">安装</a>
-        <a href="models.html" aria-current="page">型号</a>
+        <a href="faq.html">常见问题</a>
+        <a href="./#find">查文档</a>
         <a href="en/">English</a>
-        <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub</a>
+        <a class="repo" href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub ↗</a>
       </nav>
     </div>
   </header>
-  <main class="wrap">
-    <h1>支持型号</h1>
-    <p class="lead">先核对机型、固件和启动分区，再选择该机型的安装步骤。</p>
-    <table>
-      <thead>
-        <tr><th>机型</th><th>实测固件</th><th>上手入口</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>初代小米 AI 音箱（S12A，MDZ-25-DA）</td><td><code>1.54.8 / boot0</code>、<code>1.76.54 / boot1</code></td><td><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md">串口与 SSH</a></td></tr>
-        <tr><td>小爱音箱 Pro（LX06）</td><td><code>1.94.14 / boot0</code>，板号 <code>3</code></td><td><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">从已有 SSH 部署分流包</a></td></tr>
-      </tbody>
-    </table>
-    <p><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/hardware.md">设备与准备</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">能力与实测结果</a> · <a href="install.html">安装准备</a></p>
+  <main class="wrap guide">
+    <h1>我的小爱音箱能用吗？</h1>
+    <p class="lead">先看机身或包装上的产品型号。再用对应机型的只读命令核对系统代号、固件版本和当前分区。外观相似的音箱，语音接口也可能不同。</p>
+    <div class="models">
+      <article id="s12a">
+        <h2><span>S12A</span>初代小米 AI 音箱</h2>
+        <p>产品型号为 <strong>MDZ-25-DA</strong>。系统代号为 S12A。实测主板丝印里有 S12C，判断机型时以产品和系统信息为准。</p>
+        <ul>
+          <li><code>1.54.8 / boot0</code> 使用本机录音和小米文件识别来追问。</li>
+          <li><code>1.76.54 / boot1</code> 可启用实时追问和首轮停顿续说。</li>
+        </ul>
+        <div class="pair">
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/hardware.md#核对-s12a-系统">核对 S12A 系统 →</a>
+          <a href="install.html#s12a">准备安装 →</a>
+        </div>
+      </article>
+      <article id="lx06">
+        <h2><span>LX06</span>小爱音箱 Pro</h2>
+        <p>在已有 SSH 里核对五项信息。系统代号、固件、板号、启动分区、根分区都要匹配。</p>
+        <ul>
+          <li>系统代号 <code>LX06</code>，固件 <code>1.94.14</code>，板号 <code>3</code>。</li>
+          <li>启动分区 <code>boot0</code>，根分区 <code>/dev/mtdblock4</code>，以只读方式挂载。</li>
+        </ul>
+        <div class="pair">
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md#安装前核对">查看五项核对命令 →</a>
+          <a href="install.html#lx06">检查构建材料 →</a>
+        </div>
+      </article>
+    </div>
+    <h2>找不到自己的机型或固件？</h2>
+    <p>这些组合之外的设备尚未验证。请停在核对步骤，不要套用其他型号的部署或写分区命令。可以查看<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">实测记录和待验证项</a>，或按<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/troubleshooting.md#反馈问题">反馈清单</a>提供脱敏的设备信息。</p>
     <footer>
       <p>自有代码 MIT。不是小米官方的兼容性列表。</p>
     </footer>
