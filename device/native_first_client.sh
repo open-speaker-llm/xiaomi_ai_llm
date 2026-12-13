@@ -4587,7 +4587,7 @@ route_beep_end() {
 }
 
 lx06_route_led_worker() {
-    local dir="$1" dialog="$2" pixel=0 effects
+    local dir="$1" dialog="$2" pixel=0 first_frame=1 redraw=1
     local solid=200 head=255 near=128 far=64 solid_rgb head_rgb near_rgb far_rgb
     . "$LX06_FULL_RUNTIME/common.sh" || exit 1
     [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] || exit 0
@@ -4610,10 +4610,14 @@ lx06_route_led_worker() {
     log "[LX06-LED] solid green rgb=0,$solid,0 monotonic_ms=$(monotonic_ms)"
     while [ ! -e "$dir/playing" ] && [ ! -e "$dir/stop" ]; do sleep 0.08; done
     [ ! -e "$dir/stop" ] || exit 0
-    full_playback_led_idle || full_playback_led_wait_idle "$dialog" "$dir/stop" 0 || exit 0
-    full_playback_led_rgb 0 || exit 1
-    local first_frame=1
     while [ ! -e "$dir/stop" ]; do
+        if [ "$((pixel % 6))" = 0 ] && ! full_playback_led_idle; then
+            log "[LX06-LED] chase paused monotonic_ms=$(monotonic_ms)"
+            full_playback_led_wait_release "$dir" || exit 0
+            redraw=1
+        fi
+        [ ! -e "$dir/stop" ] || exit 0
+        if [ "$redraw" = 1 ]; then full_playback_led_rgb 0 || exit 1; fi
         # Clear only the expired tail, then draw both trailing pixels and the head.
         full_playback_led_pixel "$(((pixel+15)%18))" 0 &&
             full_playback_led_pixel "$(((pixel+16)%18))" "$far_rgb" &&
@@ -4622,16 +4626,11 @@ lx06_route_led_worker() {
         if [ "$first_frame" = 1 ]; then
             log "[LX06-LED] green chase rgb=0,$head,0 step_ms=80 trail=$near,$far monotonic_ms=$(monotonic_ms)"
             first_frame=0
+        elif [ "$redraw" = 1 ]; then
+            log "[LX06-LED] chase resumed pixel=$pixel monotonic_ms=$(monotonic_ms)"
         fi
+        redraw=0
         sleep 0.08
-        [ ! -e "$dir/stop" ] || exit 0
-        if [ "$((pixel % 6))" = 5 ]; then
-            effects=$(full_playback_led_effects) || exit 0
-            if [ -n "$effects" ]; then
-                full_playback_led_wait_idle "$dialog" "$dir/stop" 0 || exit 0
-                full_playback_led_rgb 0 || exit 1
-            fi
-        fi
         pixel=$(((pixel+1)%18))
     done
     exit 0

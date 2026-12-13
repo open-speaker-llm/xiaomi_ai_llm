@@ -80,13 +80,33 @@ full_playback_led_wait_idle() {
     done
     return 1
 }
+# A wake during playback belongs to a different dialog. Never cancel its
+# effects. Unlike initial acquisition, this wait lasts only as long as audio.
+full_playback_led_wait_release() {
+    local dir=$1 idle=0
+    while [ -e "$dir/playing" ] && [ ! -e "$dir/stop" ]; do
+        sleep 0.22
+        [ ! -e "$dir/stop" ] || return 1
+        if full_playback_led_idle; then
+            # Require two quiet samples: the driver may still be clearing
+            # the last frame, or transitioning from listening to speaking.
+            if [ "$idle" = 1 ]; then
+                [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] && [ ! -e "$dir/stop" ]
+                return $?
+            fi
+            idle=1
+        else
+            idle=0
+        fi
+    done
+    return 1
+}
 full_playback_led_stop() {
-    local marker="$RUN/playback-led.active" state=0
+    local marker="$RUN/playback-led.active"
     if [ ! -e "$marker" ] && [ ! -L "$marker" ]; then return 0; fi
     full_private_file "$marker" || return 1
-    full_playback_led_idle || state=$?
-    # A native effect already active controls the ring itself.
-    [ "$state" = 1 ] || full_playback_led_rgb 0 || return 1
+    # Leave a native effect untouched, including when ownership is unknown.
+    if full_playback_led_idle; then full_playback_led_rgb 0 || return 1; fi
     rm "$marker"
 }
 full_package_matches() {
