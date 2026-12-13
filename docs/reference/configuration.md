@@ -1,5 +1,7 @@
 # 配置参考：模型、声音与会话
 
+[文档中心](../README.md) · [LX06 分流包](#lx06-分流包) · [S12A 模型](#选择模型后端) · [搜索](#联网搜索) · [语音](#再选文字怎样变成声音) · [提示音](#转-llm-提示音) · [延迟](#m03-延迟观测) · [追问](#会话与可选组件)
+
 首次部署先读[快速上手](../getting-started/quickstart.md)。本页用于部署后的选择和调整；参数的完整默认值以 [device/native_first.env.example](../../device/native_first.env.example) 及客户端为准。
 
 ## 配置放在哪里
@@ -20,7 +22,9 @@ LX06 分流包从[设备配置模板](../../device/profiles/lx06-1.94.14-full.en
 | 续听与提示音 | 构建时使用 `--native-followup --voice-cues`，启用原厂实时追问和双声接管、单声收尾 |
 | 首轮判停 | `NATIVE_ENDPOINT_ENABLED=0`，使用原厂判停 |
 
-构建和密钥路径见[分流包说明](../../tools/lx06-route/README.md)。下方通用配置表以 S12A 为入口。
+[构建器](../../tools/lx06-route/build_package.py)会覆盖模板中的部分值。例如模板中的 `LLM_WEB_SEARCH=auto` 和 `NATIVE_ENDPOINT_ENABLED=1` 在分流包内分别变成 `off` 和 `0`。只看模板会误判实际行为。构建和密钥路径见[分流包说明](../../tools/lx06-route/README.md)。
+
+**以下设置用于 S12A 和可选电脑服务。**
 
 ### S12A 和可选服务端
 
@@ -229,4 +233,4 @@ IPC 使用 `/tmp/native_first_tts.*` 私有目录。每句独立任务目录先�
 
 ## 修改后怎么生效
 
-先备份实际配置，在音箱空闲时停止客户端，编辑 `/data/native_first.env`，再通过已安装的 `/data/init.sh` 启动。完整命令见[客户端操作](../runbooks/operations.md#客户端)。随后做一次真实问答，确认使用的后端、声音和追问行为符合预期。
+S12A 先[备份实际配置](../runbooks/operations.md#修改配置)，在音箱空闲时停止客户端，编辑 `/data/native_first.env`。按[原来的启动方式](../runbooks/operations.md#客户端)启动。只有已配置自启动时才使用 `/data/init.sh`。随后复测原厂报时和模型回答，确认后端、声音和追问行为。

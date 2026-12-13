@@ -1,10 +1,12 @@
 <a id="排障手册"></a>
 
-<a id="1-必看的三份日志"></a>
-
 # 排障：从症状找到所在链路
 
-先区分故障发生在连接、原生识别、路由还是播放，不要同时重装所有组件。准备好当前系统、组件状态和对应时间段的日志；[日常操作](operations.md)提供读取命令，[当前状态](../status.md)说明已有验证的边界。
+[文档中心](../README.md) · [LX06](#lx06-排障) · [S12A](#s12a) · [反馈问题](#反馈问题)
+
+先问“小爱同学，现在几点了”，再用对应机型的[首轮用例](../getting-started/quickstart.md)验证模型出声。记录异常出现的时间和最后一个正常动作。**重启前先保存相关日志**，`/tmp` 中的现场信息可能丢失。
+
+LX06 看[当前运行包](operations.md#lx06-日常操作)。S12A 可先做[只读诊断](../reference/diagnostics.md#在音箱上运行)。下表除第一行外均为 S12A。
 
 | 症状 | 从这里检查 |
 |---|---|
@@ -20,8 +22,6 @@
 | 回答后追问失败或有提示音 | [追问](#8-追问失败或续听时响起欸) |
 | 有文本却不出声、EdgeTTS 报错 | [TTS 路线](#9-tts-路线排障) |
 
-<a id="lx06-排障"></a>
-
 ## LX06 排障
 
 先用[实际运行包的管理器](operations.md#lx06-日常操作)查状态，用同一时间段的日志核对语音动作。
@@ -34,7 +34,15 @@
 | 回答后追问未识别 | 确认构建时用了 `--native-followup`。启用提示音时等单声播完再问。用 `[LX06-FOLLOWUP]` 核对是否收到有效追问 |
 | 停止后状态异常 | 用原包管理器再次核对停止结果及 `/tmp/lx06-full/stopped`，保留日志和恢复记录，再按设备维护入口处理 |
 
-以下 SSH、音频覆盖和判停命令针对 S12A。
+<a id="s12a"></a>
+
+## S12A 排障
+
+以下命令只适用于 S12A。[按症状选择](#排障手册) · [查日志](#1-先看与当前链路有关的日志) · [没声音](#9-tts-路线排障) · [不追问](#8-追问失败或续听时响起欸)
+
+- 登录失败先查[连接与分区](#ssh-连接被拒绝或启动分区改变)。能登录时，先做[只读诊断](../reference/diagnostics.md#在音箱上运行)。
+- 有唤醒声却没回答时，先查[识别结果](#3-有欸但没有动作)。误转模型时查[分流规则](#4-原生成功却转了-llm)。
+- 模型已有文本时，单独验证[语音合成和播放](#9-tts-路线排障)。
 
 ## SSH 连接被拒绝或启动分区改变
 
@@ -43,6 +51,8 @@
 如果备用系统没有 SSH，通过串口进入 U-Boot，记录启动环境，再切回已验证可用的系统。随后备份两套系统并检查 `S45sshen`、公钥挂载与 Dropbear，操作见 [双系统 SSH 与受控升级](owner-maintenance.md)。
 
 原生 OTA 会更新另一套系统并切换启动选择，启动失败计数也可能触发切换。只有发现 boot1 或 SSH 失联，不能认定发生过自动升级。本次证据与处理结果见 [2026-09-05 恢复记录](../history/2026-09-05-ssh-ota-recovery.md)。
+
+<a id="1-必看的三份日志"></a>
 
 ## 1. 先看与当前链路有关的日志
 
@@ -211,10 +221,15 @@ LLM_MASTER_MAX=196
 
 先区分路线：boot0 是本地录音 + 小米文件 ASR；boot1 当前已实现原生实时 `native_live`，旧 `native_pcm` + Mac ASR 保留回退。旧的下行 reopen 失败记录不代表 boot1 无法追问。
 
-在音箱核对配置与状态：
+在音箱核对配置。`boot0` 用本机录音和文件识别，优先看 `FOLLOWUP_ENABLED`、`FOLLOWUP_MODE` 和 `FOLLOWUP_ASR_ENGINE`。
 
 ```sh
 grep -E '^(FOLLOWUP|SYSTEM1_FOLLOWUP|NATIVE_ASR|LLM_PIPELINE|TTS_ENGINE)' /data/native_first.env
+```
+
+仅 `boot1` 已装原生追问时，再检查管理器和事件。
+
+```sh
 sh /data/native_asr.sh status
 /data/native_asr_ctl status
 tail -n 40 /tmp/native_followup/events.log
@@ -223,7 +238,7 @@ tail -n 40 /tmp/native_followup/events.log
 配置若有重复赋值，以最后一次为准。boot1 原生路线应为 `SYSTEM1_FOLLOWUP_ENABLED=1`、`SYSTEM1_FOLLOWUP_RECORD_MODE=native_live`、`SYSTEM1_FOLLOWUP_ASR_ENGINE=native_live`，且客户端采用 `FOLLOWUP_MODE=local_record`。安装/启用步骤见 [组件说明](../../device/native_asr/README.md)，不能只把开关改成 1 而缺少组件。
 
 - **没有打开续听**：先检查客户端是否已实际播完 LLM 回答，再检查 `native ASR-only ready`。固件 ABI 不匹配或原生进程加载失败会关闭追问，应处理日志所示原因或用备份回退，不要强行关闭校验。
-- **有续听但没识别到**：在绿灯亮起后开口；空闲收听约 6 秒，20 秒配置是整轮保护超时。查看 `final` 字节数和 `finish`；静默空结果返回 124 是正常退出。
+- **有续听但没识别到**：等结束音播完且绿灯常亮再开口。结束音后的 `FOLLOWUP_TIMEOUT` 默认上限为 8 秒，原生判停可能提前结束。未走结束音路径时由 `NATIVE_ASR_LISTEN_TIMEOUT` 保护，默认上限为 20 秒。查看 `final` 字节数和 `finish`；静默空结果返回 124 是正常退出。
 - **意外要求 Mac 在线**：检查是否仍是 `native_pcm/mac`，或 LLM/TTS 选用了 `server`。原生 `native_live` 不调用 Mac ASR；设备直连模式仍依赖小米云、LLM 和 TTS 网络。
 - **每轮 LLM 后有“欸”**：这来自 `mipns-xiaomi` 直接播放的本地 WAV，会绕过 `wakeup.sh`。当前修复按续听线程归属静音其读取缓冲区，应出现 `cue silenced seq=… bytes=…`；若缺失，核对组件版本和实际加载。不要删除唤醒音文件或一直保持全局静音。首次正常唤醒的提示音不属于此拦截范围。
 - **退出时还有残余声音或原生报时失声**：核对清队列时临时静音、音量恢复及解除自有静音的顺序；正常退出后应回到 IDLE，随后执行报时对照。
@@ -232,24 +247,26 @@ boot0 的文件接口与录音检查、boot1 新入口及实测范围分别见 [
 
 ## 9. TTS 路线排障
 
-先看当前配置：
+先看最后一个成功的环节。如果模型还没返回正文，查[后端和密钥覆盖](../reference/configuration.md#选择模型后端)。已有正文时，先核对语音合成路线。
 
 ```sh
 grep -E 'TTS_ENGINE|TTS_SERVER|TTS_FALLBACK_NATIVE|DEVICE_TTS' /data/native_first.env
 ```
 
-也可以直接手动测当前 TTS 链路：
+等音箱空闲后，在音箱上单独测试 TTS。它会实际播放一句话。
 
 ```sh
 sh /data/native_first_client.sh tts_test "TTS 链路测试。"
 ```
 
+确认**听到了整句话**。`tts_test done rc=0` 不能证明扬声器有声音。若合成成功却无声，直接检查[播放适配](#94-合成成功但听不到声音)。
+
 ### 9.1 Mac/迷你 TTS 服务端不通
 
-`TTS_ENGINE=server` 时，音箱会访问 `TTS_SERVER/api/v1/tts/stream`。先在音箱上测健康检查：
+`TTS_ENGINE=server` 时，音箱会访问 `TTS_SERVER/api/v1/tts/stream`。先在音箱上检查服务。把示例地址和端口换成配置中的 `TTS_SERVER`。SSH 窗口不会自动加载客户端变量。
 
 ```sh
-curl -sS -m 5 "$TTS_SERVER/"
+curl -sS -m 5 http://192.168.8.150:8080/
 ```
 
 Mac 日志里如果出现 EdgeTTS 连接错误：
@@ -281,3 +298,33 @@ TTS_FALLBACK_NATIVE=1
 ```
 
 当 `server` 或 `device` 路线失败时，脚本会退回 `mibrain text_to_speech`。如果听到原生小爱音色，说明兜底生效；如果完全无声，再看日志中的 `[TTS] 微服务不可用，降级原生 mibrain`、`native fallback playback started/finished`。
+
+
+### 9.4 合成成功但听不到声音
+
+在音箱上查 S12A 播放组件。先看最近一次播放的错误，再做下一次测试，新播放器会覆盖这份日志。
+
+```sh
+ls -l /data/dirac_aplay.sh /data/native_first_dirac.so
+tail -n 40 /tmp/native_first_dirac.log
+```
+
+- 有 `[DIRAC] initialize rc=0` 时，再查是否有 `Dirac_create`、`Dirac_prepareToPlay` 或 `Dirac_processBlock` 错误。
+- 组件缺失、显示 `bypass` 或初始化失败时，核对固件和[播放适配的构建与接入](../../device/dirac/README.md#构建和接入)。日志缺失本身不足以定位故障。
+- [boot0 无声案例](../testing/2026-10-31-boot0-tts-playback.md)中，模型已回答，TTS 也生成了音频。修复播放初始化后才恢复出声。案例中的备份和摘要仅适用于当时的设备。
+
+## 反馈问题
+
+先查[已有 Issue](https://github.com/open-speaker-llm/xiaomi_ai_llm/issues)。需要反馈时，用下面的格式整理一次可复现的现象。
+
+```text
+机型 / ROM / 启动分区 / 板号（LX06）
+代码版本或包版本 / 临时或持久部署
+最后一次正常的步骤
+复现用的非敏感例句
+预期结果 / 实际动作、灯效和声音
+对应时间 / 脱敏后的状态标记或错误码
+停止助手后原厂报时是否正常
+```
+
+只摘录必要的状态和错误码。不要粘贴完整日志、私有配置、API 密钥、令牌、设备序列号、家庭信息或原始录音。

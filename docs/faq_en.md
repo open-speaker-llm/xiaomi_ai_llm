@@ -2,15 +2,9 @@
 
 [简体中文](faq.md) · [Project README](../README_en.md)
 
-Each answer was checked against the current code and docs. If the repo does not state it, it is not added here.
+[Models](#models) · [SSH](#hardware) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Alternatives](#compare) · [Cost](#cost) · [Risks and license](#license)
 
-**Bilibili video series**
-
-- Episode 1: [小爱答不上来的问题，自动转给 DeepSeek：老音箱直连大模型，家电照常控制](https://www.bilibili.com/video/BV1ShjG6tEVz/)
-- Episode 2: [「小爱同学，呼叫 DeepSeek！」老款小爱直连大模型，原理一次讲清](https://www.bilibili.com/video/BV1Vzja69ELB/)
-- Episode 3: [让小爱联网搜最新新闻，播到一半喊"开灯"，灯亮了、新闻没停](https://www.bilibili.com/video/BV1bu4u6GEEL/) (1:40)
-- Episode 4: [小爱现在是不是大模型在回答？这次听声音就知道](https://www.bilibili.com/video/BV16W4E6XEtv/) (3:57, Published 2026-11-07)
-- Episode 5 · [从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！](https://www.bilibili.com/video/BV12eCfzKECQ/) (1:55, Published 2026-12-12)
+[Watch a demo](../README_en.md#video-series) · Troubleshooting in Chinese for [S12A](runbooks/troubleshooting.md#s12a) and [LX06](runbooks/troubleshooting.md#lx06-排障)
 
 <a id="models"></a>
 
@@ -29,17 +23,17 @@ Check the model and firmware before choosing the installation path. [Hardware an
 
 S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. [S12A bring-up](getting-started/bringup.md)
 
-The LX06 route package requires working SSH. Upload the trial package to `/tmp`. The persistent package uses the speaker's existing maintenance entry. [LX06 setup](getting-started/quickstart.md#lx06-部署)
+The LX06 package requires working SSH, recovery access and [four verified local files](../tools/lx06-route/README.md#构建). The repository alone cannot build the package. The trial package goes in `/tmp`. Its private API key stays in `/data/lx06-full/api_key`. The persistent package uses the speaker's existing maintenance entry. [LX06 setup](getting-started/quickstart.md#lx06-部署)
 
 <a id="offline"></a>
 
 ## Does the speaker run the LLM? Does it work offline?
 
-No. An LLM conversation does not work offline.
+The speaker runs the client that routes questions and plays audio. **Speech recognition, model answers and online speech synthesis need internet access.**
 
-The speaker runs the client: it routes each turn and plays audio. Speech recognition, device control, and XiaoAI's own answers stay on Xiaomi's cloud, as before. The LLM is the cloud API you configure. By default the speaker calls it. With `LLM_PIPELINE=server`, a service you run calls it instead. EdgeTTS is Microsoft's online speech synthesis, called by the speaker or by the TTS service. If it fails, playback can fall back to native XiaoAI TTS.
-
-The docs say that without a network, only native XiaoAI remains. Optional boot1 Silero VAD runs on the speaker and only decides whether speech has stopped. The words still come from Xiaomi's cloud. That component is not an LLM.
+- Xiaomi's cloud handles speech recognition, home controls and XiaoAI's answers. Optional Silero VAD on S12A `boot1` detects when you stop speaking in the first turn. Xiaomi still transcribes your speech.
+- The model runs on your provider's servers. The speaker calls it directly by default. On S12A, `LLM_PIPELINE=server` routes the call through a service you run.
+- EdgeTTS uses Microsoft's online speech service. The LX06 package calls it directly. S12A can call it from the speaker or a computer and can try XiaoAI's voice if synthesis fails.
 
 <a id="always-on"></a>
 
@@ -53,13 +47,12 @@ Conversation does not depend on an always-on computer or NAS when all of these a
 
 - `LLM_PIPELINE=native` (this is the client default when the variable is unset)
 - `TTS_ENGINE=device` (on-speaker `ettsc` calls EdgeTTS directly)
-- follow-up uses boot1's native recognition, not audio sent to a computer
+- follow-up recognition uses Xiaomi's service
 
 Model calls and speech synthesis then leave from the speaker. Recognition still uses Xiaomi's cloud.
 
 In [`device/native_first.env.example`](../device/native_first.env.example), `TTS_ENGINE` is `server`. If the variable is unset, the client also falls back to `server`. The example address is `http://192.168.8.150:8080`. Leave that default in place and the TTS service has to be up while the speaker answers. With `LLM_PIPELINE=server`, the optional FastAPI service has to keep running and it calls the model and synthesizes speech. An older boot1 follow-up path sends audio to a Mac for recognition; that path also needs the computer on.
 
-The status page says: with on-device TTS and native follow-up, a Mac does not have to stay running.
 
 <a id="native"></a>
 
@@ -88,13 +81,13 @@ On the direct-from-speaker path, set `BACKEND` in `/data/native_first.env` on th
 | `kimi` | `kimi-k2.6` |
 | `minimax` | `MiniMax-M2.7` |
 
-If `LLM_API_BASE`, `LLM_MODEL`, or `LLM_API_KEY` is set, it overrides that table. Changing only `BACKEND` while an old override remains sends the request to the old endpoint or model. Saying "call Kimi" to the speaker does not switch backends. The default direct-to-LLM patterns are the three DeepSeek spellings above; change `DIRECT_LLM_QUERY_PATTERNS` to adjust them.
+Nonempty values for `LLM_API_BASE`, `LLM_MODEL` and `LLM_API_KEY` override the respective defaults. Check for old values before switching. On S12A `boot1`, saying “问问 DeepSeek” with a complete question can [trigger the configured model](reference/configuration.md#选择模型后端). Switching providers requires a configuration change.
 
-The English README says local models (Ollama is the example) have not been tested. Any other OpenAI-compatible endpoint can be filled into the three overrides. That does not mean it has been tried on this speaker.
+Use the overrides for other OpenAI-compatible endpoints. Local models such as Ollama are untested. The optional server has additional Claude and OpenAI settings in [config.yaml](../config.yaml) for `LLM_PIPELINE=server`.
 
-The optional computer service's [`config.yaml`](../config.yaml) also lists Claude and OpenAI. Those apply only when `LLM_PIPELINE=server`. The on-speaker path does not use them.
+On S12A with direct DeepSeek access, `LLM_WEB_SEARCH=auto` adds a decision request per turn. If the question needs live information, the speaker calls Search or Fetch. Set it to `off` to disable the decision and search. Other backends and the `server` pipeline skip this feature.
 
-Web search exists only when the speaker calls the model itself and `BACKEND=deepseek`. The default `LLM_WEB_SEARCH=auto` first decides whether the question needs live information (news, prices, opening status, a given page, and similar). If it does, the speaker calls DeepSeek's official Search or Fetch API and the answer names its sources. Other backends do not have this, and neither does the `server` pipeline. `off` disables both the decision and the search. On failure, an empty result, or an invalid decision, the client says exactly “暂时无法联网查询，请稍后再试。” and does not continue with an unchecked live answer. Each LLM turn adds one decision request. See [web search](reference/native-web-search.md).
+**What if search fails?** The default `LLM_WEB_FALLBACK=answer` asks the model to disclose that it could not verify live information and answer what it can. Set it to `fail` for a fixed failure message. Authentication or balance errors during the decision step trigger a specific warning. [Error handling and logs](reference/native-web-search.md#回答来源和失败)
 
 <a id="audio-feedback"></a>
 
@@ -102,7 +95,7 @@ Web search exists only when the speaker calls the model itself and `BACKEND=deep
 
 On LX06 with cues enabled, two sounds and a green light signal handoff. The light becomes a green chase during playback. After the complete answer, the native light effect returns and a single sound plays before follow-up listening starts. [On-device results](status.md#已有验证证据)
 
-Green status feedback already existed. [PR #17](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17), merged on 2026-11-06, adds audio cues: with on-device streaming, “dong-dong” and the green takeover light signal routing to the LLM. Web search first says “搜索中，请稍等。” (Searching, please wait). The green light rotates when the first filler or answer audio starts playing.
+On S12A with on-device streaming and [audio cues](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17) enabled, “dong-dong” and the green takeover light signal routing to the LLM. Web search first says “搜索中，请稍等。” (Searching, please wait). The green light rotates when the first filler or answer audio starts playing.
 
 A single “dong” after the complete answer signals that the turn has finished. With the S12A boot1 real-time follow-up component installed and enabled, listening resumes after the end cue, with a steady green light; you can continue without the wake word. Do not rely on an end cue after playback failure or a new wake interrupting the turn. Firmware-managed `native_multirounds` skips the end cue.
 
@@ -130,21 +123,17 @@ Saying “小爱同学” again during follow-up hands the turn back to XiaoAI. 
 
 ## How is this different from mi-gpt and open-xiaoai?
 
-The README names [mi-gpt](https://github.com/idootop/mi-gpt) and [open-xiaoai](https://github.com/idootop/open-xiaoai) as projects this repo learned from, and says both repositories are archived and no longer maintained. [comparison.md](concepts/comparison.md) classifies where each approach attaches. Its notes were collected in 2026-06. It is not a current feature or maintenance review. Check those repositories for their present state.
+[mi-gpt](https://github.com/idootop/mi-gpt) uses Xiaomi account interfaces from a computer or NAS. [open-xiaoai](https://github.com/idootop/open-xiaoai) takes over the audio path. This project runs a client on the speaker and reuses Xiaomi's recognition and device controls.
 
-mi-gpt uses Xiaomi account interfaces, and the program runs on a computer or NAS. This project does not poll an account. The client runs on the speaker. Setup depends on the speaker and its firmware.
-
-In this repo's description, open-xiaoai flashes the speaker and takes over audio. The models named there include LX06 / OH2P. This project leaves XiaoAI recognition and device control on the original path and sends only open questions to the LLM. This repository's LX06 setup uses its own route package and verified firmware. [LX06 setup](getting-started/quickstart.md#lx06-部署)
-
-Both can use an OpenAI-compatible API. The difference recorded here is where the software attaches.
+Check [hardware and firmware](reference/hardware.md) before migrating. Even on LX06, this package requires its own verified build inputs. [Architecture comparison](concepts/comparison.md)
 
 <a id="cost"></a>
 
 ## What does it cost?
 
-The LLM API is billed by the provider you choose. This repo does not list prices. DeepSeek web search uses the same `DEEPSEEK_API_KEY`. The docs say the decision request and successful Search/Fetch calls are billed separately. Prices are whatever DeepSeek publishes.
+The model provider bills for API calls. Automatic web search can add decision, search and page retrieval requests. Check your provider's pricing. [Disable search](reference/native-web-search.md#关闭与维护)
 
-The README marks EdgeTTS as free. The on-speaker EdgeTTS client has no separate EdgeTTS API-key setting. XiaoAI recognition and device control still use the speaker's existing Xiaomi services. This repo does not charge a fee.
+The on-speaker EdgeTTS client requires no separate speech synthesis key. Recognition and device control still use the speaker's Xiaomi services.
 
 <a id="license"></a>
 
@@ -152,4 +141,4 @@ The README marks EdgeTTS as free. The on-speaker EdgeTTS client has no separate 
 
 Code written in this repository is [MIT](../LICENSE). MIT does not cover third-party dependencies. [`device/ettsc/src/gec_v2.rs`](../device/ettsc/NOTICE.edge-tts.md) is LGPL-3.0-only, as that directory's notice says. The repository MIT license does not cover that file.
 
-This is not an official Xiaomi or XiaoAI project, and it is not affiliated with, endorsed by, or representing them. The names only identify the hardware. Use it only on a device you own or are allowed to modify. Opening the case, enabling SSH, or writing system partitions can brick the device, lose data, void the warranty, or conflict with terms of service. Voice, text, and device-control requests are sent to the LLM and TTS services you configure, and to Xiaomi's cloud recognition. Do not send sensitive content.
+This is not an official Xiaomi or XiaoAI project, and it is not affiliated with, endorsed by, or representing them. The names only identify the hardware. Use it only on a device you own or are allowed to modify. Opening the case, enabling SSH, or writing system partitions can brick the device, lose data, void the warranty, or conflict with terms of service. Xiaomi handles recognition and device controls. The model and speech synthesis services may receive routed questions and text for playback. Avoid sensitive content.

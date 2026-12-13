@@ -2,6 +2,9 @@
 
 # S12A 双系统 SSH 与受控升级
 
+> [!WARNING]
+> 仅适用于 S12A。请先核对[机型和固件](../reference/hardware.md#s12a)、备份与串口恢复条件。已能登录且只想部署助手时，请转到[首次问答](../getting-started/quickstart.md#s12a-部署)。LX06 请用[独立路线](../getting-started/bringup.md#lx06)。
+
 适用范围：本项目实机的 S12A，system0 ROM 1.54.8、system1 ROM 1.76.54。
 设备 IP 需在每次操作前确认。本文不表示其他型号或更新固件已经兼容。
 

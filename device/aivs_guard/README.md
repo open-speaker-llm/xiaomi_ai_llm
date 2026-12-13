@@ -10,7 +10,7 @@
 
 ## 构建与部署
 
-Mac 上交叉编译（需要 Zig）：
+在电脑的仓库根目录交叉编译，需要 Zig。
 
 ```sh
 mkdir -p build
@@ -18,7 +18,15 @@ zig cc -target aarch64-linux-musl -static -Os -Wall -Wextra -Werror \
   -o build/aivs_speech_guard device/aivs_guard/aivs_speech_guard.c
 ```
 
-把该产物安装到音箱 `/data/aivs_speech_guard`（权限 0755），配合同版本 `/data/native_first_client.sh`，停止旧客户端后重新启动。主客户端仅在 system1 启动 helper；无需刷 rootfs。
+首次安装时，先上传[同版客户端](../../docs/getting-started/quickstart.md#1-上传客户端建立私有配置)。确认 S12A 运行 `boot1`，客户端尚未启动。以下命令在电脑仓库根目录执行，使用[登录别名 xiaomi](../../docs/README.md#文档约定)。如果已有同名文件，先检查旧版本与备份，避免在运行时覆盖。
+
+```sh
+ssh xiaomi 'test ! -e /data/aivs_speech_guard' &&
+  scp -O build/aivs_speech_guard xiaomi:/data/aivs_speech_guard &&
+  ssh xiaomi 'chmod 0755 /data/aivs_speech_guard'
+```
+
+回到[启动步骤](../../docs/getting-started/quickstart.md#4-启动并确认已进入待机)验证。主客户端仅在 system1 启动辅助程序，无需改写 rootfs。
 
 配置：
 

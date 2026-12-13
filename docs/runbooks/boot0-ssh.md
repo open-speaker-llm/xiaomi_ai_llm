@@ -1,5 +1,8 @@
 # boot0 SSH 打通操作手册
 
+> [!WARNING]
+> 仅适用于 S12A。请先核对[机型和固件](../reference/hardware.md#s12a)、备份与串口恢复条件。已能登录且只想部署助手时，请转到[首次问答](../getting-started/quickstart.md#s12a-部署)。LX06 请用[独立路线](../getting-started/bringup.md#lx06)。
+
 文档类型：高风险操作手册
 适用范围：boot0/system0 还不能 SSH，需要从串口/failsafe 打通远程 root shell
 当前结论：通过在 system0 rootfs 注入 `S45sshen`，让 dropbear 正常启动，并把 SSH 公钥放到可写 `/data/dropbear/authorized_keys`

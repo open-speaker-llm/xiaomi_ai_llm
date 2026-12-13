@@ -2,48 +2,69 @@
 
 <a id="0-前提"></a>
 
-<a id="1-上传音箱端文件"></a>
-
-<a id="2-选择-tts-路线"></a>
-
-<a id="boot1-失败提示快速拦截"></a>
-
-<a id="3-启动音箱客户端"></a>
-
-<a id="4-确认启动成功"></a>
-
-<a id="5-三条验证用例"></a>
-
-<a id="6-之后"></a>
-
 # 跑通第一轮对话
 
-本页从已有 SSH 开始。先在同一台音箱上验证原厂报时和 LLM 问答，再启用日常运行。没有 SSH 时先看[从零接入](bringup.md)。
+[文档中心](../README.md) › [准备](bringup.md) → **首次问答** → [追问](conversation.md) → [自启动](../runbooks/autostart.md)
+
+**只做自己机型的部分。** 本页从已有 SSH、备份与恢复入口开始。还没下载代码时，先[在电脑上准备](bringup.md#先在电脑上准备)。先问“小爱同学，现在几点了”，确认原厂语音可用。
+
+| 机型 | 第一次安装 | 只想复测 |
+|---|---|---|
+| 小爱音箱 Pro（LX06） | [构建独立分流包](#lx06-部署) | [报时、问答和追问](#lx06-验收) |
+| 初代小米 AI 音箱（S12A） | [上传文件并配置声音](#s12a-部署) | [三条首轮验证](#5-按顺序完成三条验证) |
 
 <a id="lx06-部署"></a>
 
 ## LX06
 
-[第 5 期实拍](https://www.bilibili.com/video/BV12eCfzKECQ/)用的是小爱音箱 Pro（LX06）。先确认已有 SSH 和恢复入口，再准备自己的 DeepSeek API 密钥。日常使用需要联网，电脑可以关机。
+先完成 [LX06 准备清单](bringup.md#lx06)。临时包放在 `/tmp/lx06-route-package`，私有密钥单独放在 `/data/lx06-full/api_key`。**重启会清空临时包，密钥仍保留。** 不要上传 S12A 的脚本或配置。
 
 1. 核对型号、ROM `1.94.14`、板号 `3` 和 `boot0`。先确认音箱能独立完成原厂报时。[设备核对命令](../../tools/lx06-route/README.md#安装前核对)
 2. 准备本机的固件接口验证记录、对应日志、TTS 程序和解码器。按[构建说明](../../tools/lx06-route/README.md#构建)构建临时包。要复现提示音和原厂续听，构建时加 `--native-followup --voice-cues`。
 3. 用设备已有的 SSH 上传，并按[临时启动步骤](../../tools/lx06-route/README.md#临时启动与恢复)准备私有 API 密钥、校验包清单并启动。等管理器返回 `FULL_READY` 后做语音验收。
-4. 按视频里的顺序验收。每句等音箱播完再说下一句。
-   - 先问“小爱同学，现在几点了”，确认小爱报时。已绑定可安全操作的灯时，还可以试“小爱同学，开灯”。
-   - 说“小爱同学，用一句话介绍杭州西湖”。不用点名 DeepSeek。启用提示音后，接管时响两声并亮绿灯，播报时为绿色跑马灯。
-   - 启用原厂续听后，等收尾单声播完，直接问“那什么时候最适合去呢”。再等一次单声播完，问下雨天适合去哪儿。确认两次回答都围绕西湖。
-5. 准备日常使用时，按[持久部署与自启动](../runbooks/autostart.md#lx06-自启动)核对共享运行时和既有启动入口。试用结束时按[日常操作](../runbooks/operations.md#lx06-日常操作)停止测试包。
+
+`START_REQUESTED` 只表示已受理启动。等不到 `FULL_READY` 时，先查[包校验、内存和启动日志](../runbooks/troubleshooting.md#lx06-排障)。
+
+### LX06 验收
+
+按[第 5 期实拍](https://www.bilibili.com/video/BV12eCfzKECQ/)试下面的对话。提示音和两次追问对应构建时同时启用 `--native-followup --voice-cues` 的包。
+
+| 什么时候说 | 说什么 | 听到或看到什么 |
+|---|---|---|
+| 启动就绪 | 小爱同学，现在几点了？ | 小爱报时。已绑定灯具时可再试开灯 |
+| 报时结束 | 小爱同学，用一句话介绍杭州西湖。 | 双声提示，绿灯亮起。播报时绿色跑马灯转动 |
+| 单声收尾播完 | 那什么时候最适合去呢？ | 不用再唤醒，回答仍围绕西湖 |
+| 下一次单声收尾播完 | 下雨天适合去哪儿？ | 回答沿用上下文。保持安静，等设备回待机 |
+
+**试用到这里结束。** [停止临时包并确认原厂恢复](../runbooks/operations.md#lx06-停止)。有共享运行时和既有开机维护入口时，再按 [LX06 持久部署](../runbooks/autostart.md#lx06-自启动)操作。
+
+---
 
 <a id="s12a-部署"></a>
 
 ## S12A
 
-先确认是初代小米 AI 音箱（S12A），并核对固件。确认开发机可以 `ssh xiaomi`，音箱的 `/data` 可写且能访问所选云服务。下文使用[统一地址约定](../README.md#文档约定)。已安装本地判停包的设备按[整包维护说明](../../device/native_endpoint/README.md#安装)更新客户端和共享的 `native_asr.so`。
+先[准备电脑和源码](bringup.md#先在电脑上准备)，[核对 S12A 系统](../reference/hardware.md#核对-s12a-系统)并配置[登录别名 xiaomi](../README.md#文档约定)。在**电脑**上执行以下命令。看到 `DATA_OK` 再继续。
 
-## 1. 上传客户端，建立私有配置
+```sh
+ssh xiaomi 'test -w /data && echo DATA_OK'
+```
 
-在开发机仓库根目录上传：
+> [!CAUTION]
+> 以下上传命令适用于首次安装，会替换同名文件。已有客户端时，先[查状态和备份配置](../runbooks/operations.md#修改配置)。已安装本地判停包时，改走[整包维护](../../device/native_endpoint/README.md#安装)，避免覆盖配套的客户端和共享库。
+
+<a id="1-上传音箱端文件"></a>
+
+### 1. 上传客户端，建立私有配置
+
+在**电脑**的仓库根目录执行。四个文件都上传到音箱的 `/data/`，保留原名。
+
+| 仓库中的文件 | 音箱上的用途 |
+|---|---|
+| [device/native_first_client.sh](../../device/native_first_client.sh) | 主客户端，负责分流和播放 |
+| [device/native_first.env.example](../../device/native_first.env.example) | 无密钥模板，下一步在音箱上创建私有配置 |
+| [device/vad_record.sh](../../device/vad_record.sh) | 本地录音辅助脚本 |
+| [device/data_init_native_first.sh](../../device/data_init_native_first.sh) | 自启动模板，先存放，首轮通过后再启用 |
 
 ```sh
 scp -O device/native_first_client.sh device/native_first.env.example \
@@ -51,15 +72,18 @@ scp -O device/native_first_client.sh device/native_first.env.example \
     xiaomi:/data/
 ```
 
-登录音箱后执行。已有配置不会被下面的首次创建命令覆盖：
+传输成功后在**电脑**上执行 `ssh xiaomi`。以下命令在**音箱**上执行。已有私有配置时沿用原文件。
 
 ```sh
-[ -f /data/native_first.env ] || cp /data/native_first.env.example /data/native_first.env
+if [ ! -f /data/native_first.env ]; then
+    (umask 077 && cp /data/native_first.env.example /data/native_first.env)
+fi
+chmod 600 /data/native_first.env
 chmod +x /data/native_first_client.sh /data/vad_record.sh /data/data_init_native_first.sh
 vi /data/native_first.env
 ```
 
-以 DeepSeek 为例，在配置文件中确认以下项，并填写自己的密钥：
+在编辑器中找到下面几项。示例使用 DeepSeek。把 `sk-...` 换成真实密钥。**这是文件内容，请勿粘贴到命令行。**
 
 ```sh
 BACKEND=deepseek
@@ -69,9 +93,11 @@ DEEPSEEK_API_KEY=sk-...
 TTS_FALLBACK_NATIVE=1
 ```
 
-同一变量只保留一条有效赋值。配置文件由客户端直接读取，不需要在命令行重复填写密钥；其他模型和高级覆盖项见[配置参考](../reference/configuration.md)。
+每项只保留一行。`vi` 中按 `i` 编辑，完成后按 `Esc`，输入 `:wq` 并回车保存。不要公开配置或把密钥提交到 Git。其他模型见[配置参考](../reference/configuration.md#选择模型后端)。
 
-## 2. 选好回答的声音从哪里来
+<a id="2-选择-tts-路线"></a>
+
+### 2. 选好回答的声音从哪里来
 
 LLM 产生文字，TTS 把文字变成声音。音箱直连模型时，TTS 仍有两条路线，选一条部署即可。
 
@@ -82,15 +108,15 @@ LLM 产生文字，TTS 把文字变成声音。音箱直连模型时，TTS 仍�
 
 通用模板默认 `TTS_ENGINE=server`。若要不依赖常驻电脑，需要显式切到 `device` 并完成组件安装。`TTS_FALLBACK_NATIVE=1` 允许 EdgeTTS 失败时尝试小爱原生 TTS，兜底也需单独验证。
 
-选择设备端 TTS，准备好工具链后在开发机执行：
+#### 方案 A · 电脑可以关机
+
+按 [ettsc 构建说明](../../device/ettsc/README.md#构建与部署)装好工具链。在**电脑**的仓库根目录执行，`xiaomi` 使用前面配置的 SSH 别名。
 
 ```sh
-cd device/ettsc
-./build.sh
-./deploy.sh 192.168.8.152
+device/ettsc/build.sh && device/ettsc/deploy.sh xiaomi
 ```
 
-音箱 `/data/native_first.env` 中设置：
+在**音箱**上执行 `vi /data/native_first.env`，修改对应行。
 
 ```sh
 TTS_ENGINE=device
@@ -98,7 +124,11 @@ DEVICE_TTS_BIN=/data/ettsc
 DEVICE_TTS_VOICE=zh-CN-YunjianNeural
 ```
 
-选择服务端 TTS，则在音箱配置中设置实际地址：
+保存后跳到[第 3 步](#3-boot1-补齐失败提示拦截)。
+
+#### 方案 B · 电脑提供语音合成
+
+在**电脑**上先按[轻量服务说明](../reference/server.md#准备与启动)安装依赖并启动 `tts-only`，再从音箱做[健康检查](../reference/server.md#确认服务可用)。保持服务运行。在**音箱**上执行 `vi /data/native_first.env`，替换为电脑的实际局域网地址和端口。
 
 ```sh
 TTS_ENGINE=server
@@ -106,13 +136,19 @@ SERVER=http://192.168.8.150:8080
 TTS_SERVER=http://192.168.8.150:8080
 ```
 
-## 3. boot1 补齐失败提示拦截
+<a id="boot1-失败提示快速拦截"></a>
 
-boot0 可以继续下一步。boot1 按 [guard 构建部署说明](../../device/aivs_guard/README.md)安装 `/data/aivs_speech_guard`，保留 `AIVS_GUARD_ENABLED=1` 与 `FREEZE_NATIVE_PLAYER_ON_FALLBACK=1`。
+### 3. boot1 补齐失败提示拦截
 
-只上传 shell 不会获得快速拦截，helper 缺失时退回轮询。稍后安装原生 ASR 组件还会提供匹配固件的提前拦截路径；文本规则的误判、漏判边界仍然存在。
+`boot0` 直接跳到[第 4 步](#4-启动并确认已进入待机)。`boot1` 需要在电脑上用 Zig 编译拦截程序。按 [guard 构建部署说明](../../device/aivs_guard/README.md#构建与部署)安装 `/data/aivs_speech_guard`，保留 `AIVS_GUARD_ENABLED=1` 与 `FREEZE_NATIVE_PLAYER_ON_FALLBACK=1`。
 
-## 4. 启动，并确认已进入待机
+缺少拦截程序时，客户端会轮询日志，可能先听到小爱的失败提示。后续安装原生语音识别（ASR）组件后，匹配的固件可更早拦截提示。文本规则仍可能误判或漏判。
+
+<a id="3-启动音箱客户端"></a>
+
+<a id="4-确认启动成功"></a>
+
+### 4. 启动，并确认已进入待机
 
 在音箱执行。若已有客户端运行，先按[日常操作](../runbooks/operations.md#客户端)在空闲时停止，不启动第二个实例。
 
@@ -128,25 +164,35 @@ tail -f /tmp/native_first_client.log /tmp/native_first_events.log
 [IDLE] 等待原生唤醒词：小爱同学
 ```
 
-`IDLE` 表示客户端已经待机，接下来仍要分别验证原生处理、模型调用和出声。
+`IDLE` 表示客户端正在等你唤醒。按 `Ctrl+C` 停止查看日志，后台客户端继续运行。如果没有进入待机，先查[启动日志](../runbooks/troubleshooting.md#2-启动后没反应)。
 
-## 5. 按顺序完成三条验证
+<a id="5-三条验证用例"></a>
 
-每条等动作或播报完成后再说下一条。家电用例以音箱原本已经能控制该设备为前提。
+### 5. 按顺序完成三条验证
+
+每条等播报完成后再说下一条。没有智能家居设备也可以完成。
 
 | 说什么 | 检查什么 |
 |---|---|
-| 小爱同学，开灯 | 真实家电动作完成，没有进入 LLM |
+| 小爱同学，现在几点了 | 小爱正常报时，和安装前一致 |
 | 小爱同学，今天天气怎么样 | 原生播报仍可用 |
 | 小爱同学，问问 DeepSeek，用一句话介绍西湖 | LLM 回答并完整播放 |
 
+已绑定灯具时，另试“小爱同学，开灯”，确认灯实际亮起。模型已有回答却没有声音时，检查 [TTS 和播放适配](../runbooks/troubleshooting.md#9-tts-路线排障)。
+
 boot1 再执行 [P3 失败提示用例](../../tests/manual_native_first_cases.md#p3-boot1-失败提示漏播对照)：用实际会触发失败提示的问题验证转接，再用正常报时作对照。直接说出 DeepSeek 触发词通过，不等于失败提示拦截也已验证。
 
-出现问题时，带着这一步的日志进入[排障手册](../runbooks/troubleshooting.md)。全部通过后，首轮闭环就建立了。
+出现问题时，带着这一步的日志进入[排障手册](../runbooks/troubleshooting.md)。全部通过后，再开启追问或配置自启动。
 
 <a id="boot1-开启原生免唤醒追问"></a>
 <a id="boot1-首轮本地判停"></a>
 
+<a id="6-之后"></a>
+
 ## 下一步：让对话自然接续
 
-继续阅读[逐步完善对话](conversation.md)，分别安装和验收免唤醒追问、首轮本地判停；只需要基本问答时，也可以直接配置[自启动](../runbooks/autostart.md)。已经部署的设备不需要反复执行本页的首次上传步骤。
+试用结束时，先等音箱空闲，再在音箱上执行 `sh /data/native_first_client.sh stop`。重试原厂报时。要继续使用，可按需要选下一步。
+
+- [准备另一套系统](bringup.md#5-补齐另一套系统)。S12A 两套系统各自验收。
+- [增加追问和首轮停顿续说](conversation.md)。先按固件选择组件。
+- [开机自动运行](../runbooks/autostart.md#s12a)。重启后重新验证报时和模型问答。

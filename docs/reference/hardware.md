@@ -1,17 +1,37 @@
 # 设备与准备
 
-在准备软件之前，先确认手里的音箱和本项目的实测设备是否一致。产品型号、系统代号和 PCB 丝印并不完全相同；外观相似也不能证明固件与接口相同。
+[文档中心](../README.md) · [还没有 SSH](../getting-started/bringup.md) · [已能登录](../getting-started/quickstart.md)
+
+先看机身标签，再看系统代号、固件版本和实际根分区。产品型号、系统代号和主板丝印可能不同。外观相似的设备也可能使用不同固件。
 
 ## 实测设备
 
 | 系统代号 | 已实测固件 | 上手入口 |
 |---|---|---|
-| 初代小米 AI 音箱（S12A，产品型号 MDZ-25-DA） | `boot0` `1.54.8`、`boot1` `1.76.54` | [从零接入](../getting-started/bringup.md) |
-| 小爱音箱 Pro（LX06） | `boot0` `1.94.14`、板号 `3`、只读根分区 `/dev/mtdblock4` | [LX06 分流包](../getting-started/quickstart.md#lx06-部署) |
+| 初代小米 AI 音箱（S12A，产品型号 MDZ-25-DA） | `boot0` `1.54.8`、`boot1` `1.76.54` | [核对系统](#核对-s12a-系统) · [准备串口](../getting-started/bringup.md#s12a) |
+| 小爱音箱 Pro（LX06） | `boot0` `1.94.14`、板号 `3`、只读根分区 `/dev/mtdblock4` | [核对条件](../getting-started/bringup.md#lx06) · [核对系统](../../tools/lx06-route/README.md#安装前核对) |
 
 ### S12A
 
-下方硬件参数和串口接线以 S12A 实机为准。
+#### 核对 S12A 系统
+
+已有 SSH 时，登录**音箱**执行以下只读命令。第一条显示设备代号和 ROM。第二条显示当前挂载为 `/` 的分区。
+
+```sh
+awk '$1=="option" && ($2=="HARDWARE" || $2=="ROM") {print $2, $3}' /usr/share/mico/version
+awk '$2=="/" {print $1, $3, $4}' /proc/mounts
+```
+
+| `HARDWARE` | `ROM` | 根分区 | 走哪条路线 |
+|---|---|---|---|
+| `S12A` | `1.54.8` | `/dev/mtdblock4` | [boot0 首次部署](../getting-started/quickstart.md#s12a-部署) |
+| `S12A` | `1.76.54` | `/dev/mtdblock5` | [boot1 首次部署](../getting-started/quickstart.md#s12a-部署)，留意第 3 步 |
+
+输出缺失或组合不匹配时，先核对[启动和分区关系](../concepts/boot-and-partitions.md)。`mtdblock4` 也可能出现在 LX06 上，不能单凭它判断机型。
+
+#### 主板与串口
+
+[查看接线与线材](../getting-started/bringup.md#2-接上串口确认恢复条件)
 
 | 项 | 值 |
 |---|---|
@@ -34,12 +54,14 @@
 
 **风险声明**：
 
-- **需要拆机接串口，但不用焊接**——主板上有现成的 JST 串口插座,用杜邦线把 USB‑TTL 模块（如 CH340）的 `TXD/RXD/GND` 插上去即可。串口是打通 SSH 之前唯一的控制通道，也是刷写出错后唯一的救援通道。
+- 首次通过串口建立 SSH 需要拆机。实测主板有 JST 插座，无需焊接。已有可靠 SSH 时跳过建立 SSH 的步骤，保留恢复入口。
 - 过程涉及 **读写 NAND 系统分区**，操作失误可能导致设备无法启动（变砖）。本仓库操作手册都附带了备份和回退步骤，但请确保理解每条命令再执行，风险自担。
 - 项目设计为保留小爱原有功能，但修改后的每套系统仍需实测；拆机与系统修改可能影响保修。
 
 
 ### LX06
+
+[接入前检查](../getting-started/bringup.md#lx06) · [四份本机材料](../../tools/lx06-route/README.md#构建)
 
 部署前通过现有 SSH 核对 `micocfg_model`、ROM、板号、启动分区和实际根分区。命令和预期值见[安装前核对](../../tools/lx06-route/README.md#安装前核对)。分流包复用原厂收音和判停，软件运行内存及私有包目录由管理器检查。
 
@@ -57,4 +79,4 @@ S12A 自建端侧 TTS 时需要 Rust、Zig 和 cargo-zigbuild，原生追问及�
 
 小米识别与设备原生服务继续沿用音箱自身的联网环境。本项目无需额外的小米云账号轮询程序，这不意味着摆脱小米云依赖。
 
-下一步：[从串口和 SSH 开始接入](../getting-started/bringup.md)。
+下一步按机型选择 [S12A 串口与 SSH](../getting-started/bringup.md#s12a)、[S12A 已有 SSH](../getting-started/quickstart.md#s12a-部署)或 [LX06 接入条件](../getting-started/bringup.md#lx06)。

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Build static FAQ HTML pages and FAQPage JSON-LD from docs/faq*.md."""
+"""Build static FAQ pages, FAQPage JSON-LD and llms-full.txt from docs/faq*.md."""
 
+import argparse
 import html
 import json
 import re
@@ -14,14 +15,15 @@ SITE = "https://open-speaker-llm.github.io/xiaomi_ai_llm/"
 NAV_ZH = """
   <header class="top">
     <div class="wrap">
-      <p class="brand"><a href="./">小爱音箱与大模型</a></p>
-      <nav>
+      <p class="brand"><a href="./">小爱音箱 × DeepSeek</a></p>
+      <nav aria-label="主导航">
         <a href="./">首页</a>
-        <a href="faq.html" aria-current="page">常见问题</a>
+        <a href="models.html">机型</a>
         <a href="install.html">安装</a>
-        <a href="models.html">型号</a>
+        <a href="faq.html" aria-current="page">常见问题</a>
+        <a href="./#find">查文档</a>
         <a href="en/">English</a>
-        <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub</a>
+        <a class="repo" href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub ↗</a>
       </nav>
     </div>
   </header>
@@ -30,14 +32,15 @@ NAV_ZH = """
 NAV_EN = """
   <header class="top">
     <div class="wrap">
-      <p class="brand"><a href="../">xiaomi_ai_llm</a></p>
-      <nav>
+      <p class="brand"><a href="./">XiaoAI × DeepSeek</a></p>
+      <nav aria-label="Main">
         <a href="./">Home</a>
+        <a href="../models.html">Models</a>
+        <a href="../install.html">Setup</a>
         <a href="faq.html" aria-current="page">FAQ</a>
-        <a href="../install.html">安装</a>
-        <a href="../models.html">型号</a>
-        <a href="../faq.html">中文</a>
-        <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub</a>
+        <a href="./#find">Find a guide</a>
+        <a href="../">中文</a>
+        <a class="repo" href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub ↗</a>
       </nav>
     </div>
   </header>
@@ -45,7 +48,7 @@ NAV_EN = """
 
 
 def rewrite_link(url: str, english: bool) -> str:
-    if url.startswith("http://") or url.startswith("https://"):
+    if url.startswith(("#", "http://", "https://")):
         return url
     if url in ("faq_en.md", "faq.md"):
         return "en/faq.html" if url == "faq_en.md" else ("../faq.html" if english else "faq.html")
@@ -147,13 +150,17 @@ def plain_blocks(body: str) -> str:
 
 def parse(path: Path):
     text = path.read_text(encoding="utf-8")
-    text = re.sub(r'<a id="[^"]+"></a>\n*', "", text)
-    intro, *sections = re.split(r"(?m)^## ", text)
-    intro = re.sub(r"^# .+\n+", "", intro).strip()
-    parsed = []
-    for section in sections:
-        title, body = section.split("\n", 1)
-        parsed.append((title.strip(), body.strip()))
+    headings = list(re.finditer(r'(?m)^<a id="([a-z0-9-]+)"></a>\n+## (.+)$', text))
+    if not headings or len(headings) != len(re.findall(r"(?m)^## ", text)):
+        raise SystemExit(f"{path}: each question needs a stable anchor before its heading")
+    intro = re.sub(r"^# .+\n+", "", text[:headings[0].start()]).strip()
+    parsed = {}
+    for index, heading in enumerate(headings):
+        qid, title = heading.groups()
+        if qid in parsed:
+            raise SystemExit(f"{path}: duplicate FAQ anchor {qid}")
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
+        parsed[qid] = (title.strip(), text[heading.end():end].strip())
     return intro, parsed
 
 
@@ -200,25 +207,9 @@ def page(english: bool, intro: str, sections) -> str:
   <link rel="alternate" hreflang="en" href="{SITE}en/faq.html">
   <link rel="alternate" hreflang="x-default" href="{SITE}">"""
 
-    ids = [
-        "models",
-        "hardware",
-        "offline",
-        "always-on",
-        "native",
-        "llm",
-        "audio-feedback",
-        "followup",
-        "compare",
-        "cost",
-        "license",
-    ]
-    if len(ids) != len(sections):
-        raise SystemExit(f"section count {len(sections)} != {len(ids)}")
-
     articles = []
     entities = []
-    for qid, (qtitle, body) in zip(ids, sections):
+    for qid, (qtitle, body) in sections.items():
         articles.append(
             f'<article class="qa" id="{qid}">\n<h2>{html.escape(qtitle)}</h2>\n'
             f'<div class="a">\n{blocks_to_html(body, english)}\n</div>\n</article>'
@@ -253,7 +244,7 @@ def page(english: bool, intro: str, sections) -> str:
             },
         ],
     }
-    ld = json.dumps(graph, ensure_ascii=False, indent=2)
+    ld = json.dumps(graph, ensure_ascii=False, indent=2).replace("<", r"\u003c")
     intro_html = blocks_to_html(intro, english)
     return f"""<!DOCTYPE html>
 <html lang="{lang}">
@@ -272,7 +263,7 @@ def page(english: bool, intro: str, sections) -> str:
   <meta property="og:description" content="{html.escape(description)}">
   <meta property="og:url" content="{canonical}">
   <meta property="og:image" content="{SITE}assets/bilibili-lx06.jpg">
-  <link rel="stylesheet" href="{css}">
+  <link rel="stylesheet" href="{css}?v=20261213">
   <script type="application/ld+json">
 {ld}
   </script>
@@ -281,7 +272,7 @@ def page(english: bool, intro: str, sections) -> str:
 {nav}
   <main class="wrap">
     <h1>{h1}</h1>
-    {intro_html}
+    <div class="faq-intro">{intro_html}</div>
     {''.join(articles)}
     <footer><p>{footer}</p></footer>
   </main>
@@ -291,11 +282,34 @@ def page(english: bool, intro: str, sections) -> str:
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Check generated files without writing")
+    args = parser.parse_args()
     zh_intro, zh_sections = parse(DOCS / "faq.md")
     en_intro, en_sections = parse(DOCS / "faq_en.md")
-    (DOCS / "faq.html").write_text(page(False, zh_intro, zh_sections), encoding="utf-8")
-    (DOCS / "en" / "faq.html").write_text(page(True, en_intro, en_sections), encoding="utf-8")
-    print("wrote faq.html and en/faq.html")
+    if zh_sections.keys() != en_sections.keys():
+        raise SystemExit("Chinese and English FAQ anchors must match")
+    full_text = (
+        "# xiaomi_ai_llm — full text for language models\n\n"
+        f"Short form: {SITE}llms.txt\n"
+        "The two FAQ sources follow. Relative links use the original Markdown file as their base.\n"
+    )
+    for name in ("faq.md", "faq_en.md"):
+        source = (DOCS / name).read_text(encoding="utf-8")
+        full_text += f"\n----- docs/{name} -----\n\n{source}"
+    pages = {
+        "faq.html": page(False, zh_intro, zh_sections),
+        "en/faq.html": page(True, en_intro, en_sections),
+        "llms-full.txt": full_text,
+    }
+    for name, text in pages.items():
+        path = DOCS / name
+        if args.check:
+            if not path.exists() or path.read_text(encoding="utf-8") != text:
+                raise SystemExit(f"{path} is stale. Run python3 tools/build_pages_faq.py")
+        else:
+            path.write_text(text, encoding="utf-8")
+    print("checked" if args.check else "wrote", ", ".join(pages))
 
 
 if __name__ == "__main__":

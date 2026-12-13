@@ -1,57 +1,90 @@
 <a id="文档导航"></a>
+<a id="文档导读"></a>
+
+# 小爱音箱文档中心
+
+[项目首页](../README.md) · [第一次接入](#第一次接入) · [按任务查找](#按任务查找) · [看懂原理](#看懂原理) · [读源码和验证改动](#读源码和验证改动) · [SSH 别名](#文档约定) · [English FAQ](faq_en.md)
+
+知道症状或参数名时，按 `⌘ F` 或 `Ctrl F` 搜本页。也可以[打开网站搜索](https://open-speaker-llm.github.io/xiaomi_ai_llm/#find)。要确认一个功能在哪台真机上测过，直接查[能力对照表](status.md#双系统能力对照)。
 
 <a id="推荐阅读路径"></a>
+<a id="把音箱用起来"></a>
 
-<a id="按任务查找"></a>
+## 第一次接入
 
-# 文档导读
+**先听原厂报时，再验证模型回答，最后加追问和自启动。** 每次只改一项。下面两列分别对应不同的硬件，沿自己那一列向下读。
 
-这个项目有两条阅读线：一条带你把音箱用起来，另一条解释它为什么这样工作。第一次阅读不必遍历所有目录；先沿着自己的问题走，遇到配置、构建或固件细节时再进入参考页。
-
-同目录的 [index.html](index.html) 是 GitHub Pages 的站点首页，不替代本导读。常见问题见 [faq.md](faq.md)，英文见 [faq_en.md](faq_en.md)。站点上的 `faq.html` 由 `python3 tools/build_pages_faq.py` 从这两份 Markdown 生成。
-
-## 先建立全貌
-
-从[项目首页](../README.md)看一次实际对话，再读[当前状态](status.md)，了解自己的设备和固件能用到哪一步。如果还不熟悉 ASR、TTS、VAD，这些词分别指语音识别、语音合成和语音活动检测；其余术语可以随时查[词表](concepts/glossary.md)。
-
-## 把音箱用起来
-
-先核对[设备与准备](reference/hardware.md)中的机型与固件。按所在阶段找入口。
-
-| 阶段 | S12A · MDZ-25-DA | LX06 · `1.94.14` · `boot0` |
+| 阶段 | 初代小米 AI 音箱 · S12A | 小爱音箱 Pro · LX06 |
 |---|---|---|
-| 确认 SSH 和恢复条件 | [串口与双系统接入](getting-started/bringup.md) | [确认 LX06 的准备条件](getting-started/bringup.md) |
-| 跑通原厂报时和模型问答 | [部署 S12A 客户端](getting-started/quickstart.md#s12a-部署) | [构建并试用 LX06 分流包](getting-started/quickstart.md#lx06-部署) |
-| 验收免唤醒追问 | [逐步完善对话](getting-started/conversation.md) | [逐步完善对话](getting-started/conversation.md) |
-| 整机重启后自动运行 | [S12A 自启动](runbooks/autostart.md) | [LX06 自启动](runbooks/autostart.md#lx06-自启动) |
-| 运行、停止与恢复 | [S12A 日常操作](runbooks/operations.md) | [LX06 日常操作](runbooks/operations.md#lx06-日常操作) |
+| 1　确认能否接入 | [MDZ-25-DA 和两套固件](reference/hardware.md#s12a) | [1.94.14、板号 3、boot0](reference/hardware.md#lx06) |
+| 2　准备维护入口 | [串口、恢复与 SSH](getting-started/bringup.md#s12a) | [已有 SSH、恢复入口和四份材料](getting-started/bringup.md#lx06) |
+| 3　第一次安装 | [上传四个文件，选语音合成方式](getting-started/quickstart.md#s12a-部署) | [构建临时包，等 FULL_READY](getting-started/quickstart.md#lx06-部署) |
+| 4　开口验证 | [原厂报时、天气和模型问答](getting-started/quickstart.md#5-按顺序完成三条验证) | [报时、西湖和两次追问](getting-started/quickstart.md#lx06-验收) |
+| 5　日常使用 | [选追问方式](getting-started/conversation.md) · [检查自启动](runbooks/autostart.md#s12a) | [停止试用](runbooks/operations.md#lx06-停止) · [持久部署](runbooks/autostart.md#lx06-自启动) |
 
-S12A 选用服务端时参看[可选服务端](reference/server.md)。已安装 S12A 本地判停包时，按[组件整包维护说明](../device/native_endpoint/README.md)更新。LX06 的验证包直接使用音箱上的客户端和设备端 TTS。
+[电脑能关吗](faq.md#always-on) · [能否离线](faq.md#offline) · [需要什么工具](reference/hardware.md#开始前应具备什么) · [费用](faq.md#cost) · [风险与隐私](../README.md#开源与法律免责声明)
 
-## 理解它为什么这样工作
+<a id="按问题查找"></a>
 
-读[一次对话的完整过程](concepts/native-first.md)：从唤醒与收音，走到路由、播放，再到追问和退出。随后读[启动链路与双系统](concepts/boot-and-partitions.md)，理解为什么同一份客户端要适配两套原生系统。
+## 按任务查找
 
-如果想比较不同接入思路，读[路线与取舍](concepts/comparison.md)。如果想知道哪些方法失败过、后来又如何找到新入口，读[探索故事](history/journey.md)，再按[历史索引](history/README.md)进入对应专题。历史结论只描述当时的版本；当前行为以原理页和状态页为准。
+### 查状态和日志
 
-## 按问题查找
-
-| 现在遇到的问题 | 入口 |
+| 要做什么 | 入口和识别标记 |
 |---|---|
-| 没响应、失败提示漏音、追问异常、音量或 TTS 问题 | [排障手册](runbooks/troubleshooting.md) |
-| 切换模型、选择 TTS、调整会话历史 | [配置参考](reference/configuration.md) |
-| 查看组件状态、停止或重启助手 | [日常操作](runbooks/operations.md) |
-| 检查当前安装和运行状态 | [S12A 只读诊断](reference/diagnostics.md) / [LX06 包状态与日志](runbooks/operations.md#lx06-日常操作) |
-| 比较 LX06 与 S12A 的分流、判停与追问 | [一次对话的完整过程](concepts/native-first.md) / [能力对照与实测](status.md) |
-| 打通 boot0 / boot1 SSH | [boot0 手册](runbooks/boot0-ssh.md) / [boot1 手册](runbooks/boot1-ssh.md) |
-| 系统切换后 SSH 失联、需要维护固件或控制 OTA | [双系统维护](runbooks/owner-maintenance.md) |
-| 构建失败提示 guard / 原生追问 / 首轮判停 / 端侧 TTS | [guard](../device/aivs_guard/README.md) / [native_asr](../device/native_asr/README.md) / [native_endpoint](../device/native_endpoint/README.md) / [ettsc](../device/ettsc/README.md) |
-| 修改代码后如何验证 | [测试方法](../TESTING.md) / [真实音箱用例](../tests/manual_native_first_cases.md) |
-| 每一轮升级后，我具体怎么测试 | [逐轮实际测试说明](testing/README.md) |
-| 某项能力究竟验收到了哪一步 | [当前状态与证据](status.md) |
-| 接下来值得增加哪些功能、架构怎样演进 | [产品能力与架构路线](plans/2026-10-30-product-architecture-roadmap.md) / [前两轮审查与执行方案](plans/2026-10-30-functional-review.md) |
-| 协议源码和单文件部署怎样保持一致 | [协议模块维护](reference/native-protocol.md) |
-| 候选包是否完整、能否直接升级 | [发布记录与离线预检](../device/native_endpoint/RELEASE.md) |
+| LX06 查运行包、日志或停止 | [临时包与持久包](runbooks/operations.md#lx06-日常操作) · `FULL_READY` / `RESTORED` |
+| LX06 没接管、没出声、不能追问 | [逐段排查](runbooks/troubleshooting.md#lx06-排障) · `LX06-ROUTE-RECEIVED` / `LX06-ROUTE-POST` / `LX06-FOLLOWUP` |
+| S12A 检查配置和安装，不重启 | [运行 speaker_doctor](reference/diagnostics.md#在音箱上运行) · [读退出码](reference/diagnostics.md#读懂结果) · `DOCTOR_SUMMARY` |
+| S12A 查进程、看日志、停止或重启 | [状态](runbooks/operations.md#s12a) · [客户端](runbooks/operations.md#客户端) · `HOOK` / `IDLE` |
+| S12A 查已安装的追问与判停组件 | [native_asr](runbooks/operations.md#boot1-原生连续追问) · [native_endpoint](runbooks/operations.md#boot1-首轮本地判停) · `healthy` / `ENDPOINT_READY` |
+| 第一句慢 | [S12A 分段计时](reference/diagnostics.md#m03-分段计时) · `LATENCY` / [LX06 请求计时](runbooks/operations.md#lx06-日常操作) · `final_to_post_ms` |
+| 复现问题，准备反馈 | [哪些信息可以公开](runbooks/troubleshooting.md#反馈问题) |
+
+### 改模型、声音和对话
+
+| 要改什么 | 去哪里改 |
+|---|---|
+| LX06 的密钥、提示音、追问 | [分流包配置](reference/configuration.md#lx06-分流包) · [构建参数](../tools/lx06-route/README.md#构建) |
+| S12A 换 DeepSeek、GLM、Kimi、MiniMax 或兼容接口 | [BACKEND 与 LLM_API_BASE](reference/configuration.md#选择模型后端) · [重启生效](reference/configuration.md#修改后怎么生效) |
+| S12A 联网搜索、失败后如何回答 | [LLM_WEB_SEARCH 与 LLM_WEB_FALLBACK](reference/configuration.md#联网搜索) · [来源和失败处理](reference/native-web-search.md#回答来源和失败) |
+| S12A 换音色、改用电脑合成语音 | [TTS_ENGINE 与 DEVICE_TTS_VOICE](reference/configuration.md#再选文字怎样变成声音) · [启动 tts-only](reference/server.md#准备与启动) · [健康检查](reference/server.md#确认服务可用) |
+| S12A 调整“咚咚”、结束音、搜索垫话 | [LLM_ROUTE_BEEP 与 LLM_END_BEEP](reference/configuration.md#转-llm-提示音) · [LLM_WEB_FILLER](reference/configuration.md#联网搜索) |
+| S12A 结束追问、换话题、保留上下文 | [FOLLOWUP_EXIT_ENABLED](reference/configuration.md#用结束语退出追问) · [FOLLOWUP_RESET_ENABLED](reference/configuration.md#在追问中换话题) · [LLM_HISTORY_TURNS](reference/configuration.md#native-历史缓存的范围) |
+
+### 排查 S12A 常见问题
+
+| 现象 | 先检查 |
+|---|---|
+| `Connection refused`、重启后 SSH 不通 | [当前分区](runbooks/troubleshooting.md#ssh-连接被拒绝或启动分区改变) · [双系统与 OTA](runbooks/owner-maintenance.md) |
+| 唤醒后没反应、只听到“欸” | [启动检查](runbooks/troubleshooting.md#2-启动后没反应) · [原厂结果](runbooks/troubleshooting.md#3-有欸但没有动作) |
+| 没说完就停，或没有接着听 | [首轮截断](runbooks/troubleshooting.md#首轮提前截断或启用判停后没有回答) · [追问失败](runbooks/troubleshooting.md#8-追问失败或续听时响起欸) |
+| 小爱答对了却转模型、先说“还在学习中” | [分流误判](runbooks/troubleshooting.md#4-原生成功却转了-llm) · [失败提示拦截](runbooks/troubleshooting.md#5-原生不支持时听到还在学习中) |
+| 有文字没声音、EdgeTTS 403、音量跳变 | [TTS 故障](runbooks/troubleshooting.md#9-tts-路线排障) · [音量映射](runbooks/troubleshooting.md#7-llm-音量忽大忽小) |
+
+<a id="先建立全貌"></a>
+<a id="理解它为什么这样工作"></a>
+
+## 看懂原理
+
+1. **一句话怎么走完**。先看[对话流程图](concepts/native-first.md#2-把主线连起来)。语音识别（ASR）把声音变成字，分流规则决定谁回答，语音合成（TTS）把回答读出来。
+2. **为什么没说完就停**。看[首轮收音](concepts/native-first.md#首轮收音与结果提交)和[追问窗口](concepts/native-first.md#6-回答之后怎样继续聊)。语音活动检测（VAD）判断是否还有人声。
+3. **为什么换系统后又要验收**。读[S12A 启动和分区](concepts/boot-and-partitions.md#2-分区各自保存什么)。两套系统共用 `/data`，各自运行不同的语音服务。
+4. **为什么选原生优先**。看[接入路线比较](concepts/comparison.md)和[项目故事](history/journey.md)。术语不熟时随时查[词表](concepts/glossary.md)。
+
+## 读源码和验证改动
+
+| 从哪个环节入手 | 实现、构建与验证 |
+|---|---|
+| 客户端和可选服务端 | [主脚本](../device/native_first_client.sh) · [协议模块与内嵌校验](reference/native-protocol.md) · [服务端接口](reference/server.md#常用接口) |
+| LX06 原厂分流 | [构建与校验](../tools/lx06-route/README.md) · [双机回归](testing/2026-12-11-lx06-route-regression.md) |
+| S12A 原生语音 | [失败提示拦截](../device/aivs_guard/README.md) · [实时追问](../device/native_asr/README.md) · [首轮判停](../device/native_endpoint/README.md) · [离线预检](../device/native_endpoint/RELEASE.md) |
+| 合成与播放 | [ettsc](../device/ettsc/README.md) · [Dirac](../device/dirac/README.md) |
+| S12A 固件维护 | [boot0 SSH](runbooks/boot0-ssh.md) · [boot1 SSH](runbooks/boot1-ssh.md) · [切换与恢复](runbooks/operations.md#切换系统) |
+| 验证一次修改 | [自动化测试](../TESTING.md) · [人工用例](../tests/manual_native_first_cases.md) · [逐版测试索引](testing/README.md) |
+| 查当前结论和历史依据 | [当前状态](status.md) · [历史专题](history/README.md) · [原始快照](archive/2026-06-07-pre-doc-reorg/README_ARCHIVE.md) |
+| 了解未来方向 | [产品与架构路线](plans/2026-10-30-product-architecture-roadmap.md) · [功能审查](plans/2026-10-30-functional-review.md) |
+
+查“现在能用什么”先看状态页。历史记录保留当时的版本和结论。规划中的能力需有实现和验证记录后，才能列为已验证。
 
 ## 文档约定
 
@@ -64,7 +97,9 @@ S12A 选用服务端时参看[可选服务端](reference/server.md)。已安装 
 | 服务端端口 | `8080` | 配置默认值；启动器读取 `server.port`，自定义时同步调整客户端地址 |
 | Mac 串口设备 | `/dev/tty.usbserial-3120` | 用 `ls /dev/tty.*` 查实际名称 |
 
-后文使用 `ssh xiaomi`。在开发机 `~/.ssh/config` 添加以下配置，首次连接时核对音箱身份：
+**LX06** 沿用已有的地址、端口和认证方式，见[分流包说明](../tools/lx06-route/README.md#临时启动与恢复)。
+
+**S12A** 教程使用 `ssh xiaomi`。在电脑的 `~/.ssh/config` 中添加下面的配置。首次连接时核对音箱身份。
 
 ```text
 Host xiaomi
@@ -83,6 +118,8 @@ ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa root@192.16
 SSH 与镜像写入手册保留完整命令，便于在救援环境查阅。型号、分区和校验值必须按实际设备核对。
 
 ## 文档怎样继续维护
+
+[项目网站](https://open-speaker-llm.github.io/xiaomi_ai_llm/)由本目录的静态页面提供。修改[中文 FAQ](faq.md) 或 [English FAQ](faq_en.md) 后，在仓库根目录运行 `python3 tools/build_pages_faq.py`，生成中英文 HTML 和 `llms-full.txt`。保留问题标题前的锚点，并用 `python3 tools/build_pages_faq.py --check` 检查生成文件。新增主题时同步检查网站入口、`find.js` 的搜索词和 `llms.txt`。
 
 | 内容 | 唯一主要维护位置 |
 |---|---|

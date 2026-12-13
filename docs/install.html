@@ -17,57 +17,57 @@
   <meta property="og:description" content="按机型核对固件、SSH、运行组件和恢复入口。">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/install.html">
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
-  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="site.css?v=20261213">
 </head>
 <body>
   <header class="top">
     <div class="wrap">
-      <p class="brand"><a href="./">小爱音箱与大模型</a></p>
-      <nav>
+      <p class="brand"><a href="./">小爱音箱 × DeepSeek</a></p>
+      <nav aria-label="主导航">
         <a href="./">首页</a>
-        <a href="faq.html">常见问题</a>
+        <a href="models.html">机型</a>
         <a href="install.html" aria-current="page">安装</a>
-        <a href="models.html">型号</a>
+        <a href="faq.html">常见问题</a>
+        <a href="./#find">查文档</a>
         <a href="en/">English</a>
-        <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub</a>
+        <a class="repo" href="https://github.com/open-speaker-llm/xiaomi_ai_llm">GitHub ↗</a>
       </nav>
     </div>
   </header>
-  <main class="wrap">
-    <h1>安装准备</h1>
-    <p class="lead">先查<a href="models.html">实测型号和固件</a>，再走对应的安装路线。</p>
-
-    <h2>小爱音箱 Pro（LX06）</h2>
-    <p>准备已有 SSH 和恢复入口、DeepSeek API 密钥，以及本机保存的固件接口验证材料和运行组件。先试用临时分流包并验收语音，再核对持久部署的共享运行时和开机入口。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 上手步骤</a></p>
-
-    <h2>初代小米 AI 音箱（S12A）</h2>
-    <ul>
-      <li>音箱是你自己的，或你已经获准改动。</li>
-      <li>型号是 MDZ-25-DA / S12A，固件与所用组件匹配。</li>
-      <li>准备十字螺丝刀、USB-TTL（文档举例 CH340）、SH1.0 转 2.54 mm 杜邦 3P 线。</li>
-      <li>准备所选大模型的 API 密钥。密钥放在音箱的私有配置里，不要提交进仓库。</li>
-      <li>如果要自己编译音箱端 EdgeTTS，开发电脑还需要 Rust、Zig 和 cargo-zigbuild。不编译这一档就可以先不装。</li>
-    </ul>
-
-    <h2>串口，不用焊接</h2>
-    <p>打开后盖后，主板上有现成的 JST 串口插座。模块 TX 接音箱 RX，模块 RX 接音箱 TX，GND 共地。波特率 115200 8N1。不要连接 USB-TTL 的 5V 或 3.3V。不要只按线色判断针脚，先用万用表量过。</p>
-    <p>主板插座位置和线材说明在 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/hardware.md">设备与准备</a> 和 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md">从零接入</a>。</p>
-
-    <h2>SSH 会动到系统分区</h2>
-    <p>这不是刷一套第三方固件来接管音频。小爱原来的识别和家电控制要留下来。SSH 还没有时，手册要求往系统分区写入启动脚本，dropbear 才会启动。boot1 手册记录过用 <code>mtd</code> 写 <code>system1</code>。写错可能导致无法启动，串口是救援通道。设备已经能 SSH 时，不要为了照抄再写一遍分区。</p>
-    <ul>
-      <li><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/boot0-ssh.md">boot0 SSH 手册</a></li>
-      <li><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/boot1-ssh.md">boot1 SSH 手册</a></li>
-    </ul>
-
-    <h2>SSH 之后</h2>
-    <ol>
-      <li>按 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md">跑通第一轮对话</a> 上传客户端，填写 <code>/data/native_first.env</code>。</li>
-      <li>要让电脑不必在回答时开着，使用 <code>LLM_PIPELINE=native</code> 和 <code>TTS_ENGINE=device</code>。示例配置里 TTS 默认是 <code>server</code>，那需要一台 TTS 服务在线。</li>
-      <li>第一轮先验证原生命令、天气，再验证大模型。追问和首轮停顿续说是后面的可选组件，见 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/conversation.md">逐步完善对话</a>。</li>
-    </ol>
-
-    <p>风险和许可证见 <a href="faq.html#license">常见问题</a>。</p>
+  <main class="wrap guide">
+    <h1>第一次安装</h1>
+    <p class="lead">先<a href="models.html">核对型号和固件</a>。问一句“小爱同学，现在几点了”，确认原厂报时正常。准备好联网的电脑、SSH 客户端和自己的模型 API 密钥。</p>
+    <p class="warning">只操作自有或已获授权的音箱。写系统分区前先确认备份和恢复入口。已有 SSH 时，跳过建立 SSH 的步骤。请勿把密钥提交到仓库。<a href="faq.html#license">风险与隐私</a></p>
+    <div class="models">
+      <article id="s12a">
+        <h2><span>S12A</span>安装音箱客户端</h2>
+        <ol>
+          <li><strong>检查 SSH。</strong> 还不能登录时，先看<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#s12a">串口和恢复条件</a>。实测主板有 JST 插座，无需焊接。准备十字螺丝刀、USB-TTL 和 SH1.0 转 2.54 mm 杜邦 3P 线。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#2-接上串口确认恢复条件">查看接线图</a></li>
+          <li><strong>上传四个文件。</strong> 在音箱上创建私有配置 <code>/data/native_first.env</code>，填入模型密钥。保留已有配置。</li>
+          <li><strong>选择声音。</strong> 模板默认使用电脑上的<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/server.md#准备与启动">语音合成服务</a>。要关掉电脑，选音箱直连模型和设备端 TTS，用 Rust、Zig 和 cargo-zigbuild 构建 <code>ettsc</code>。</li>
+          <li><strong>先听完整回答。</strong> 依次验证原厂报时、天气和模型回答。之后按固件选择<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/conversation.md">追问组件</a>。</li>
+        </ol>
+        <div class="pair">
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">打开 S12A 安装命令 →</a>
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/autostart.md#s12a">设置自启动 →</a>
+        </div>
+      </article>
+      <article id="lx06">
+        <h2><span>LX06</span>先试用临时分流包</h2>
+        <ol>
+          <li><strong>确认已有 SSH 和恢复入口。</strong> 公布的安装步骤从可登录的设备开始。切勿照搬 S12A 的串口和分区操作。</li>
+          <li><strong>在电脑上核对四份材料。</strong> 需要固件接口验证结果、配套日志、已验证的语音合成程序和解码器。仓库不提供这些文件。缺少材料时先停在这里。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md#构建">核对文件名和路径</a></li>
+          <li><strong>准备 Python 3 和 Zig。</strong> 构建临时包，单独保存 DeepSeek 密钥。等包状态为 <code>FULL_READY</code>，再试报时、问答和连续追问。</li>
+          <li><strong>结束试用。</strong> 用启动时的包<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/operations.md#lx06-停止">停止并验证恢复</a>。已有共享运行时和开机维护入口时，再考虑持久部署。</li>
+        </ol>
+        <div class="pair">
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">打开 LX06 试用步骤 →</a>
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/autostart.md#lx06-自启动">持久部署 →</a>
+        </div>
+      </article>
+    </div>
+    <h2>卡在哪一步？</h2>
+    <p>记录最后一个正常动作，用<a href="./#find">机型和症状查文档</a>。没有声音可以搜“没声音”，等不到启动就绪可以搜“FULL_READY”。</p>
     <footer>
       <p>自有代码 MIT。不是小米官方项目。操作失误可能变砖，保修可能失效。</p>
     </footer>
