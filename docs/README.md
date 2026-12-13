@@ -69,7 +69,7 @@
 1. **一句话怎么走完**。先看[对话流程图](concepts/native-first.md#2-把主线连起来)。语音识别（ASR）把声音变成字，分流规则决定谁回答，语音合成（TTS）把回答读出来。
 2. **为什么没说完就停**。看[首轮收音](concepts/native-first.md#首轮收音与结果提交)和[追问窗口](concepts/native-first.md#6-回答之后怎样继续聊)。语音活动检测（VAD）判断是否还有人声。
 3. **为什么换系统后又要验收**。读[S12A 启动和分区](concepts/boot-and-partitions.md#2-分区各自保存什么)。两套系统共用 `/data`，各自运行不同的语音服务。
-4. **为什么选原生优先**。看[接入路线比较](concepts/comparison.md)和[项目故事](history/journey.md)。术语不熟时随时查[词表](concepts/glossary.md)。
+4. **为什么选原生优先**。[对比本项目、XiaoGPT、MiGPT 和 Open-XiaoAI](concepts/comparison.md#四个项目怎么选)，再读[项目故事](history/journey.md)。术语不熟时随时查[词表](concepts/glossary.md)。
 
 ## 读源码和验证改动
 

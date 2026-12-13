@@ -121,9 +121,9 @@ S12A 示例配置默认关闭口头结束语，LX06 分流包的配置开启。�
 
 ## 和 mi-gpt、open-xiaoai 有什么不同？
 
-[mi-gpt](https://github.com/idootop/mi-gpt) 通过小米账号接口接入，程序在电脑或 NAS 上运行。[open-xiaoai](https://github.com/idootop/open-xiaoai) 走音频接管路线。本项目在音箱上复用原厂收音、识别和家控，按规则分流问题。
+本项目保留原厂唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务，家里无需额外的常驻主机。安装需要 SSH 和匹配固件。LX06 还要准备四份已验证的构建材料。
 
-迁移时先查[机型和固件](reference/hardware.md)。即使同为 LX06，也需要准备本项目验证过的构建材料。三条路线的取舍见[架构比较](concepts/comparison.md)。
+[XiaoGPT](https://github.com/yihong0618/xiaogpt) 和 [MiGPT](https://github.com/idootop/mi-gpt) 的入门方式都从小米账号开始，分别用 Python 或 Node.js 运行，也都提供 Docker 方案。[Open-XiaoAI](https://github.com/idootop/open-xiaoai) 使用音箱客户端配合服务端，适合定制唤醒词和语音交互。[四个项目怎么选](concepts/comparison.md#四个项目怎么选) · [检查机型](reference/hardware.md)
 
 <a id="cost"></a>
 

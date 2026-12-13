@@ -123,9 +123,9 @@ Saying “小爱同学” again during follow-up hands the turn back to XiaoAI. 
 
 ## How is this different from mi-gpt and open-xiaoai?
 
-[mi-gpt](https://github.com/idootop/mi-gpt) uses Xiaomi account interfaces from a computer or NAS. [open-xiaoai](https://github.com/idootop/open-xiaoai) takes over the audio path. This project runs a client on the speaker and reuses Xiaomi's recognition and device controls.
+The client keeps Xiaomi’s wake word, recognition and home controls. Direct mode calls the model and speech services from the speaker. There is no extra relay to run at home. Installation requires SSH and matching firmware. LX06 also requires four verified local files.
 
-Check [hardware and firmware](reference/hardware.md) before migrating. Even on LX06, this package requires its own verified build inputs. [Architecture comparison](concepts/comparison.md)
+The [XiaoGPT](https://github.com/yihong0618/xiaogpt) and [MiGPT](https://github.com/idootop/mi-gpt) guides start with a Xiaomi account. They use Python and Node.js respectively, and both offer Docker. [Open-XiaoAI](https://github.com/idootop/open-xiaoai) pairs an on-speaker client with a server for custom voice interactions such as wake words. [Comparison and sources in Chinese](concepts/comparison.md#四个项目怎么选) · [Check hardware](reference/hardware.md)
 
 <a id="cost"></a>
 

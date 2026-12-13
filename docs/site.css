@@ -66,7 +66,7 @@ code { font: .92em var(--mono); background: #eaf0eb; padding: .11em .28em; borde
 .top a, .home a { text-decoration: none; }
 .top nav a:hover, .home main a:hover { text-decoration: underline; }
 
-/* The original video cover has both speakers on its right half. */
+/* Each demo uses the speaker photo on the right of its own video cover. */
 .hero {
   position: relative;
   display: grid;
@@ -79,11 +79,23 @@ code { font: .92em var(--mono); background: #eaf0eb; padding: .11em .28em; borde
   color: white;
 }
 .hero-copy { padding: clamp(2rem, 4vw, 3.7rem) 0 clamp(2rem, 4vw, 3.7rem) 9%; z-index: 1; }
-.eyebrow {
-  color: var(--mint);
-  font: 600 .82rem/1.5 var(--mono);
-  letter-spacing: .065em;
+/* Native radios keep both videos accessible with JavaScript off. */
+.hero > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+#demo-original:checked ~ * .pro, #demo-pro:checked ~ * .original { display: none; }
+.demo-picker {
+  display: inline-flex;
+  padding: .2rem;
+  border: 1px solid #40504b;
+  border-radius: 2rem;
+  background: #192121;
+  color: #d4dad6;
 }
+.demo-picker label { cursor: pointer; font: 600 .84rem/1.4 var(--mono); padding: .55rem 1rem; border-radius: 2rem; }
+.demo-picker label:hover { background: #35423e; }
+#demo-original:checked ~ * [for="demo-original"],
+#demo-pro:checked ~ * [for="demo-pro"] { color: #0d1913; background: var(--mint); }
+#demo-original:focus-visible ~ * [for="demo-original"],
+#demo-pro:focus-visible ~ * [for="demo-pro"] { outline: 3px solid white; outline-offset: 3px; }
 .hero h1 {
   margin: 1.4rem 0 1rem;
   font-size: clamp(1.9rem, 4.38vw, 3.45rem);
@@ -92,12 +104,14 @@ code { font: .92em var(--mono); background: #eaf0eb; padding: .11em .28em; borde
   letter-spacing: -.045em;
 }
 .hero h1 em { font-style: normal; color: var(--mint); }
-.hero .lead { font-size: 1.06rem; color: #d9e0de; max-width: 27rem; text-wrap: pretty; }
+.hero .original em { color: #ffbd78; }
+.hero h1:lang(en) { font-size: clamp(1.85rem,4vw,3.12rem); }
+.hero .lead { margin: 0; font-size: 1.06rem; color: #d9e0de; max-width: 27rem; text-wrap: pretty; }
 .actions { gap: 1.25rem; margin-top: 2rem; font-size: .96rem; font-weight: 650; }
 .button { display: inline-block; color: #0b3122; background: var(--mint); padding: .75rem 1.25rem; border-radius: .6rem; }
 .button:hover { background: #bbffdb; }
 .play { color: #fff; }
-.play span { margin-right: .22rem; font-size: .88em; }
+.button span { margin-right: .22rem; font-size: .85em; }
 .hero-photo {
   position: relative;
   height: 100%;
@@ -114,10 +128,35 @@ code { font: .92em var(--mono); background: #eaf0eb; padding: .11em .28em; borde
   top: 50%;
   transform: translateY(-52%);
 }
+.hero-photo img.original {
+  width: 205%;
+  mask-image: linear-gradient(to right, transparent 59.8%, #000 66%);
+}
 .home section + section { margin-top: 3.2rem; }
 .home h2 { font-size: clamp(1.45rem, 2.6vw, 1.9rem); margin: 0; letter-spacing: -.035em; }
 .section-heading { margin-bottom: 1.1rem; }
 .section-heading a, .pair, .more-info div > a { font-size: .96rem; font-weight: 650; }
+.features, .routes { padding: 0; list-style: none; }
+.features {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 1.5rem 2rem;
+}
+.features li, .routes li { margin: 0; border-top: 1px solid #cbd8d1; padding-top: .95rem; }
+.features li > span { font: 620 .82rem/1.3 var(--mono); color: var(--link); }
+.features h3 { margin: .42rem 0 .32rem; font-size: 1.2rem; }
+.features h3 a { color: var(--ink); }
+.features h3 span { color: var(--link); font-weight: 500; font-size: .85em; }
+.features p, .routes span { color: var(--muted); font-size: .97rem; line-height: 1.65; }
+.routes li {
+  display: grid;
+  grid-template-columns: 1.1fr 2fr 3fr;
+  align-items: baseline;
+  gap: .25rem 1.25rem;
+  padding: .95rem 1rem;
+}
+.routes li:first-child { background: var(--tint); border-top-color: var(--link); }
+.routes a { font-weight: 680; }
 .models, .experience, .more-info { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.25rem; }
 .models article, .finder, .qa {
   background: var(--paper);
@@ -190,6 +229,9 @@ footer { padding: 1.5rem 0 3rem; margin-top: 3.2rem; border-top: 1px solid var(-
 
 @media (max-width: 60rem) {
   .hero h1 { font-size: 4.3vw; }
+  .features { gap: 1.4rem; }
+  .routes li { grid-template-columns: 1fr 2fr; }
+  .routes span { grid-column: 2; }
   .hero-copy { padding-left: 7%; }
   .hero .lead { font-size: .97rem; }
   .actions { font-size: .88rem; gap: .85rem; }
@@ -210,7 +252,15 @@ footer { padding: 1.5rem 0 3rem; margin-top: 3.2rem; border-top: 1px solid var(-
   .hero-photo { width: 100%; height: auto; aspect-ratio: 1; mask-image: linear-gradient(transparent, #000 10%); }
   .hero-photo img { width: 206%; transform: translateY(-52%); }
   .actions { margin-top: 1.25rem; }
-  .eyebrow:lang(en) { font-size: .72rem; letter-spacing: .01em; }
+  #demo-original:checked ~ .hero-photo { aspect-ratio: 1 / 1.12; }
+  .hero-photo img.original { width: 222%; }
+  .hero h1:lang(en) { font-size: clamp(1.4rem,7.65vw,2.6rem); }
+  .demo-picker label { font-size: .79rem; padding: .5rem .78rem; }
+  .features { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+  .features h3 { font-size: 1.05rem; }
+  .features p { font-size: .91rem; }
+  .routes li { display: block; }
+  .routes strong, .routes span { display: block; margin-top: .2rem; }
   .models, .experience, .more-info, #results { grid-template-columns: 1fr; }
   .home section + section { margin-top: 2.3rem; }
   .experience, .more-info { padding-top: 2rem; }
@@ -226,11 +276,17 @@ footer { padding: 1.5rem 0 3rem; margin-top: 3.2rem; border-top: 1px solid var(-
   td, th { padding: .45rem; }
   footer { margin-top: 2.2rem; }
 }
+@media (max-width: 32rem) {
+  .features:lang(en) { grid-template-columns: 1fr; }
+}
 @media (max-width: 24rem) {
+  .features { grid-template-columns: 1fr; }
   .top nav, .actions { font-size: .8rem; gap: .4rem; }
+  .top nav:lang(en) { font-size: .76rem; gap: .25rem; }
   .hero-copy, .models article, .finder { padding-inline: 1rem; }
   .hero h1 { font-size: 7.7vw; }
   .hero .lead { font-size: .9rem; }
+  .demo-picker label { font-size: .75rem; padding-inline: .6rem; }
   .button { padding: .65rem; }
   .pair { gap: .4rem .8rem; }
 }

@@ -2,13 +2,33 @@
 
 # XiaoAI speakers × DeepSeek
 
-**“小爱同学，开灯。”** XiaoAI turns on the light. **“小爱同学，用一句话介绍杭州西湖。”** Two chimes and a green light signal that DeepSeek will describe West Lake. After the final chime, ask **“那什么时候去最好？”** (“When should I visit?”) without repeating the wake word.
+**The light comes on. The news keeps playing.** While the original S12A reads the news DeepSeek just found, say “小爱同学，开灯” (“XiaoAI, turn on the light”). XiaoAI switches on the light without stopping the report.
 
-[▶ Watch the demo · 1:55](https://www.bilibili.com/video/BV12eCfzKECQ/) · [Choose a speaker](#getting-started) · [Quick links](#quick-links) · [FAQ](docs/faq_en.md) · [简体中文](README.md)
+Both speakers keep Xiaomi’s wake word and home controls and route matching questions to a language model. **With direct access configured, you can turn off your computer.** The speaker uses online recognition, model and speech services without an extra relay.
 
-[![Watch episode 5. The original Xiaomi AI Speaker and the XiaoAI Speaker Pro with its green light on.](docs/assets/bilibili-lx06.jpg)](https://www.bilibili.com/video/BV12eCfzKECQ/)
+[Choose a speaker](#getting-started) · [Six examples](#six-everyday-examples) · [Compare four projects](#compare-projects) · [Quick links](#quick-links) · [FAQ](docs/faq_en.md) · [简体中文](README.md)
 
-The Xiaomi AI Speaker LLM Assistant runs on the speaker. It keeps Xiaomi's wake word, recognition and smart-home controls, and routes matching questions to a language model. The example above uses the Pro with audio cues and follow-ups enabled. Voice examples use Mandarin. [Listen to the handoff cue](asset/route-beep/dongdong_523.wav) · [YouTube demo](https://www.youtube.com/watch?v=1R8bhbN42KE)
+| [▶ S12A · Lights during the news · 1:40](https://www.bilibili.com/video/BV1bu4u6GEEL/) | [▶ LX06 Pro · Two follow-ups · 1:55](https://www.bilibili.com/video/BV12eCfzKECQ/) |
+|:---:|:---:|
+| [![The original Xiaomi AI Speaker beside a lit lamp](docs/assets/bilibili-news-demo.jpg)](https://www.bilibili.com/video/BV1bu4u6GEEL/) | [![The original speaker and the Pro with its green light on](docs/assets/bilibili-lx06.jpg)](https://www.bilibili.com/video/BV12eCfzKECQ/) |
+
+<a id="what-its-like"></a>
+<a id="how-it-works--native-first"></a>
+
+<a id="who-answers"></a>
+
+## Six everyday examples
+
+| What you do | What happens |
+|---|---|
+| **Say “小爱同学” as usual** | XiaoAI handles time checks and lights. [Matching questions](docs/concepts/native-first.md#4-识别之后交给谁回答) go to the model without a second command. |
+| **Turn off the computer** | The LX06 package contacts the cloud directly. On S12A [use on-speaker TTS](docs/faq_en.md#always-on), direct model access and Xiaomi recognition for follow-ups. |
+| **Ask for AI news from the last three days** | S12A with direct DeepSeek access [decides when to search](docs/reference/native-web-search.md) using your question and its context. News calls for dates and sources. A description of West Lake can come straight from the model. |
+| **Ask XiaoAI to turn on a light during playback** | In the [S12A `boot1` test](docs/history/2026-09-09-parallel-wake-reference.md#验证), the answer continued while the light switched on and off. Stopping the answer by voice is still unavailable. |
+| **Pause after “Give dates and sources…” and add “one sentence each.”** | With [local speech endpoint detection](docs/getting-started/conversation.md#2-再处理首轮停顿续说), S12A `boot1` can keep both parts of a first question together across a short pause. |
+| **After hearing about West Lake, ask “When should I visit?”** | With [follow-ups enabled](docs/faq_en.md#followup), speak again without the wake word. LX06 and S12A `boot1` listen live. If cues are on, wait for the chime to end. S12A `boot0` records first, then sends the file to Xiaomi. |
+
+The LX06 package disables automatic web search and local first-turn endpoint detection. The light-control test during playback used S12A. Voice examples are in Mandarin. [Test results](docs/status.md) · [Handoff cue](asset/route-beep/dongdong_523.wav) · [YouTube demo](https://www.youtube.com/watch?v=1R8bhbN42KE)
 
 <a id="tested-speakers"></a>
 <a id="is-this-for-you"></a>
@@ -40,15 +60,6 @@ Ask for the time before installing anything. Use the same question afterwards to
 | Enable follow-ups and startup | [By firmware](docs/getting-started/conversation.md) · [Autostart](docs/runbooks/autostart.md) |
 | Troubleshoot | [S12A symptoms](docs/runbooks/troubleshooting.md#s12a) · [LX06 status and logs](docs/runbooks/troubleshooting.md#lx06-排障) |
 
-<a id="what-its-like"></a>
-<a id="how-it-works--native-first"></a>
-
-## Who answers?
-
-- **Time and light controls** stay with XiaoAI. The two models apply [different routing rules](docs/concepts/native-first.md#4-识别之后交给谁回答). The same question can reach different services.
-- **Follow-ups** use live recognition on LX06 and S12A `boot1` when enabled. Wait for the single end cue if enabled. S12A `boot0` records a file for Xiaomi recognition. Silence ends the session. [Follow-up options](docs/faq_en.md#followup)
-- **During playback**, S12A can handle a light command while the answer continues. Voice interruption of the LLM answer is still unavailable. All-day stability remains unverified. [On-device results](docs/status.md)
-
 <a id="supported-models"></a>
 
 ## LLM options for S12A
@@ -63,6 +74,19 @@ Set `BACKEND` in `/data/native_first.env`. Nonempty values for `LLM_API_BASE`, `
 | `minimax` | `MiniMax-M2.7` |
 
 S12A uses `LLM_WEB_SEARCH=auto` by default when calling DeepSeek directly. Each LLM turn adds a decision request. Set it to `off` to disable search. The verified LX06 package uses DeepSeek with web search off. [Search behavior](docs/reference/native-web-search.md)
+
+<a id="coming-from-mi-gpt-or-open-xiaoai"></a>
+
+## Compare projects
+
+| Your priority | Start with | What runs during use |
+|---|---|---|
+| Keep native controls without a separate host | [This project](docs/faq_en.md#always-on) | A client on the speaker in direct mode. Installation requires SSH and matching firmware. |
+| Use a Xiaomi account to try several models | [XiaoGPT](https://github.com/yihong0618/xiaogpt) | A Python program or Docker container on another host |
+| Customize personas, voices and long-term memory | [MiGPT](https://github.com/idootop/mi-gpt) | A Node.js program or Docker container on another host |
+| Design voice interactions and custom wake words | [Open-XiaoAI](https://github.com/idootop/open-xiaoai) | A client on the speaker paired with a server |
+
+These are the projects’ documented starting points. [Installation trade-offs and sources, in Chinese](docs/concepts/comparison.md) · [English FAQ](docs/faq_en.md#compare)
 
 ## Video series
 
@@ -84,12 +108,11 @@ S12A uses `LLM_WEB_SEARCH=auto` by default when calling DeepSeek directly. Each 
 
 </details>
 
-<a id="coming-from-mi-gpt-or-open-xiaoai"></a>
 <a id="repository-layout"></a>
 
 ## Explore and contribute
 
-Browse the [documentation](docs/README.md), [component map](docs/README.md#读源码和验证改动), [tests](TESTING.md) or [comparison with mi-gpt and open-xiaoai](docs/faq_en.md#compare). Check [existing issues](https://github.com/open-speaker-llm/xiaomi_ai_llm/issues) before sharing a report. Include your model, firmware and redacted observations. Leave out keys, recordings and private logs.
+Browse the [documentation](docs/README.md), [component map](docs/README.md#读源码和验证改动), [tests](TESTING.md) or [project comparison](#compare-projects). Check [existing issues](https://github.com/open-speaker-llm/xiaomi_ai_llm/issues) before sharing a report. Include your model, firmware and redacted observations. Leave out keys, recordings and private logs.
 
 ## Disclaimer
 
