@@ -52,11 +52,30 @@ class LX06RouteEventsTest(unittest.TestCase):
                 ('呼叫DeepSeek，让它解释DeepSeek的原理', '解释DeepSeek的原理'),
                 ('问问DeepSeek，查一下最新新闻', '查一下最新新闻'),
                 ('问问DeepSeek，介绍西湖', '介绍西湖'),
-                ('呼叫DeepSeek', '呼叫DeepSeek'),
             ]:
                 self.assertEqual(route(original), 'named', original)
                 self.assertEqual(route(original, 'route-text'), expected)
                 self.assertEqual(route(original, 'route-text', 'glm'), original)
+            for original in ('呼叫DEEPSEEK', '小爱同学，呼叫 DeepSeek。', '问问DeepSeek',
+                             'DeepSeek', '呼叫DeepSeek，让他……', '呼叫DeepSeek让它请',
+                             '呼叫DeepSeek让他用一句话', '用两句话问问DeepSeek'):
+                self.assertEqual(route(original), 'listen', original)
+                self.assertEqual(route(original, 'route-text'), '')
+                self.assertEqual(route(original, 'route-text', 'glm'), original)
+            for first, rest, expected in [
+                ('呼叫DEEPSEEK', '让他一句话介绍一下杭州西湖', '一句话介绍一下杭州西湖'),
+                ('呼叫DeepSeek让他', '介绍一下故宫', '介绍一下故宫'),
+                ('呼叫DeepSeek让它……', '呼叫DeepSeek，介绍杭州', '介绍杭州'),
+                ('用两句话问问DeepSeek', '介绍杭州', '用两句话介绍杭州'),
+                ('呼叫DeepSeek，让他用一句话', '介绍西湖', '用一句话介绍西湖'),
+                ('呼叫DeepSeek，让他用一句话', '用三句话介绍西湖', '用三句话介绍西湖'),
+                ('呼叫DeepSeek', 'DeepSeek是什么', 'DeepSeek是什么'),
+                ('呼叫DeepSeek', '呼叫DeepSeek', ''),
+                ('呼叫DeepSeek', '让他', ''),
+                ('呼叫DeepSeek', '打开客厅灯', ''),
+                ('呼叫DeepSeek', '请问Kimi，介绍西湖', ''),
+            ]:
+                self.assertEqual(route(first + '\n' + rest, 'route-join'), expected, (first, rest))
             self.assertEqual(route('请问Kimi，哪里能赏荷', 'route-text', 'kimi'), '哪里能赏荷')
             self.assertEqual(route('小爱同学，问问GLM，比较这两座故宫', 'route-text', 'glm'), '比较这两座故宫')
             self.assertEqual(route('呼叫MiniMax让他讲个故事', 'route-text', 'minimax'), '讲个故事')

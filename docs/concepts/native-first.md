@@ -102,11 +102,12 @@ LX06 在本机判断首问的句式。它先识别称呼、礼貌语和时长或
 |---|---|
 | 一句话介绍一下北京故宫、请用三句话介绍一下北京故宫 | 模型回答，保留长度要求 |
 | 呼叫 DeepSeek，让他一句话介绍一下杭州西湖 | DeepSeek 收到“一句话介绍一下杭州西湖” |
+| 呼叫 DeepSeek，或只说到“呼叫 DeepSeek，让他” | 启用原厂追问时，先等你补充问题。单独的呼叫不提交模型，也不写入对话历史 |
 | 请问 DeepSeek 是什么 | 模型回答，保留作为提问对象的 DeepSeek |
 | 帮我关客厅灯、播放今天的新闻、设个闹钟 | 小爱处理 |
 | 西湖边几月赏荷 | 小爱先答，符合失败条件时再转模型 |
 
-查看[句式与指令优先级](../../device/native_asr/lx06_intent.h)、[原厂回复与接管条件](../../device/native_asr/lx06_route_events.h)或[用文字检查分流](../../tools/lx06-route/README.md#用文字检查分流)。
+查看[分两句问 DeepSeek](../getting-started/conversation.md#lx06-上分两句问-deepseek)、[句式与指令优先级](../../device/native_asr/lx06_intent.h)、[原厂回复与接管条件](../../device/native_asr/lx06_route_events.h)或[用文字检查分流](../../tools/lx06-route/README.md#用文字检查分流)。
 
 对没有命中且不属于常见控制的提问，LX06 最多等 8 秒。只有同一对话的首条语音回复命中失败文案，且客户端能接单时，才交给模型。原厂已经正常作答、对话已结束或标识不一致时，不再接管。
 

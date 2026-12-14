@@ -2322,6 +2322,11 @@ wait_native_live_asr() {
     local lx06_led_pid="" lx06_wake="" lx06_listen=0
     if [ "${LX06_ROUTE_EVENTS:-0}" = 1 ] && [ -n "${LX06_ROUTE_DIALOG:-}" ]; then
         lx06_listen=1
+        # A bare invocation opens one bounded window. Keep the normal
+        # follow-up timeout unchanged for turns after an actual answer.
+        if [ -n "${LX06_NAMED_PREFIX:-}" ]; then
+            case "$timeout" in 5|6|7|8) ;; *) timeout=8 ;; esac
+        fi
         if [ -f /tmp/native_followup/physical-wake ]; then
             IFS= read -r lx06_wake < /tmp/native_followup/physical-wake || :
         fi
@@ -6246,10 +6251,39 @@ lx06_route_play_turn() {
     local question="$2" cleaned
     # Keep the original ASR final in route.pending. Only the model, search
     # planner and session history see the request without the invocation.
-    if [ "${LX06_ROUTE_EVENTS:-0}" = 1 ] &&
-        cleaned=$(printf '%s' "$question" | "$NATIVE_ASR_CTL" route-text "$BACKEND") &&
-        [ -n "$cleaned" ]; then
+    if [ -n "${LX06_NAMED_PREFIX:-}" ]; then
+        # A second empty call must not keep opening the microphone. Join
+        # once and only pass a complete, non-control request to the model.
+        cleaned=$(printf '%s\n%s' "$LX06_NAMED_PREFIX" "$question" |
+            "$NATIVE_ASR_CTL" route-join "$BACKEND") || return 1
+        LX06_NAMED_PREFIX=""
+        if [ -z "$cleaned" ]; then
+            log "[LX06-NAMED] no usable continuation, returning to idle"
+            return 1
+        fi
+        log "[LX06-NAMED] question received, continuing session"
         question=$cleaned
+    elif [ "${LX06_ROUTE_EVENTS:-0}" = 1 ]; then
+        cleaned=$(printf '%s' "$question" | "$NATIVE_ASR_CTL" route-text "$BACKEND") || return 1
+        if [ -n "$cleaned" ]; then
+            question=$cleaned
+        elif [ "$FOLLOWUP_ENABLED" = 1 ]; then
+            # An empty output alone never grants a listen. The parser must
+            # confirm the explicit call and the session loop owns the guard.
+            [ "${LX06_NAMED_PREFIX+x}" = x ] && [ "$BACKEND" = deepseek ] &&
+                [ "$(printf '%s' "$question" | "$NATIVE_ASR_CTL" route-intent "$BACKEND" off)" = listen ] ||
+                return 1
+            local guard="${LX06_ROUTE_FINAL_MS:-}"
+            [ -n "$guard" ] || guard=$(monotonic_ms)
+            [ ! -e /tmp/mipns/mute ] && ! llm_answer_interrupted "$guard" || return 1
+            LX06_NAMED_PREFIX=$question
+            log "[LX06-NAMED] waiting for question, no model request"
+            if [ "${LLM_END_BEEP:-0}" = 1 ]; then
+                llm_end_beep "$guard" || return 1
+                LLM_END_BEEP_PLAYED=1
+            fi
+            return 0
+        fi
     fi
     [ -n "${LX06_ROUTE_FINAL_MS:-}" ] || route_beep_turn=followup
     if [ -n "${LX06_FULL_RUN:-}" ]; then
@@ -6277,6 +6311,7 @@ lx06_route_play_turn() {
 
 lx06_route_followup() {
     local session_id="$1" next_text="$2" turn=1
+    local LX06_NAMED_PREFIX=""
     local LX06_TURN_WAKE wake_after wake_file=/tmp/native_followup/physical-wake
     local SUPPRESS_DUP_SECONDS="$SUPPRESS_DUP_SECONDS"
     local LLM_NATIVE_QUEUE_QUIET=1 LLM_END_BEEP_PLAYED=0 LLM_HISTORY_SAVE_PID=""
@@ -6312,10 +6347,13 @@ lx06_route_followup() {
         LX06_ROUTE_FINAL_MS=""
         LX06_ROUTE_EVENT_MS=""
         if is_followup_reset_command "$FOLLOWUP_TEXT"; then
+            LX06_NAMED_PREFIX=""
             next_text=""
             continue
         fi
         next_text="$FOLLOWUP_TEXT"
+        # The invitation did not send a question or advance history.
+        [ -z "$LX06_NAMED_PREFIX" ] || continue
         SUPPRESS_DUP_SECONDS=0
         turn=$((turn+1))
         log "[LX06-FOLLOWUP] turn=$turn session=$session_id dialog=$LX06_ROUTE_DIALOG"

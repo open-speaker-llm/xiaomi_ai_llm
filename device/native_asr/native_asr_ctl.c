@@ -6,21 +6,65 @@
 #ifdef NATIVE_LX06_ROUTE_EVENTS
 #include "lx06_intent.h"
 
+enum route_mode { ROUTE_TEXT, ROUTE_INTENT, ROUTE_JOIN };
+
+/* Stock VAD can end the first capture at the invocation. Keep the raw
+ * final in the queue, but do not make a conversation turn out of it. */
+static int missing_question(const char *body) {
+    const char *p = lx06_action(body);
+    while (*p) {
+        if (*p == '.') p++;
+        else if (route_prefix(p, "…")) p += strlen("…");
+        else return 0;
+        p = lx06_skip_separator(p);
+    }
+    return 1;
+}
+
+/* Only the one continuation that follows a missing question may join.
+ * Never append raw invocation text, repeat a length or send device commands. */
+static int join_question(const char *backend, const struct lx06_prompt *first, const char *rest) {
+    rest = lx06_after_link(lx06_skip_separator(rest));
+    struct lx06_prompt next = { "", 0, rest };
+    enum lx06_intent intent = lx06_parse(rest, backend, 1, &next);
+    if (intent == STOCK || missing_question(next.body)) return 0;
+    const char *before = lx06_polite(first->body);
+    const char *after = lx06_after_length(before);
+    const char *body = lx06_polite(next.body);
+    if (!next.format_bytes && lx06_after_length(body) == body) {
+        next.format = after != before ? before : first->format;
+        next.format_bytes = after != before ? (size_t)(after - before) : first->format_bytes;
+    }
+    if (next.format_bytes + strlen(next.body) >= 4096) return 2;
+    return printf("%.*s%s", (int)next.format_bytes, next.format, next.body) < 0;
+}
+
 /* Keep private ASR text off the command line. These modes do not open
  * state, start a capture or issue a network request. */
-static int route_input(const char *backend, int search, int inspect) {
-    char input[4096];
-    size_t n = fread(input, 1, sizeof(input), stdin);
-    if (ferror(stdin) || !n || n == sizeof(input) || memchr(input, 0, n)) return 2;
+static int route_input(const char *backend, int search, enum route_mode mode) {
+    char input[8192];
+    size_t limit = mode == ROUTE_JOIN ? sizeof(input) : 4096;
+    size_t n = fread(input, 1, limit, stdin);
+    if (ferror(stdin) || !n || n == limit || memchr(input, 0, n)) return 2;
     if (input[n-1] == '\n') n--;
     if (!n) return 2;
     input[n] = 0;
+    char *rest = strchr(input, '\n');
+    if (mode == ROUTE_JOIN) {
+        if (!rest || rest == input || rest - input >= 4096 || !rest[1] ||
+            strlen(rest+1) >= 4096 || strchr(rest+1, '\n')) return 2;
+        *rest++ = 0;
+    }
     struct lx06_prompt question = { "", 0, input };
     enum lx06_intent intent = lx06_parse(input, backend, search, &question);
-    if (inspect) {
+    int listen = intent == NAMED && !strcmp(backend, "deepseek") && missing_question(question.body);
+    if (mode == ROUTE_JOIN) return listen ? join_question(backend, &question, rest) : 2;
+    if (mode == ROUTE_INTENT) {
         static const char *const labels[] = { "stock", "open", "named", "web", "watch" };
-        return puts(labels[intent]) < 0;
+        return puts(listen ? "listen" : labels[intent]) < 0;
     }
+    if (listen) return 0;
+    if (!*question.body) return fputs(input, stdout) < 0;
     return printf("%.*s%s", (int)question.format_bytes, question.format, question.body) < 0;
 }
 #endif
@@ -98,10 +142,11 @@ static int route_curl(int argc, char **argv) {
 
 int main(int argc,char **argv) {
 #ifdef NATIVE_LX06_ROUTE_EVENTS
-    if (argc == 3 && !strcmp(argv[1], "route-text")) return route_input(argv[2], 0, 0);
+    if (argc == 3 && !strcmp(argv[1], "route-text")) return route_input(argv[2], 0, ROUTE_TEXT);
+    if (argc == 3 && !strcmp(argv[1], "route-join")) return route_input(argv[2], 0, ROUTE_JOIN);
     if (argc == 4 && !strcmp(argv[1], "route-intent") &&
         (!strcmp(argv[3], "auto") || !strcmp(argv[3], "off")))
-        return route_input(argv[2], !strcmp(argv[3], "auto"), 1);
+        return route_input(argv[2], !strcmp(argv[3], "auto"), ROUTE_INTENT);
 #endif
     if (argc == 2 && !strcmp(argv[1], "clock-ms")) {
         printf("%u\n", now_ms());

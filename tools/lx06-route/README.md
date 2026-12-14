@@ -122,7 +122,17 @@ printf '%s' '呼叫DeepSeek让他一句话介绍一下杭州西湖' | "$ctl" rou
 | `stock` | 交给原厂 |
 | `open` | 交给当前模型 |
 | `named` | 点名当前模型 |
+| `listen` | 只识别到点名 DeepSeek 或未说完的转述语。启用 `--native-followup` 时，等一次补问 |
 | `web` | 启用搜索的模型判断是否需要联网 |
 | `watch` | 等待同一轮小爱的首条语音回复，只有命中失败提示才接管 |
+
+用两行文字模拟一次提前判停。第一条命令应输出 `listen`，第二条应输出“一句话介绍一下杭州西湖”。
+
+```sh
+printf '%s' '呼叫DEEPSEEK' | "$ctl" route-intent deepseek auto
+printf '%s\n%s' '呼叫DEEPSEEK' '让他一句话介绍一下杭州西湖' | "$ctl" route-join deepseek
+```
+
+`route-text` 对只有点名的 DeepSeek 输入返回空文本。未启用 `--native-followup` 的包沿用原来的单轮处理，不启动续听。启用 `--voice-cues` 时，补问前会响一声。补问超时或再次只点名时，音箱回到待机。
 
 绿灯常亮期间，追问沿用当前模型会话。需要在播报中控制家电时，先说“小爱同学”再说指令。

@@ -139,6 +139,11 @@ struct lx06_prompt {
     const char *body;
 };
 
+static const char *lx06_after_link(const char *text) {
+    static const char *const links[] = {"让他", "让它", "让她", "请他", "请它", "请她"};
+    return lx06_skip_one(text, links, ROUTE_COUNT(links));
+}
+
 static enum lx06_intent lx06_parse(const char *input, const char *backend, int search,
                                     struct lx06_prompt *prompt) {
     const char *text = lx06_skip_separator(input);
@@ -164,12 +169,11 @@ static enum lx06_intent lx06_parse(const char *input, const char *backend, int s
         if (*tail && tail == request && lx06_after_length(tail) == tail &&
             !(named != text && (unsigned char)*tail >= 0x80) &&
             !route_any(tail, verbs, ROUTE_COUNT(verbs), 1)) return STOCK;
-        static const char *const links[] = {"让他", "让它", "让她", "请他", "请它", "请她"};
-        const char *body = lx06_skip_one(request, links, ROUTE_COUNT(links));
+        const char *body = lx06_after_link(request);
         const char *action = lx06_action(body);
         if (strcmp(backend, names[i]) || route_prefix(action, "音箱") ||
             lx06_stock_command(body) || lx06_native_request(action)) return STOCK;
-        if (prompt && *body) {
+        if (prompt) {
             const char *after_polite = lx06_polite(body);
             prompt->format = format;
             prompt->format_bytes = lx06_after_length(after_polite) == after_polite
