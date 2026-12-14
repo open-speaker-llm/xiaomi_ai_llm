@@ -11,7 +11,7 @@ zig cc -target arm-linux-gnueabihf.2.25 -Os -Wall -Wextra -Werror -Wno-unused-fu
     -DNATIVE_LX06_ROUTE_EVENTS=1 -DNATIVE_EVENT_LOG_LIMIT=131072 \
     "$root/device/native_asr/native_asr.c" -ldl -lpthread -o "$out/native_asr.so"
 zig cc -target aarch64-linux-musl -static -Os -Wall -Wextra -Werror \
-    "$root/device/native_asr/native_asr_ctl.c" -o "$out/native_asr_ctl"
+    -DNATIVE_LX06_ROUTE_EVENTS=1 "$root/device/native_asr/native_asr_ctl.c" -o "$out/native_asr_ctl"
 zig cc -target aarch64-linux-musl -static -Os -Wall -Wextra -Werror \
     "$root/device/lx06_full/client_supervisor.c" -o "$out/client_supervisor"
 (cd "$out" && shasum -a 256 client_supervisor native_asr.so native_asr_ctl > route-components.sha256)

@@ -103,3 +103,26 @@ sh /tmp/lx06-route-package/manager.sh status
 ```
 
 `START_REQUESTED` 表示开始启动，等状态返回 `FULL_READY` 再进行[首轮语音验收](../../docs/getting-started/quickstart.md#lx06-验收)。停止、恢复和查看日志按[LX06 日常操作](../../docs/runbooks/operations.md#lx06-日常操作)执行。
+
+## 用文字检查分流
+
+在运行新版分流包的音箱上执行以下命令。它们只读取输入文字，不启动收音、不请求模型，也不执行家控。示例使用 DeepSeek 和自动搜索。其他配置请替换模型名和搜索开关。
+
+```sh
+ctl=/tmp/lx06-full/runtime/native_asr_ctl
+printf '%s' '一句话介绍一下北京故宫' | "$ctl" route-intent deepseek auto
+printf '%s' '帮我关客厅灯' | "$ctl" route-intent deepseek auto
+printf '%s' '呼叫DeepSeek让他一句话介绍一下杭州西湖' | "$ctl" route-text deepseek
+```
+
+预期依次输出 `open`、`stock` 和“一句话介绍一下杭州西湖”。`route-intent` 判断首问，`route-text` 预览交给模型的文字。请用示例句测试，避免把个人信息写入终端历史。
+
+| 结果 | 首问处理方式 |
+|---|---|
+| `stock` | 交给原厂 |
+| `open` | 交给当前模型 |
+| `named` | 点名当前模型 |
+| `web` | 启用搜索的模型判断是否需要联网 |
+| `watch` | 等待同一轮小爱的首条语音回复，只有命中失败提示才接管 |
+
+绿灯常亮期间，追问沿用当前模型会话。需要在播报中控制家电时，先说“小爱同学”再说指令。

@@ -3808,7 +3808,7 @@ stream_pcm_matches() {
     [ "$a" = "$b" ]
 }
 
-# 完整段仍通过原有发布协议交付；只有正文首段可另有增量 PCM。
+# 完整段仍通过原有发布协议交付。LX06 各正文段均可提前交付增量 PCM。
 stream_synthesize_sentence() {
     local wd="$1" n="$2" sentence="$3"
     local mark_n="$n"
@@ -4629,9 +4629,10 @@ route_beep_end() {
 }
 
 lx06_route_led_worker() {
-    local dir="$1" dialog="$2" pixel=0 first_frame=1 redraw=1
+    local dir="$1" dialog="$2" pixel=0 first_frame=1 redraw=1 ring_wake
     local solid=200 head=255 near=128 far=64 solid_rgb head_rgb near_rgb far_rgb
     . "$LX06_FULL_RUNTIME/common.sh" || exit 1
+    ring_wake=$(full_playback_led_wake) || ring_wake=""
     [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] || exit 0
     full_playback_led_wait_idle "$dialog" "$dir/stop" 1 || exit 0
     (umask 077; set -C; : > "$RUN/playback-led.active") || exit 0
@@ -4653,9 +4654,11 @@ lx06_route_led_worker() {
     while [ ! -e "$dir/playing" ] && [ ! -e "$dir/stop" ]; do sleep 0.08; done
     [ ! -e "$dir/stop" ] || exit 0
     while [ ! -e "$dir/stop" ]; do
-        if [ "$((pixel % 6))" = 0 ] && ! full_playback_led_idle; then
+        if [ "$((pixel % 6))" = 0 ] && ! full_playback_led_frame_available "$dir" "$ring_wake"; then
+            [ ! -e "$dir/stop" ] || exit 0
             log "[LX06-LED] chase paused monotonic_ms=$(monotonic_ms)"
             full_playback_led_wait_release "$dir" || exit 0
+            ring_wake=$(full_playback_led_wake) || ring_wake=""
             redraw=1
         fi
         [ ! -e "$dir/stop" ] || exit 0
@@ -4888,7 +4891,9 @@ stream_play_worker() {
                             latency_mark fifo_commit_live 1
                         fi
                     fi
-                    [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark answer_commit "$pcm_commit"
+                    if [ "${LATENCY_TRACE_ENABLED:-0}" = 1 ] && [ "$idx" = "$answer_idx" ]; then
+                        latency_mark answer_commit "$pcm_commit"
+                    fi
                 fi
                 stream_answer_led
                 printf '%s\n' "$size" > "$wd/$n.stream_sent"
@@ -4946,7 +4951,7 @@ stream_play_worker() {
     return 0
 }
 
-# 句级流式：正文首段可提前切分，后续段按 。！？ 切句。
+# 句级流式：正文首段可提前切分，LX06 也限制后续长段的合成等待。
 # 生产者切句并生成 PCM 或原生补播任务，再置 NNNN.rdy；后台消费者顺序播放，
 # 使"合成下一句"与"播放当前句"重叠；下句未就绪时仍可能停顿。
 # 产出：LLM_DIRECT_TTFT(首字s)/LLM_DIRECT_GEN_S(LLM流时长s)/LLM_STREAM_FIRST_SOUND(首声s)/LLM_STREAM_SEGS(成功句数)
@@ -5044,7 +5049,7 @@ llm_stream_answer_and_play() {
     } \
         | llm_sse_content "$wd/status" \
         | tee "$wd/raw" \
-        | LC_ALL=C awk -v wd="$wd" -v filler="$LLM_WEB_FILLER" -v trace="${LATENCY_TRACE_ENABLED:-0}" \
+        | LC_ALL=C awk -v wd="$wd" -v filler="$LLM_WEB_FILLER" -v trace="${LATENCY_TRACE_ENABLED:-0}" -v lx06="${LX06_ROUTE_EVENTS:-0}" \
             -v early="$early" -v min_chars="$split_min" -v max_chars="$split_max" -v early_count="$early_count" '
             NR == 1 && filler != "" && $0 == filler {
                 getline up < "/proc/uptime"; close("/proc/uptime"); split(up, a, " ");
@@ -5063,7 +5068,7 @@ llm_stream_answer_and_play() {
             {
                 buf = buf $0
                 while (length(buf) > 0) {
-                    flexible = early == 1 && emitted < early_count
+                    flexible = early == 1 && (emitted < early_count || lx06 == 1)
                     if (flexible) sub(/^[ \t]+/, "", buf)
                     p = flexible ? early_break(buf) : nb(buf)
                     if (p == 0) break
@@ -5099,18 +5104,26 @@ llm_stream_answer_and_play() {
                 if (numeric_tail && unit(c) && (next_char == "" || digit(next_char) || unit(next_char))) return 0
                 return 1
             }
-            function early_break(t,   i, j, n, prev, c, next_char, recent, numeric_tail) {
+            function early_break(t,   i, j, n, prev, c, next_char, recent, numeric_tail, low, high) {
+                low = min_chars
+                high = max_chars
+                # A tiny introduction cannot cover the next LX06 TTS request.
+                # Keep it with the body, even when falling back at the cap.
+                if (lx06 == 1) {
+                    if (emitted >= early_count) { low = 18; high = 36 }
+                    else if (low < 14) low = high < 14 ? high : 14
+                }
                 for (i = 1; i <= length(t); i = j) {
                     j = char_end(t, i)
                     c = substr(t, i, j - i)
                     next_char = substr(t, j, char_end(t, j) - j)
                     n++
-                    if (c == "。" || c == "！" || c == "？") return j - 1
+                    if ((c == "。" || c == "！" || c == "？") && (lx06 != 1 || n >= low)) return j - 1
                     if (safe_break(prev, c, next_char, numeric_tail)) {
-                        if (n >= min_chars && index("，、；：,;", c)) return j - 1
-                        if (index(" \t，,》〉", c)) recent = j - 1
-                        if (n >= max_chars) return recent ? recent : j - 1
-                    } else if (n >= max_chars && recent) return recent
+                        if (n >= low && index("，、；：,;", c)) return j - 1
+                        if ((lx06 != 1 || n >= low) && index(" \t，,》〉", c)) recent = j - 1
+                        if (n >= high) return recent ? recent : j - 1
+                    } else if (n >= high && recent) return recent
                     numeric_tail = digit(c) || (unit(c) && numeric_tail)
                     prev = c
                 }
@@ -5131,7 +5144,10 @@ llm_stream_answer_and_play() {
             if [ "${DEVICE_TTS_STREAM_COMMIT:-0}" = 1 ] && [ "$DEVICE_TTS_PCM_RATE" = 24000 ] &&
                 [ "${ETTSC_FORMAT:-audio-24khz-48kbitrate-mono-mp3}" = audio-24khz-48kbitrate-mono-mp3 ] &&
                 [ ! -f "$wd/no_history" ]; then
-                if [ -s "$wd/filler_t" ] && [ ! -f "$wd/web_filler_cached" ] && [ ! -f "$wd/web_filler_direct" ]; then
+                if [ "${LX06_ROUTE_EVENTS:-0}" = 1 ] && [ "$seq" -gt 1 ]; then
+                    # The inline search cue, if any, only occupies slot one.
+                    live=1
+                elif [ -s "$wd/filler_t" ] && [ ! -f "$wd/web_filler_cached" ] && [ ! -f "$wd/web_filler_direct" ]; then
                     [ "$seq" != 2 ] || live=1
                 else
                     [ "$seq" != 1 ] || live=1
@@ -6227,6 +6243,14 @@ lx06_route_events_active() {
 
 lx06_route_play_turn() {
     local LX06_ROUTE_LED_DIR="" led_pid="" rc=0 route_beep_turn=wake
+    local question="$2" cleaned
+    # Keep the original ASR final in route.pending. Only the model, search
+    # planner and session history see the request without the invocation.
+    if [ "${LX06_ROUTE_EVENTS:-0}" = 1 ] &&
+        cleaned=$(printf '%s' "$question" | "$NATIVE_ASR_CTL" route-text "$BACKEND") &&
+        [ -n "$cleaned" ]; then
+        question=$cleaned
+    fi
     [ -n "${LX06_ROUTE_FINAL_MS:-}" ] || route_beep_turn=followup
     if [ -n "${LX06_FULL_RUN:-}" ]; then
         LX06_ROUTE_LED_DIR="$LX06_FULL_RUN/route-led.$LX06_ROUTE_DIALOG"
@@ -6238,9 +6262,9 @@ lx06_route_play_turn() {
         fi
     fi
     if [ "$FOLLOWUP_ENABLED" = 1 ]; then
-        send_text_and_play "$1" "$2" normal || rc=$?
+        send_text_and_play "$1" "$question" normal || rc=$?
     else
-        handle_llm_dialog "$1" "$2" || rc=$?
+        handle_llm_dialog "$1" "$question" || rc=$?
     fi
     if [ -n "$led_pid" ]; then
         : > "$LX06_ROUTE_LED_DIR/stop"

@@ -30,6 +30,7 @@ class WebFillerCacheTest(unittest.TestCase):
 mkdir -p "$TEST_DIR/data"
 LATENCY_TRACE_ENABLED=1; LATENCY_LOG_MAX_LINES=200
 LLM_PIPELINE=native; TTS_ENGINE=device; DEVICE_TTS_STREAM=1
+lx06_full_active() { return 1; }
 LLM_WEB_FILLER='搜索中，请稍等。'; LLM_WEB_FILLER_CACHE="$CACHE"
 LLM_API_KEY=sk-test; DEVICE_TTS_VOICE=voice-a; DEVICE_TTS_GAIN=1
 DEVICE_TTS_PCM_RATE=24000; DEVICE_TTS_STREAM_RETRIES=0
@@ -134,6 +135,19 @@ cp "$TEST_DIR/stream/marks" "$TEST_DIR/marks2"
         rest = '后续仍按原来切，不能提前。'
         result = self.pipeline(answer=first + rest, search=False)
         self.assertEqual(result['tts'].splitlines(), [first, rest] * 2)
+
+    def test_lx06_short_lead_in_never_becomes_a_separate_tts_job(self):
+        body = '杭州西湖是位于浙江省杭州市中心、以三面云山一面城和春夏秋冬各有景致的湖光山色闻名、并被列入世界文化遗产的中国著名风景名胜区。'
+        for lead in ('好的，帮你呼叫DeepSeek——', '好的。', '好的，', ''):
+            answer = lead + body
+            with self.subTest(lead=lead):
+                result = self.pipeline(answer=answer, search=False, settings='LX06_ROUTE_EVENTS=1',
+                                       pieces=list(answer))
+                lines = result['tts'].splitlines()
+                self.assertEqual(''.join(lines), answer * 2)
+                self.assertGreaterEqual(len(lines[0]), 14)
+                self.assertLessEqual(max(map(len, lines)), 36)
+                self.assertEqual(result['history'], (answer + '\n') * 2)
 
     def test_max_prefers_last_space_and_disabled_keeps_legacy_output(self):
         first = '甲' * 20

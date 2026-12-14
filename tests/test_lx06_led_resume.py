@@ -16,6 +16,7 @@ def led_fixture():
     common = (ROOT / 'device/lx06_full/common.sh').read_text()
     common = common.replace('/tmp/mico_aivs_lab/event.log', './event.log')
     common = common.replace('/tmp/silent.flag', './silent.flag')
+    common = common.replace('/tmp/native_followup/physical-wake', './wake')
     # Use the real queue parser and worker, but substitute files for the bus,
     # sysfs and monotonic clock. Advance the native dialog on each status read.
     common += r'''
@@ -29,7 +30,7 @@ full_playback_led_pixel() {
 LX06_FULL_RUNTIME=.
 log() { echo "$*"; }
 monotonic_ms() { cat step; }
-sleep() { :; }
+sleep() { echo "$1" >> delays; }
 jsonfilter() { cat; }
 ubus() {
     [ "$5" = status ] || { echo "$5" >> unexpected; return 1; }
@@ -39,7 +40,12 @@ ubus() {
     # The first two polls are idle when the worker claims the ring.
     [ "$n" -ge 3 ] || return 0
     echo other-dialog > event.log
+    if [ "$MODE:$n" = new:3 ]; then echo '42 2000' > wake; fi
     case "$MODE:$n" in
+        stale:3|stale:4|new:3|long:3|changed:3) echo 11 ;;
+        stale:5|stale:6|new:4|new:5|long:10|long:11|changed:5|changed:6) return 0 ;;
+        changed:4) echo 1 ;;
+        long:[4-9]) echo 11 ;;
         resume:3) return 0 ;;
         resume:4) echo 1 ;;
         resume:5) echo 2 ;;
@@ -61,6 +67,7 @@ ubus() {
 }
 echo 0 > silent.flag
 echo 0 > step
+echo '42 1234' > wake
 echo original-dialog > event.log
 : > playing
 : > frames
@@ -80,6 +87,7 @@ class LX06LedResume(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertFalse((root / 'unexpected').exists(), 'must not cancel a factory effect')
             self.assertFalse((root / 'playback-led.active').exists())
+            self.delays = [float(n) for n in (root / 'delays').read_text().splitlines()]
             writes = [line.split()[1:] for line in (root / 'frames').read_text().splitlines()]
             return writes, result.stdout
 
@@ -96,6 +104,19 @@ class LX06LedResume(unittest.TestCase):
         writes, _ = self.replay('onset')
         self.assertEqual({int(n) for n, _, _ in writes}, {2, 5})
         self.assertTrue(any(rgb == '0x00ff00' for _, _, rgb in writes))
+
+    def test_short_native_finish_is_rechecked_within_one_frame(self):
+        writes, log = self.replay('stale')
+        self.assertEqual({int(n) for n, _, _ in writes}, {2, 6})
+        self.assertNotIn('chase paused', log)
+        self.assertLessEqual(sum(self.delays[1:4]), 0.08)
+
+    def test_new_wake_long_or_changed_effect_keeps_normal_guard(self):
+        for mode, released in [('new', 5), ('long', 11), ('changed', 6)]:
+            with self.subTest(mode=mode):
+                writes, log = self.replay(mode)
+                self.assertEqual({int(n) for n, _, _ in writes}, {2, released})
+                self.assertIn('chase paused', log)
 
     def test_stop_during_new_dialog_or_bus_outage(self):
         for mode in ('stopped', 'error'):

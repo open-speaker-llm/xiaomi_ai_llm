@@ -13,6 +13,80 @@ NATIVE = ROOT / 'device/native_asr'
 
 
 class LX06RouteEventsTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('cc'), 'C compiler required')
+    def test_route_structure_and_named_input_preserve_meaning(self):
+        with tempfile.TemporaryDirectory() as temp:
+            ctl = Path(temp) / 'ctl'
+            subprocess.run(['cc', '-Wall', '-Wextra', '-Werror', '-DNATIVE_LX06_ROUTE_EVENTS=1',
+                            str(NATIVE / 'native_asr_ctl.c'), '-o', str(ctl)], check=True)
+
+            def route(text, mode='route-intent', backend='deepseek'):
+                args = [str(ctl), mode, backend] + (['auto'] if mode == 'route-intent' else [])
+                result = subprocess.run(args, input=text, capture_output=True, check=True, text=True, timeout=3)
+                self.assertEqual(result.stderr, '')
+                return result.stdout.rstrip('\n')
+
+            for intro in ('', '请', '小爱同学，', '能不能给我', '麻烦你，'):
+                for limit in ('', '一句话', '1句话', '用一句话', '用三句话，', '用30秒'):
+                    for action, expected in [('简单介绍西湖', 'open'), ('解释灯泡为什么发热', 'open'),
+                                             ('对比北京故宫和沈阳故宫', 'open'), ('关客厅灯', 'stock'),
+                                             ('帮我设个闹钟', 'stock'), ('播放今天的新闻', 'stock')]:
+                        text = intro + limit + action
+                        self.assertEqual(route(text), expected, text)
+            for text in ('呼叫DeepSeek把灯关了', '先把空调打开再介绍西湖', '开客厅灯然后告诉我为什么',
+                         '我的日程有哪些', '查一下我家有哪些设备', '问问DeepSeek，我的联系人有哪些',
+                         '问问DeepSeek，打开台灯', '呼叫DeepSeekPro，关灯'):
+                self.assertEqual(route(text), 'stock', text)
+            for text in ('请问DeepSeek是什么', '介绍一下DeepSeek', 'DeepSeek 和 Kimi 有什么不同',
+                         '帮我写一段提醒大家关灯的话', '用一句话形容断桥残雪'):
+                self.assertEqual(route(text), 'open', text)
+                self.assertEqual(route(text, 'route-text'), text)
+            for text in ('查一下最新消息', '最近有什么新闻', '总结网页https://example.com'):
+                self.assertEqual(route(text), 'web', text)
+            self.assertEqual(route('西湖边几月赏荷'), 'watch')
+            for original, expected in [
+                ('呼叫DEEPSEEK让他一句话介绍一下杭州西湖', '一句话介绍一下杭州西湖'),
+                ('呼叫DEEPSEEK让他介绍一下北京故宫和沈阳故宫', '介绍一下北京故宫和沈阳故宫'),
+                ('小爱同学，用1句话，呼叫DeepSeek用一句话介绍杭州', '用一句话介绍杭州'),
+                ('用两句话问问DeepSeek，请他比较两座故宫', '用两句话比较两座故宫'),
+                ('呼叫DeepSeek，让它解释DeepSeek的原理', '解释DeepSeek的原理'),
+                ('问问DeepSeek，查一下最新新闻', '查一下最新新闻'),
+                ('问问DeepSeek，介绍西湖', '介绍西湖'),
+                ('呼叫DeepSeek', '呼叫DeepSeek'),
+            ]:
+                self.assertEqual(route(original), 'named', original)
+                self.assertEqual(route(original, 'route-text'), expected)
+                self.assertEqual(route(original, 'route-text', 'glm'), original)
+            self.assertEqual(route('请问Kimi，哪里能赏荷', 'route-text', 'kimi'), '哪里能赏荷')
+            self.assertEqual(route('小爱同学，问问GLM，比较这两座故宫', 'route-text', 'glm'), '比较这两座故宫')
+            self.assertEqual(route('呼叫MiniMax让他讲个故事', 'route-text', 'minimax'), '讲个故事')
+            for bad in (b'', b'bad\x00data', b'A'*4096):
+                ret = subprocess.run([str(ctl), 'route-text', 'deepseek'], input=bad, capture_output=True)
+                self.assertNotEqual(ret.returncode, 0)
+                self.assertFalse(ret.stdout)
+
+            # Replay two turns through the actual client entry point with no network or audio.
+            script = (ROOT / 'device/native_first_client.sh').read_text()
+            play = re.search(r'^lx06_route_play_turn\(\) \{.*?^\}', script, re.M | re.S).group()
+            run = play + r'''
+LX06_ROUTE_EVENTS=1
+BACKEND=deepseek
+FOLLOWUP_ENABLED=1
+send_text_and_play() { echo "$1:$2"; }
+handle_llm_dialog() { echo "single:$2"; }
+LX06_ROUTE_FINAL_MS=1000
+lx06_route_play_turn sid 呼叫DEEPSEEK让他一句话介绍一下杭州西湖
+LX06_ROUTE_FINAL_MS=
+lx06_route_play_turn sid 那什么时候去合适
+lx06_route_play_turn sid 问问DeepSeek，那里怎么走
+FOLLOWUP_ENABLED=0
+lx06_route_play_turn new 呼叫DeepSeek让它解释DeepSeek的原理
+'''
+            result = subprocess.run(['sh', '-c', run], text=True, capture_output=True, check=True,
+                                    env={**os.environ, 'NATIVE_ASR_CTL': str(ctl)}, timeout=5)
+            self.assertEqual(result.stdout.splitlines(), ['sid:一句话介绍一下杭州西湖', 'sid:那什么时候去合适',
+                                                         'sid:那里怎么走', 'single:解释DeepSeek的原理'])
+
     def test_private_stream_uses_stdin_and_only_traces_the_first_turn(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -110,6 +184,18 @@ int main(void) {
     assert(lx06_classify("帮我查一下最新的电影票房", "deepseek", 1) == WEB);
     assert(lx06_classify("读一下网页https://example.com", "deepseek", 1) == WEB);
     assert(lx06_classify("西湖边几月赏荷", "deepseek", 1) == WATCH_FAILURE);
+    assert(lx06_classify("一句话介绍一下北京故宫", "deepseek", 1) == OPEN);
+    assert(lx06_classify("1句话介绍一下北京故宫", "deepseek", 1) == OPEN);
+    assert(lx06_classify("小爱同学，麻烦你用三句话简单说说西湖", "deepseek", 1) == OPEN);
+    assert(lx06_classify("能不能给我讲讲两座故宫的历史", "deepseek", 1) == OPEN);
+    assert(lx06_classify("北京故宫和沈阳故宫有什么不同", "deepseek", 1) == OPEN);
+    assert(lx06_classify("杭州西湖有哪些景点", "deepseek", 1) == OPEN);
+    assert(lx06_classify("请用一句话告诉我现在几点", "deepseek", 1) == STOCK);
+    assert(lx06_classify("请用一句话告诉我今天的天气", "deepseek", 1) == STOCK);
+    assert(lx06_classify("用一句话帮我关掉客厅灯", "deepseek", 1) == STOCK);
+    assert(lx06_classify("介绍西湖，然后帮我打开客厅灯", "deepseek", 1) == STOCK);
+    assert(lx06_classify("一句话的力量", "deepseek", 1) == WATCH_FAILURE);
+    assert(lx06_classify("我今天去了西湖", "deepseek", 1) == WATCH_FAILURE);
 }
 ''')
             binary = Path(temp) / 'intent'

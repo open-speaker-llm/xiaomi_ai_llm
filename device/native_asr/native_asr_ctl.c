@@ -3,6 +3,27 @@
 #include <errno.h>
 #include <limits.h>
 #include <sys/wait.h>
+#ifdef NATIVE_LX06_ROUTE_EVENTS
+#include "lx06_intent.h"
+
+/* Keep private ASR text off the command line. These modes do not open
+ * state, start a capture or issue a network request. */
+static int route_input(const char *backend, int search, int inspect) {
+    char input[4096];
+    size_t n = fread(input, 1, sizeof(input), stdin);
+    if (ferror(stdin) || !n || n == sizeof(input) || memchr(input, 0, n)) return 2;
+    if (input[n-1] == '\n') n--;
+    if (!n) return 2;
+    input[n] = 0;
+    struct lx06_prompt question = { "", 0, input };
+    enum lx06_intent intent = lx06_parse(input, backend, search, &question);
+    if (inspect) {
+        static const char *const labels[] = { "stock", "open", "named", "web", "watch" };
+        return puts(labels[intent]) < 0;
+    }
+    return printf("%.*s%s", (int)question.format_bytes, question.format, question.body) < 0;
+}
+#endif
 
 static volatile sig_atomic_t interrupted;
 static void interrupt_handler(int sig) { (void)sig; interrupted=1; }
@@ -76,6 +97,12 @@ static int route_curl(int argc, char **argv) {
 }
 
 int main(int argc,char **argv) {
+#ifdef NATIVE_LX06_ROUTE_EVENTS
+    if (argc == 3 && !strcmp(argv[1], "route-text")) return route_input(argv[2], 0, 0);
+    if (argc == 4 && !strcmp(argv[1], "route-intent") &&
+        (!strcmp(argv[3], "auto") || !strcmp(argv[3], "off")))
+        return route_input(argv[2], !strcmp(argv[3], "auto"), 1);
+#endif
     if (argc == 2 && !strcmp(argv[1], "clock-ms")) {
         printf("%u\n", now_ms());
         return 0;

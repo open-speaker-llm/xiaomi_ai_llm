@@ -1,6 +1,6 @@
 #ifndef NATIVE_ASR_LX06_ROUTE_EVENTS_H
 #define NATIVE_ASR_LX06_ROUTE_EVENTS_H
-#include <strings.h>
+#include "lx06_intent.h"
 
 #define LX06_ROUTE_OWNER CONTROL_DIR "/route.owner"
 #define LX06_ROUTE_PENDING CONTROL_DIR "/route.pending"
@@ -8,126 +8,6 @@
 #ifndef LX06_ROUTE_FIFO
 #define LX06_ROUTE_FIFO "/tmp/lx06-full/run/events.fifo"
 #endif
-#define ROUTE_COUNT(array) (sizeof(array) / sizeof((array)[0]))
-
-static int route_prefix(const char *text, const char *prefix) {
-    return !strncmp(text, prefix, strlen(prefix));
-}
-
-static int route_any(const char *text, const char *const *words, size_t count, int prefix) {
-    for (size_t i = 0; i < count; i++) {
-        if (prefix ? route_prefix(text, words[i]) : strstr(text, words[i]) != NULL) return 1;
-    }
-    return 0;
-}
-
-enum lx06_intent { STOCK, OPEN, NAMED, WEB, WATCH_FAILURE };
-
-static const char *lx06_skip_separator(const char *text) {
-    for (;;) {
-        if (*text && strchr(" ,:!?", *text)) text++;
-        else if (route_prefix(text, "，") || route_prefix(text, "：") ||
-                 route_prefix(text, "！") || route_prefix(text, "？") || route_prefix(text, "。")) text += 3;
-        else return text;
-    }
-}
-
-static int lx06_device_word(const char *text) {
-    static const char *const devices[] = {"灯", "空调", "风扇", "加湿器", "电视", "插座", "窗帘", "扫地机"};
-    return route_any(text, devices, ROUTE_COUNT(devices), 0);
-}
-
-static int lx06_stock_command(const char *text) {
-    static const char *const native[] = {
-        "现在几点", "现在是什么时间", "几点了", "今天星期几", "今天几号", "今天是几号",
-        "打开", "开启", "开一下", "关灯", "开灯", "关掉", "关闭", "关上", "关一下",
-        "调高", "调低", "调到", "不要关", "播放", "暂停", "停止", "设置闹钟", "提醒我",
-        "调大", "调小", "调节", "下一首", "上一首", "继续播放", "放一首", "放个", "放新闻", "听新闻", "我想听", "我要听",
-        "帮我打开", "帮我关闭", "帮我关", "帮我开", "帮我调", "帮我把", "帮我播放", "帮我放",
-        "设个闹钟", "定个闹钟", "取消闹钟", "设置提醒", "定时", "倒计时", "音量", "把音量",
-        "今天的天气", "今天天气", "明天天气", "天气预报", "现在的时间",
-    };
-    static const char *const actions[] = {"打开", "开启", "关掉", "关闭", "关上", "调到", "调高", "调低", "开大", "关小"};
-    static const char *const status[] = {"关不掉", "打不开", "开了吗", "关了吗", "有没有开", "什么模式"};
-    static const char *const combined[] = {"顺便关", "顺便开", "然后关", "然后开", "再把"};
-    if (route_any(text, native, ROUTE_COUNT(native), 1)) return 1;
-    return lx06_device_word(text) &&
-        (route_any(text, status, ROUTE_COUNT(status), 0) ||
-         route_any(text, combined, ROUTE_COUNT(combined), 0) ||
-         (route_prefix(text, "把") && route_any(text, actions, ROUTE_COUNT(actions), 0)));
-}
-
-/* Some ASR finals repeat the requested length before and after the
- * invocation. Only consume it for matching, never rewrite the payload. */
-static const char *lx06_after_length(const char *text) {
-    static const char *const lengths[] = {"用一句话", "用1句话", "一句话", "1句话"};
-    for (size_t i = 0; i < ROUTE_COUNT(lengths); i++)
-        if (route_prefix(text, lengths[i])) return lx06_skip_separator(text + strlen(lengths[i]));
-    return text;
-}
-
-static int lx06_named_stock(const char *request) {
-    static const char *const wrappers[] = {"让他", "让它", "让她", "请他", "请它", "请她", "请", "麻烦"};
-    for (size_t i = 0; i < ROUTE_COUNT(wrappers); i++) {
-        if (route_prefix(request, wrappers[i])) {
-            request = lx06_skip_separator(request + strlen(wrappers[i]));
-            break;
-        }
-    }
-    request = lx06_after_length(request);
-    return route_prefix(request, "音箱") || lx06_stock_command(request);
-}
-
-static enum lx06_intent lx06_classify(const char *input, const char *backend, int search) {
-    const char *text = lx06_skip_separator(input);
-    if (route_prefix(text, "小爱同学")) text = lx06_skip_separator(text + strlen("小爱同学"));
-    static const char *const calls[] = {"呼叫", "召唤", "问问", "问一下", "请问", "请", "让"};
-    static const char *const names[] = {"deepseek", "kimi", "glm", "minimax"};
-    const char *candidate = lx06_after_length(text);
-    const char *named = text;
-    for (size_t i = 0; i < ROUTE_COUNT(calls); i++) {
-        if (route_prefix(candidate, calls[i])) {
-            named = lx06_skip_separator(candidate + strlen(calls[i]));
-            break;
-        }
-    }
-    for (size_t i = 0; i < ROUTE_COUNT(names); i++) {
-        size_t length = strlen(names[i]);
-        if (strncasecmp(named, names[i], length)) continue;
-        const char *tail = named + length;
-        const char *request = lx06_skip_separator(tail);
-        static const char *const verbs[] = {"搜","查","讲","说","帮","给","介绍","解释","回答","分析","告诉","请","为什么","什么是","用","让"};
-        /* Without punctuation, an explicit call can run straight into
-         * Chinese text. Never match an ASCII suffix such as DeepSeekPro. */
-        if (*tail && tail == request && lx06_after_length(tail) == tail &&
-            !(named != text && (unsigned char)*tail >= 0x80) &&
-            !route_any(tail, verbs, ROUTE_COUNT(verbs), 1)) return STOCK;
-        if (strcmp(backend, names[i]) || lx06_named_stock(request)) return STOCK;
-        return NAMED;
-    }
-    static const char *const prompts[] = {
-        "解释", "解释一下", "用一句话", "介绍", "比较", "对比", "给我写", "帮我写", "帮我想",
-        "为什么", "什么是", "怎样理解", "怎么理解", "如何理解", "讲个", "讲一个故事",
-    };
-    static const char *const questions[] = {"为什么", "是什么意思", "有什么区别", "是什么原理"};
-    static const char *const web[] = {"联网搜", "联网查", "上网搜", "上网查", "搜一下", "搜索", "查一下", "查一查",
-        "帮我搜", "帮我查", "帮我联网", "帮我上网", "查阅", "阅读网页", "读一下网页", "总结网页"};
-    static const char *const realtime[] = {"新闻", "最新消息", "最新动态", "实时价格", "最新价格",
-        "实时行情", "今天的股价", "今日股价", "比赛结果", "http://", "https://"};
-    if (route_prefix(text, "请问")) text += strlen("请问");
-    else if (route_prefix(text, "麻烦")) text += strlen("麻烦");
-    else if (route_prefix(text, "请")) text += strlen("请");
-    while (*text == ' ') text++;
-    if (!*text || lx06_stock_command(text)) return STOCK;
-    if (route_any(text, prompts, ROUTE_COUNT(prompts), 1) ||
-        route_any(text, questions, ROUTE_COUNT(questions), 0)) return OPEN;
-    if (strstr(text, "天气") || strstr(text, "闹钟") || strstr(text, "音量") || strstr(text, "提醒") ||
-        strstr(text, "几点") || strstr(text, "播放") || lx06_device_word(text))
-        return STOCK;
-    if (route_any(text, web, ROUTE_COUNT(web), 1) || route_any(text, realtime, ROUTE_COUNT(realtime), 0))
-        return search ? WEB : STOCK;
-    return WATCH_FAILURE;
-}
 
 static int route_live_owner(uint32_t pid, unsigned long long expected) {
     char path[48], stat_line[512];
@@ -231,7 +111,8 @@ static void lx06_parallel_start(const char *id, const char *text) {
     const char *command = lx06_skip_separator(text);
     if (route_prefix(command,"小爱同学"))
         command = lx06_skip_separator(command + strlen("小爱同学"));
-    if (!lx06_device_word(command) || !lx06_stock_command(command)) return;
+    if (!lx06_device_word(command) ||
+        (!lx06_stock_command(command) && !lx06_stock_command(lx06_action(command)))) return;
     int fd = open(CONTROL_DIR "/physical-wake",O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
     if (fd < 0) return;
     char record[sizeof(lx06_parallel.wake)];

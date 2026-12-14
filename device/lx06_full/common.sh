@@ -80,6 +80,38 @@ full_playback_led_wait_idle() {
     done
     return 1
 }
+# A delayed Dialog.Finish may flash the firmware's ready effect (11) for
+# less than a frame. Do not cancel it or draw over it. Only this isolated
+# effect, with an unchanged physical wake, may use the short idle checks.
+full_playback_led_wake() {
+    local stamp=""
+    [ -f /tmp/native_followup/physical-wake ] &&
+        IFS= read -r stamp < /tmp/native_followup/physical-wake || return 1
+    [ -n "$stamp" ] && printf '%s' "$stamp"
+}
+full_playback_led_frame_available() {
+    local dir=$1 wake=$2 effects attempt=0 idle=0
+    effects=$(full_playback_led_effects) || return 1
+    [ -n "$effects" ] || return 0
+    [ "$effects" = 11 ] && [ -n "$wake" ] && full_followup_same_wake "$wake" || return 1
+    while [ "$attempt" -lt 6 ]; do
+        sleep 0.02
+        [ ! -e "$dir/stop" ] && [ -e "$dir/playing" ] || return 1
+        effects=$(full_playback_led_effects) || return 1
+        full_followup_same_wake "$wake" || return 1
+        case "$effects" in
+            '') if [ "$idle" = 1 ]; then
+                    [ ! -e /tmp/mipns/mute ] && [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ]
+                    return $?
+                fi
+                idle=1 ;;
+            11) idle=0 ;;
+            *) return 1 ;;
+        esac
+        attempt=$((attempt+1))
+    done
+    return 1
+}
 # A wake during playback belongs to a different dialog. Never cancel its
 # effects. Unlike initial acquisition, this wait lasts only as long as audio.
 full_playback_led_wait_release() {
