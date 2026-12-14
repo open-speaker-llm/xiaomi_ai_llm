@@ -80,14 +80,168 @@ full_playback_led_wait_idle() {
     done
     return 1
 }
+# A delayed Dialog.Finish may flash the firmware's ready effect (11) for
+# less than a frame. Do not cancel it or draw over it. Only this isolated
+# effect, with an unchanged physical wake, may use the short idle checks.
+full_playback_led_wake() {
+    local stamp=""
+    [ -f /tmp/native_followup/physical-wake ] &&
+        IFS= read -r stamp < /tmp/native_followup/physical-wake || return 1
+    [ -n "$stamp" ] && printf '%s' "$stamp"
+}
+full_playback_led_frame_available() {
+    local dir=$1 wake=$2 effects attempt=0 idle=0
+    effects=$(full_playback_led_effects) || return 1
+    [ -n "$effects" ] || return 0
+    [ "$effects" = 11 ] && [ -n "$wake" ] && full_followup_same_wake "$wake" || return 1
+    while [ "$attempt" -lt 6 ]; do
+        sleep 0.02
+        [ ! -e "$dir/stop" ] && [ -e "$dir/playing" ] || return 1
+        effects=$(full_playback_led_effects) || return 1
+        full_followup_same_wake "$wake" || return 1
+        case "$effects" in
+            '') if [ "$idle" = 1 ]; then
+                    [ ! -e /tmp/mipns/mute ] && [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ]
+                    return $?
+                fi
+                idle=1 ;;
+            11) idle=0 ;;
+            *) return 1 ;;
+        esac
+        attempt=$((attempt+1))
+    done
+    return 1
+}
+# A wake during playback belongs to a different dialog. Never cancel its
+# effects. Unlike initial acquisition, this wait lasts only as long as audio.
+full_playback_led_wait_release() {
+    local dir=$1 idle=0
+    while [ -e "$dir/playing" ] && [ ! -e "$dir/stop" ]; do
+        sleep 0.22
+        [ ! -e "$dir/stop" ] || return 1
+        if full_playback_led_idle; then
+            # Require two quiet samples: the driver may still be clearing
+            # the last frame, or transitioning from listening to speaking.
+            if [ "$idle" = 1 ]; then
+                [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] && [ ! -e "$dir/stop" ]
+                return $?
+            fi
+            idle=1
+        else
+            idle=0
+        fi
+    done
+    return 1
+}
 full_playback_led_stop() {
-    local marker="$RUN/playback-led.active" state=0
+    local marker="$RUN/playback-led.active"
     if [ ! -e "$marker" ] && [ ! -L "$marker" ]; then return 0; fi
     full_private_file "$marker" || return 1
-    full_playback_led_idle || state=$?
-    # A native effect already active controls the ring itself.
-    [ "$state" = 1 ] || full_playback_led_rgb 0 || return 1
+    # Leave a native effect untouched, including when ownership is unknown.
+    if full_playback_led_idle; then full_playback_led_rgb 0 || return 1; fi
     rm "$marker"
+}
+full_followup_same_wake() {
+    local current=""
+    if [ -f /tmp/native_followup/physical-wake ]; then
+        IFS= read -r current < /tmp/native_followup/physical-wake || return 1
+    fi
+    [ "$current" = "$1" ]
+}
+# Dialog.Finish can precede the last frame of the native reply. A new
+# wake, a busy ring or an unreadable state keeps the microphone native.
+full_parallel_control_done() {
+    local finished=""
+    [ -n "$1" ] && [ -f /tmp/native_followup/parallel-done ] &&
+        IFS= read -r finished < /tmp/native_followup/parallel-done || return 1
+    [ "$finished" = "$1" ] && full_followup_same_wake "$1" &&
+        full_playback_led_idle || return 1
+    sleep 0.22
+    full_playback_led_idle && [ ! -e /tmp/mipns/mute ] &&
+        [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] && full_followup_same_wake "$1"
+}
+# Native think (2) and ready (11) can be queued just as listen returns.
+# The server may remove both without drawing a frame, leaving the last
+# direct RGB write visible. Retain ownership until we can actually clear it.
+full_followup_led_finish() {
+    local wake=$1 seq=$2 marker="$RUN/playback-led.active"
+    local effect effects reason=handoff tries=0 failures=0
+    full_private_file "$marker" || return 1
+    while :; do
+        full_followup_same_wake "$wake" && [ ! -e /tmp/mipns/mute ] || { reason=handoff; break; }
+        effects=$(full_playback_led_effects) || {
+            failures=$((failures+1))
+            reason=unknown
+            [ "$failures" -lt 2 ] || break
+            sleep 0.08
+            continue
+        }
+        case "$effects" in
+            '')
+                full_followup_same_wake "$wake" && [ ! -e /tmp/mipns/mute ] || { reason=handoff; break; }
+                full_playback_led_rgb 0 || { log "[LX06-LED] followup clear failed sequence=$seq"; return 1; }
+                reason=cleared
+                break ;;
+            *)
+                for effect in $effects; do
+                    case "$effect" in 2|11) ;; *) reason=native; break 2 ;; esac
+                done
+                reason=native
+                tries=$((tries+1))
+                [ "$tries" -lt 14 ] || break
+                sleep 0.08 ;;
+        esac
+    done
+    rm "$marker" || return 1
+    log "[LX06-LED] followup $reason sequence=$seq retries=$tries monotonic_ms=$(monotonic_ms)"
+}
+# Only the software wake for our live ASR request may replace listen blue.
+# A physical wake, other effects, mute and unknown status all take priority.
+full_followup_led() {
+    local listener=$1 wake=$2 state effects seq="" current marker="$RUN/playback-led.active"
+    local claimed=0 refresh=2 attempt=0
+    [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] || return 0
+    while kill -0 "$listener" 2>/dev/null && full_followup_same_wake "$wake" && [ ! -e /tmp/mipns/mute ]; do
+        state=$("$NATIVE_ASR_CTL" status 2>/dev/null) || break
+        case "$state" in
+            # Native phases TRIGGERED, PREPARED, BOUND. Never paint a
+            # pending request, a completed transcription or a handoff.
+            *" phase="[234]" sequence="*" final=0 finished=0") ;;
+            *" phase="[01]" "*)
+                [ -z "$seq" ] && [ "$attempt" -lt 25 ] || break
+                attempt=$((attempt+1)); sleep 0.04; continue ;;
+            *) break ;;
+        esac
+        current=${state#* sequence=}; current=${current%% *}
+        [ -n "$seq" ] || seq=$current
+        [ "$seq" = "$current" ] || break
+        effects=$(full_playback_led_effects) || break
+        case "$effects" in ''|1) ;; *) break ;; esac
+        if [ "$claimed" = 0 ]; then
+            (umask 077; set -C; : > "$marker") 2>/dev/null || return 0
+            claimed=1
+        fi
+        if [ "$effects" = 1 ]; then
+            kill -0 "$listener" 2>/dev/null && full_followup_same_wake "$wake" || break
+            ubus -t 1 call led shut '{"L":1}' >/dev/null || break
+            sleep 0.04
+            full_playback_led_idle || break
+            # Redraw once after the driver drains its last native frame.
+            refresh=2
+        fi
+        if [ "$refresh" -gt 0 ]; then
+            kill -0 "$listener" 2>/dev/null && full_followup_same_wake "$wake" &&
+                [ ! -e /tmp/mipns/mute ] || break
+            full_playback_led_rgb 0x00c800 || break
+            if [ "$refresh" = 2 ]; then
+                log "[LX06-LED] followup green rgb=0,200,0 sequence=$seq monotonic_ms=$(monotonic_ms)"
+            fi
+            refresh=$((refresh-1))
+        fi
+        sleep 0.10
+    done
+    [ "$claimed" = 1 ] || return 0
+    full_followup_led_finish "$wake" "$seq"
 }
 full_package_matches() {
     local payload=$1 tag digest extra package=$DATA

@@ -11,9 +11,9 @@
 - 客户端在音箱上。语音识别走小米云，大模型走配置的云 API，EdgeTTS 走微软在线语音合成。可选的本机 Silero VAD 只判断说完没有，不是大模型。
 - LX06 验证包由音箱直连 DeepSeek 和 EdgeTTS。S12A 选择直连、设备端 TTS 和小米语音识别时也可脱离常驻电脑。
 - S12A 音箱直连可选后端包括 deepseek（默认 deepseek-flash）、glm（glm-5.3-flash）、kimi（kimi-k2.6）、minimax（MiniMax-M2.7），或用 LLM_API_BASE / LLM_MODEL / LLM_API_KEY 指向其他 OpenAI 兼容接口。本地模型（如 Ollama）尚未测试。
-- S12A 直连 DeepSeek 时默认启用自动联网搜索。一般检索失败时默认 LLM_WEB_FALLBACK=answer，要求说明未查到实时信息。设为 fail 改为固定失败提示。LX06 验证包关闭自动联网搜索。
+- S12A 直连 DeepSeek 时默认启用自动联网搜索。一般检索失败时默认 LLM_WEB_FALLBACK=answer，要求说明未查到实时信息。设为 fail 改为固定失败提示。LX06 使用 --backend deepseek --web-search auto 构建时也能搜索。默认 off。GLM、Kimi、MiniMax 独立构建和配置密钥，云端未实测。
 - 2026-11-06 合并的 [PR #17](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17)：设备端流式 LLM 接管时“咚咚”加绿灯，联网搜索先播“搜索中，请稍等。”，完整回答后“咚”一声；启用 boot1 实时追问后，结束音播完再进入绿灯常亮的收听窗口。绿灯原本就有，native_multirounds 跳过结束音。配置见 LLM_ROUTE_BEEP、LLM_END_BEEP、LLM_WEB_FILLER。
-- LX06 和 S12A 都能在符合条件时自动接管开放问题。LX06 从最终识别文本判断，S12A 可根据原厂结果或失败播报接管。LX06 响双声并亮绿灯，播报时用绿色跑马灯，收尾单声结束后才启动原厂实时续听。
+- LX06 和 S12A 都能在符合条件时自动接管开放问题。LX06 支持点名模型、最终识别文本分流和同一轮失败播报兜底，S12A 可根据原厂结果或失败播报接管。LX06 启用提示音和实时追问时，接管响双声并亮绿灯，播报时绿色跑马灯转动。收尾单声播完后，等待追问时绿灯常亮。再次喊“小爱同学”时保留原厂蓝灯。
 - 口头结束语由 FOLLOWUP_EXIT_ENABLED 控制。S12A 示例关闭，LX06 验证包开启。启用后，追问窗口里单独说出“结束对话 / 退出对话 / 停止对话 / 不聊了 / 退下”才会直接结束。真人收听验收尚未完成。
 - S12A 可从串口和 SSH 入手。LX06 分流包需已有 SSH、恢复入口、匹配的验证结果、日志、ettsc 和 xzdec。仅克隆源码不能复现验证包。
 - 自有代码 MIT。device/ettsc/src/gec_v2.rs 为 LGPL-3.0-only。音箱端 EdgeTTS 无需单独配置合成密钥。模型与搜索用量由服务商计费。

@@ -24,12 +24,12 @@
 |---|---|
 | **照常喊“小爱同学”** | 小爱负责报时和家控。符合[分流规则](docs/concepts/native-first.md#4-识别之后交给谁回答)的开放问题自动交给大模型，无需另喊口令。 |
 | **关掉电脑** | LX06 验证包直接访问模型和在线语音服务。S12A 需[配置模型直连和设备端语音合成](docs/faq.md#always-on)，追问用小米识别。 |
-| **“最近三天有什么 AI 新闻？”** | S12A 直连 DeepSeek 时会[按问题和上下文决定是否搜索](docs/reference/native-web-search.md)。近期新闻查日期和来源，介绍西湖可以直接答。 |
-| **新闻播到一半，喊“小爱同学，开灯”** | S12A `boot1` [实测开关灯时播报仍在继续](docs/history/2026-09-09-parallel-wake-reference.md#验证)。语音叫停模型播报尚未实现。 |
+| **“最近三天有什么 AI 新闻？”** | S12A 和开启自动搜索的 LX06 直连 DeepSeek 时，会[按问题和上下文决定是否搜索](docs/reference/native-web-search.md)。近期新闻查日期和来源，介绍西湖可以直接答。 |
+| **新闻播到一半，喊“小爱同学，开灯”** | [初代 `boot1` 开关灯时播报仍在继续](docs/history/2026-09-09-parallel-wake-reference.md#验证)。[Pro 开灯后还能接着问](docs/testing/2026-12-13-lx06-parity.md#播报期间开灯)。暂不支持用语音叫停模型播报。 |
 | **“带上日期和来源……”停一下，再补“每条一句话”** | S12A `boot1` 启用[首轮本地判停](docs/getting-started/conversation.md#2-再处理首轮停顿续说)后，可以把停顿前后的话识别为同一次提问。 |
 | **听完西湖介绍，接着问“那什么时候去最好？”** | 开启追问后可直接接着聊。LX06 和 S12A `boot1` 实时收音，启用提示音时等单声播完再说。S12A `boot0` 先录音再送小米识别。[选择追问方式](docs/getting-started/conversation.md) |
 
-LX06 验证包关闭自动搜索和首轮本地判停。边播边开灯的实测记录来自初代。[机型和实测范围](docs/status.md) · [分流原理图](docs/concepts/native-first.md#2-把主线连起来) · [接管提示音 WAV](asset/route-beep/dongdong_523.wav)
+LX06 构建时加 [`--web-search auto`](tools/lx06-route/README.md#构建) 可开启搜索。Pro 沿用原厂判停。[机型和实测范围](docs/status.md) · [分流原理图](docs/concepts/native-first.md#2-把主线连起来) · [接管提示音 WAV](asset/route-beep/dongdong_523.wav)
 
 <a id="硬件与风险声明"></a>
 <a id="开始之前先确认适用范围"></a>
@@ -80,7 +80,7 @@ LX06 验证包关闭自动搜索和首轮本地判停。边播边开灯的实测
 | 自定义角色、音色和长短期记忆 | [MiGPT](https://github.com/idootop/mi-gpt) | 在另一台设备上运行 Node.js 程序或 Docker 容器 |
 | 自定义唤醒词，自己设计语音交互 | [Open-XiaoAI](https://github.com/idootop/open-xiaoai) | 音箱端客户端配合服务端程序 |
 
-表中列出各项目官方入门方式。S12A 也能[切换到 GLM、Kimi、MiniMax 或其他 OpenAI 兼容接口](docs/reference/configuration.md#选择模型后端)。[查看架构、安装代价和对比依据](docs/concepts/comparison.md)
+表中列出各项目官方入门方式。LX06 可在构建时[指定模型](docs/reference/configuration.md#lx06-分流包)，已实测 DeepSeek。S12A 也能[切换到 GLM、Kimi、MiniMax 或其他 OpenAI 兼容接口](docs/reference/configuration.md#选择模型后端)。[查看架构、安装代价和对比依据](docs/concepts/comparison.md)
 
 ## 视频系列
 

@@ -31,6 +31,7 @@ LX06 看[当前运行包](operations.md#lx06-日常操作)。S12A 可先做[只�
 | 等不到 `FULL_READY` | 核对型号、ROM、板号、根分区、`sha256sum -c install.sha256`、密钥文件权限和 `MemAvailable`。可看 `/tmp/lx06-full/run/client-launch.log`。若有 `resource-first-failure`，查看其中的内存与空间记录 |
 | 报时能播，开放问题仍由小爱回答 | 先用“用一句话介绍杭州西湖”对照。日志里的 `[LX06-ROUTE-RECEIVED]` 表示已有接管事件。缺少该事件时，先核对唤醒和句式是否命中 |
 | 接管后没有 DeepSeek 声音 | 有 `[LX06-ROUTE-POST]` 时继续查看 HTTP 结果、模型流和 TTS 日志。确认设备可连接 DeepSeek 和 EdgeTTS，并已准备有效密钥 |
+| 播报中喊小爱开灯，音箱的绿色跑马灯消失 | 查看 `/tmp/lx06-full/run/client.log` 中的 `[LX06-LED]`。原厂灯效占用灯环时记录 `chase paused`。灯环恢复空闲且回答仍在播放时，应出现 `chase resumed`。若回答已结束，灯环直接交还原厂。[复验步骤](../testing/2026-12-13-lx06-parity.md#播报期间开灯) |
 | 回答后追问未识别 | 确认构建时用了 `--native-followup`。启用提示音时等单声播完再问。用 `[LX06-FOLLOWUP]` 核对是否收到有效追问 |
 | 停止后状态异常 | 用原包管理器再次核对停止结果及 `/tmp/lx06-full/stopped`，保留日志和恢复记录，再按设备维护入口处理 |
 
