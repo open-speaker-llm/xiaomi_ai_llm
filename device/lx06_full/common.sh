@@ -116,6 +116,41 @@ full_followup_same_wake() {
     fi
     [ "$current" = "$1" ]
 }
+# Native think (2) and ready (11) can be queued just as listen returns.
+# The server may remove both without drawing a frame, leaving the last
+# direct RGB write visible. Retain ownership until we can actually clear it.
+full_followup_led_finish() {
+    local wake=$1 seq=$2 marker="$RUN/playback-led.active"
+    local effect effects reason=handoff tries=0 failures=0
+    full_private_file "$marker" || return 1
+    while :; do
+        full_followup_same_wake "$wake" && [ ! -e /tmp/mipns/mute ] || { reason=handoff; break; }
+        effects=$(full_playback_led_effects) || {
+            failures=$((failures+1))
+            reason=unknown
+            [ "$failures" -lt 2 ] || break
+            sleep 0.08
+            continue
+        }
+        case "$effects" in
+            '')
+                full_followup_same_wake "$wake" && [ ! -e /tmp/mipns/mute ] || { reason=handoff; break; }
+                full_playback_led_rgb 0 || { log "[LX06-LED] followup clear failed sequence=$seq"; return 1; }
+                reason=cleared
+                break ;;
+            *)
+                for effect in $effects; do
+                    case "$effect" in 2|11) ;; *) reason=native; break 2 ;; esac
+                done
+                reason=native
+                tries=$((tries+1))
+                [ "$tries" -lt 14 ] || break
+                sleep 0.08 ;;
+        esac
+    done
+    rm "$marker" || return 1
+    log "[LX06-LED] followup $reason sequence=$seq retries=$tries monotonic_ms=$(monotonic_ms)"
+}
 # Only the software wake for our live ASR request may replace listen blue.
 # A physical wake, other effects, mute and unknown status all take priority.
 full_followup_led() {
@@ -162,13 +197,7 @@ full_followup_led() {
         sleep 0.10
     done
     [ "$claimed" = 1 ] || return 0
-    if full_followup_same_wake "$wake"; then
-        full_playback_led_stop || return 1
-    else
-        # Never clear the blue ring of the new native wake.
-        rm "$marker" || return 1
-    fi
-    log "[LX06-LED] followup released sequence=$seq monotonic_ms=$(monotonic_ms)"
+    full_followup_led_finish "$wake" "$seq"
 }
 full_package_matches() {
     local payload=$1 tag digest extra package=$DATA

@@ -56,15 +56,37 @@ static int lx06_stock_command(const char *text) {
          (route_prefix(text, "把") && route_any(text, actions, ROUTE_COUNT(actions), 0)));
 }
 
+/* Some ASR finals repeat the requested length before and after the
+ * invocation. Only consume it for matching, never rewrite the payload. */
+static const char *lx06_after_length(const char *text) {
+    static const char *const lengths[] = {"用一句话", "用1句话", "一句话", "1句话"};
+    for (size_t i = 0; i < ROUTE_COUNT(lengths); i++)
+        if (route_prefix(text, lengths[i])) return lx06_skip_separator(text + strlen(lengths[i]));
+    return text;
+}
+
+static int lx06_named_stock(const char *request) {
+    static const char *const wrappers[] = {"让他", "让它", "让她", "请他", "请它", "请她", "请", "麻烦"};
+    for (size_t i = 0; i < ROUTE_COUNT(wrappers); i++) {
+        if (route_prefix(request, wrappers[i])) {
+            request = lx06_skip_separator(request + strlen(wrappers[i]));
+            break;
+        }
+    }
+    request = lx06_after_length(request);
+    return route_prefix(request, "音箱") || lx06_stock_command(request);
+}
+
 static enum lx06_intent lx06_classify(const char *input, const char *backend, int search) {
     const char *text = lx06_skip_separator(input);
     if (route_prefix(text, "小爱同学")) text = lx06_skip_separator(text + strlen("小爱同学"));
     static const char *const calls[] = {"呼叫", "召唤", "问问", "问一下", "请问", "请", "让"};
     static const char *const names[] = {"deepseek", "kimi", "glm", "minimax"};
+    const char *candidate = lx06_after_length(text);
     const char *named = text;
     for (size_t i = 0; i < ROUTE_COUNT(calls); i++) {
-        if (route_prefix(text, calls[i])) {
-            named = lx06_skip_separator(text + strlen(calls[i]));
+        if (route_prefix(candidate, calls[i])) {
+            named = lx06_skip_separator(candidate + strlen(calls[i]));
             break;
         }
     }
@@ -73,9 +95,13 @@ static enum lx06_intent lx06_classify(const char *input, const char *backend, in
         if (strncasecmp(named, names[i], length)) continue;
         const char *tail = named + length;
         const char *request = lx06_skip_separator(tail);
-        static const char *const verbs[] = {"搜","查","讲","说","帮","给","介绍","解释","回答","分析","告诉","请","为什么","什么是"};
-        if (*tail && tail == request && !route_any(tail, verbs, ROUTE_COUNT(verbs), 1)) return STOCK;
-        if (strcmp(backend, names[i]) || lx06_stock_command(request)) return STOCK;
+        static const char *const verbs[] = {"搜","查","讲","说","帮","给","介绍","解释","回答","分析","告诉","请","为什么","什么是","用","让"};
+        /* Without punctuation, an explicit call can run straight into
+         * Chinese text. Never match an ASCII suffix such as DeepSeekPro. */
+        if (*tail && tail == request && lx06_after_length(tail) == tail &&
+            !(named != text && (unsigned char)*tail >= 0x80) &&
+            !route_any(tail, verbs, ROUTE_COUNT(verbs), 1)) return STOCK;
+        if (strcmp(backend, names[i]) || lx06_named_stock(request)) return STOCK;
         return NAMED;
     }
     static const char *const prompts[] = {

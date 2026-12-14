@@ -40,6 +40,10 @@ static void note(const char *fmt, ...) {
     if (fd >= 0) { (void)write(fd,b,strnlen(b,sizeof(b))); (void)write(fd,"\n",1); close(fd); }
 }
 
+#ifdef NATIVE_LX06_ROUTE_EVENTS
+#include "lx06_followup_led.h"
+#endif
+
 /* This firmware plays its local wake cue in a new wakeup_tone_raw thread,
  * directly through ALSA, bypassing wakeup.sh and mediaplayer. Keep the PCM
  * length and playback completion intact, but silence this one read buffer.

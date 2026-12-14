@@ -78,6 +78,18 @@ int main(void) {
     for (size_t i = 0; i < ROUTE_COUNT(native); i++) assert(lx06_classify(native[i], "deepseek", 1) == STOCK);
     for (size_t i = 0; i < ROUTE_COUNT(open); i++) assert(lx06_classify(open[i], "deepseek", 1) == OPEN);
     assert(lx06_classify("呼叫 DeepSeek", "deepseek", 1) == NAMED);
+    assert(lx06_classify("一句话呼叫DEEPSEEK1句话介绍一下西湖", "deepseek", 1) == NAMED);
+    assert(lx06_classify("呼叫DEEPSEEK让他用一句话介绍一下", "deepseek", 1) == NAMED);
+    assert(lx06_classify("小爱同学，用1句话，呼叫DeepSeek用一句话介绍杭州", "deepseek", 1) == NAMED);
+    assert(lx06_classify("呼叫DEEPSEEK1句话介绍一下西湖", "deepseek", 1) == NAMED);
+    assert(lx06_classify("呼叫DeepSeek西湖有哪些景点", "deepseek", 1) == NAMED);
+    assert(lx06_classify("呼叫DeepSeek让它帮我打开台灯", "deepseek", 1) == STOCK);
+    assert(lx06_classify("一句话呼叫DEEPSEEK关灯", "deepseek", 1) == STOCK);
+    assert(lx06_classify("呼叫DeepSeek让他播放音乐", "deepseek", 1) == STOCK);
+    assert(lx06_classify("呼叫DeepSeek2号音箱", "deepseek", 1) == STOCK);
+    assert(lx06_classify("呼叫DeepSeekPro介绍西湖", "deepseek", 1) == STOCK);
+    assert(lx06_classify("一句话呼叫DEEPSEEK1句话介绍一下西湖", "glm", 0) == STOCK);
+    assert(lx06_classify("用一句话解释DeepSeek的原理", "deepseek", 1) == OPEN);
     assert(lx06_classify("小爱同学，问问DeepSeek，介绍西湖", "deepseek", 1) == NAMED);
     assert(lx06_classify("DeepSeek查一下最新消息", "deepseek", 1) == NAMED);
     assert(lx06_classify("调高 DeepSeek 的音量", "deepseek", 1) == STOCK);

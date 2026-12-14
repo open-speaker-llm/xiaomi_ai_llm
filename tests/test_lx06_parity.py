@@ -215,6 +215,19 @@ int main(void) {
     lx06_route_offer("named", "问问DeepSeek，介绍西湖", now_ms());
     assert(lx06_route_reply("named", "小爱答案"));
     assert(!unlink(LX06_ROUTE_PENDING));
+    const char *spoken[] = {"一句话呼叫DEEPSEEK1句话介绍一下西湖", "呼叫DEEPSEEK让他用一句话介绍一下"};
+    for (unsigned i = 0; i < ROUTE_COUNT(spoken); i++) {
+        char id[32], buf[256];
+        snprintf(id, sizeof(id), "spoken_%u", i);
+        lx06_route_offer(id, spoken[i], now_ms());
+        assert(lx06_route_reply(id, "原厂答案"));
+        FILE *pending = fopen(LX06_ROUTE_PENDING, "r");
+        assert(pending && fgets(buf, sizeof(buf), pending) && fgets(buf, sizeof(buf), pending));
+        buf[strcspn(buf, "\n")] = 0;
+        assert(!strcmp(spoken[i], buf));
+        fclose(pending);
+        assert(!unlink(LX06_ROUTE_PENDING));
+    }
     lx06_route_offer("news", "最近三天有什么AI新闻", now_ms());
     assert(lx06_route_reply("news", NULL));
     assert(!unlink(LX06_ROUTE_PENDING));

@@ -11,6 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class LX06FollowupLED(unittest.TestCase):
+    def test_only_software_listen_blue_is_replaced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            test = ROOT / 'device/native_asr/test_lx06_followup_led.c'
+            subprocess.run(['cc', '-Wall', '-Wextra', '-Werror', '-I', str(test.parent),
+                            str(test), '-o', 'check'], cwd=root, check=True)
+            subprocess.run(['./check'], cwd=root, check=True, timeout=5)
+
     def replay(self, mode):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -47,7 +55,13 @@ native_dialog_compact() { echo "$1"; }
 jsonfilter() { cat; }
 ubus() {
     case "$5" in
-        status) cat effect ;;
+        status)
+            if [ -e tail-effect ]; then
+                echo 2; echo 11; rm tail-effect
+                if [ "$MODE" = tailwake ]; then echo '12 888' > wake; fi
+            else
+                cat effect
+            fi ;;
         shut) echo "$6" >> calls; : > effect ;;
         *) echo invalid >> calls; return 1 ;;
     esac
@@ -62,7 +76,7 @@ ctl() {
                 other) echo 3 > effect ;;
                 muted) : > mute; echo 1 > effect ;;
                 failure) return 1 ;;
-                idle) : > effect ;;
+                idle|tail|tailwake) : > effect ;;
                 *) echo 1 > effect ;;
             esac
             sleep 0.38
@@ -70,6 +84,7 @@ ctl() {
             case "$MODE" in
                 handoff) echo '12 777' > wake; echo 8 > phase; echo 1 > effect; return 125 ;;
                 answer) echo text; return 0 ;;
+                tail|tailwake) : > tail-effect; return 124 ;;
                 *) return 124 ;;
             esac ;;
     esac
@@ -105,6 +120,22 @@ echo "result=$?"
         self.assertEqual(calls, ['{"L":1}'])
         self.assertTrue(during)
         self.assertEqual(during, pixels)
+
+    def test_timeout_waits_for_native_think_instead_of_dropping_cleanup(self):
+        log, calls, during, pixels = self.replay('tail')
+        self.assertIn('result=124', log)
+        self.assertTrue(during)
+        self.assertEqual(calls, [])
+        self.assertEqual(pixels[-18:], [f'{i} 0' for i in range(18)])
+        self.assertIn('followup cleared', log)
+
+    def test_wake_during_delayed_cleanup_keeps_native_ring(self):
+        log, calls, during, pixels = self.replay('tailwake')
+        self.assertIn('result=124', log)
+        self.assertEqual(calls, [])
+        self.assertTrue(during)
+        self.assertEqual(during, pixels)
+        self.assertIn('followup handoff', log)
 
     def test_other_effect_muted_failed_and_s12a(self):
         for mode in ['other', 'muted', 'failure', 's12a']:
