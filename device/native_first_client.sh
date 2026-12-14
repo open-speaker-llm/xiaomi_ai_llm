@@ -2325,6 +2325,11 @@ wait_native_live_asr() {
         if [ -f /tmp/native_followup/physical-wake ]; then
             IFS= read -r lx06_wake < /tmp/native_followup/physical-wake || :
         fi
+        if [ "${LX06_TURN_WAKE+x}" = x ] && [ "$lx06_wake" != "$LX06_TURN_WAKE" ]; then
+            log "[LX06-PARALLEL] new wake before listen, yielding to native"
+            clear_busy
+            return 125
+        fi
     else
         led_feedback_llm_followup_listening
     fi
@@ -4323,13 +4328,32 @@ llm_end_beep() {
 }
 
 llm_finish_answer_audio() {
-    local cleanup_mode="$1"
+    local cleanup_mode="$1" end_guard="${LLM_ANSWER_WAKE_MS:-}" observed=""
+    # Only a completed parallel control can advance the turn's wake guard.
+    # Freeze the new guard BEFORE the cue so a later wake still wins.
+    if [ "${LX06_TURN_WAKE+x}" = x ] && [ "${LX06_ROUTE_EVENTS:-0}" = 1 ] &&
+        [ "${LLM_ANSWER_DRAIN_CONFIRMED:-1}" = 1 ] &&
+        [ -f /tmp/native_followup/physical-wake ]; then
+        IFS= read -r observed < /tmp/native_followup/physical-wake || observed=""
+        if [ "$observed" != "$LX06_TURN_WAKE" ]; then
+            if ( . "$LX06_FULL_RUNTIME/common.sh" && full_parallel_control_done "$observed" ); then
+                LX06_TURN_WAKE="$observed"
+                end_guard=${observed#* }
+                log "[LX06-PARALLEL] control completed, resuming followup"
+            else
+                log "[LX06-PARALLEL] native wake not released, skipping cue and followup"
+                cancel_followup_vad_prearm
+                finish_llm_playback
+                return 1
+            fi
+        fi
+    fi
     # The firmware owns capture in native_multirounds, so we cannot gate it.
     if [ "$cleanup_mode" != native_defer ] && [ "${LLM_END_BEEP:-0}" = 1 ] &&
         [ "${LLM_ANSWER_DRAIN_CONFIRMED:-1}" = 1 ] &&
         { [ -z "${LLM_WEB_MARK_DIR:-}" ] || [ ! -f "$LLM_WEB_MARK_DIR/no_history" ]; }; then
-        if llm_answer_interrupted "$LLM_ANSWER_WAKE_MS" ||
-            { [ "${LLM_END_CUE_HANDLED:-0}" != 1 ] && ! llm_end_beep "$LLM_ANSWER_WAKE_MS"; }; then
+        if llm_answer_interrupted "$end_guard" ||
+            { [ "${LLM_END_CUE_HANDLED:-0}" != 1 ] && ! llm_end_beep "$end_guard"; }; then
             cancel_followup_vad_prearm
             finish_llm_playback
             return 1
@@ -6229,14 +6253,14 @@ lx06_route_play_turn() {
 
 lx06_route_followup() {
     local session_id="$1" next_text="$2" turn=1
-    local wake_before wake_after wake_file=/tmp/native_followup/physical-wake
+    local LX06_TURN_WAKE wake_after wake_file=/tmp/native_followup/physical-wake
     local SUPPRESS_DUP_SECONDS="$SUPPRESS_DUP_SECONDS"
     local LLM_NATIVE_QUEUE_QUIET=1 LLM_END_BEEP_PLAYED=0 LLM_HISTORY_SAVE_PID=""
     CURRENT_SESSION_ID="$session_id"
     NATIVE_DIALOG_HANDED_OFF=0
     while :; do
-        wake_before=""
-        if [ -f "$wake_file" ]; then IFS= read -r wake_before < "$wake_file" || :; fi
+        LX06_TURN_WAKE=""
+        if [ -f "$wake_file" ]; then IFS= read -r LX06_TURN_WAKE < "$wake_file" || :; fi
         if [ -n "$next_text" ]; then
             lx06_route_play_turn "$session_id" "$next_text" || break
         else
@@ -6247,7 +6271,7 @@ lx06_route_followup() {
         fi
         wake_after=""
         if [ -f "$wake_file" ]; then IFS= read -r wake_after < "$wake_file" || :; fi
-        if [ "$wake_after" != "$wake_before" ]; then
+        if [ "$wake_after" != "$LX06_TURN_WAKE" ]; then
             log "[LX06-PARALLEL] playback completed, leaving microphone with native wake"
             break
         fi

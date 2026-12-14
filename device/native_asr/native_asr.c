@@ -354,12 +354,18 @@ static int receive_json(int ok,void *json) {
             }
         }
         int speech = !strcmp(ns, "SpeechSynthesizer") && (!strcmp(name, "Speak") || !strcmp(name, "SpeakStream"));
-        if ((speech || (!strcmp(ns, "AudioPlayer") && !strcmp(name, "Play"))) &&
+        int media = !strcmp(ns, "AudioPlayer") && !strcmp(name, "Play");
+        if (media || (!strcmp(ns, "SpeechRecognizer") && !strcmp(name, "ExpectSpeech")))
+            lx06_parallel_end(id, 0);
+        if ((speech || media) &&
             lx06_route_reply(id, speech ? string_member(member(json, "payload"), "text") : NULL)) {
             note("LX06_ROUTE_NATIVE_SUPPRESSED dialog=%s name=%s", id, name);
             return 0;
         }
-        if (!strcmp(ns, "Dialog") && !strcmp(name, "Finish")) (void)lx06_route_reply(id, NULL);
+        if (!strcmp(ns, "Dialog") && !strcmp(name, "Finish")) {
+            lx06_parallel_end(id, 1);
+            (void)lx06_route_reply(id, NULL);
+        }
 #else
         const void *payload=member(json,"payload"), *final=member(payload,"is_final");
         if (result && final && j_type(final)==5 && j_bool(final)) {

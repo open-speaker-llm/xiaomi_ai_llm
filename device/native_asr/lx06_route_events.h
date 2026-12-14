@@ -4,6 +4,7 @@
 
 #define LX06_ROUTE_OWNER CONTROL_DIR "/route.owner"
 #define LX06_ROUTE_PENDING CONTROL_DIR "/route.pending"
+#define LX06_PARALLEL_DONE CONTROL_DIR "/parallel-done"
 #ifndef LX06_ROUTE_FIFO
 #define LX06_ROUTE_FIFO "/tmp/lx06-full/run/events.fifo"
 #endif
@@ -217,6 +218,46 @@ static struct {
     unsigned long long ticks;
 } lx06_waiting;
 
+/* A parallel home-control request stays with the firmware. Remember the
+ * wake that produced its final, never the wake current at a late Finish. */
+static struct {
+    char id[80], wake[48];
+} lx06_parallel;
+
+static void lx06_parallel_start(const char *id, const char *text) {
+    if (!strcmp(lx06_parallel.id,id)) return; /* duplicate ASR final */
+    strcpy(lx06_parallel.id,id);
+    lx06_parallel.wake[0] = 0;
+    const char *command = lx06_skip_separator(text);
+    if (route_prefix(command,"小爱同学"))
+        command = lx06_skip_separator(command + strlen("小爱同学"));
+    if (!lx06_device_word(command) || !lx06_stock_command(command)) return;
+    int fd = open(CONTROL_DIR "/physical-wake",O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+    if (fd < 0) return;
+    char record[sizeof(lx06_parallel.wake)];
+    ssize_t n = read(fd,record,sizeof(record));
+    close(fd);
+    if (n <= 0 || (size_t)n >= sizeof(record) || record[n-1] != '\n') return;
+    record[n] = 0;
+    unsigned pid;
+    unsigned long long stamp;
+    char extra;
+    if (sscanf(record,"%u %llu %c",&pid,&stamp,&extra) == 2 && pid && stamp)
+        snprintf(lx06_parallel.wake,sizeof(lx06_parallel.wake),"%u %llu\n",pid,stamp);
+}
+
+static void lx06_parallel_end(const char *id, int finished) {
+    if (!failure_id_valid(id)) return;
+    pthread_mutex_lock(&failure_lock);
+    if (*lx06_parallel.wake && !strcmp(id,lx06_parallel.id)) {
+        if (finished && !access(LX06_ROUTE_PENDING,F_OK) &&
+            failure_publish(LX06_PARALLEL_DONE,lx06_parallel.wake))
+            note("LX06_PARALLEL_DONE dialog=%s",id);
+        lx06_parallel.wake[0] = 0;
+    }
+    pthread_mutex_unlock(&failure_lock);
+}
+
 static void lx06_route_offer(const char *id, const char *text, uint32_t final_ms) {
     struct lx06_owner owner;
     struct stat st;
@@ -228,6 +269,7 @@ static void lx06_route_offer(const char *id, const char *text, uint32_t final_ms
     /* A second wake during playback belongs to stock, even if its Speak
      * arrives after playback. Never arm fallback for that new dialog. */
     if (!lstat(LX06_ROUTE_PENDING, &st)) {
+        lx06_parallel_start(id,text);
         note("LX06_NATIVE_PARALLEL dialog=%s", id);
         goto done;
     }

@@ -115,6 +115,72 @@ lx06_route_followup other 介绍黄山
         self.assertEqual(lines[:2], ['sent:previous:介绍西湖', 'prompt'])
         self.assertEqual(lines[3:], ['state=IDLE', 'sent:other:介绍黄山', 'prompt', 'cleaned', 'state=IDLE'])
 
+    def test_completed_parallel_control_rejoins_the_end_cue_and_followup(self):
+        code = functions('lx06_route_followup', 'llm_finish_answer_audio',
+                         'llm_answer_interrupted', 'llm_end_beep')
+        common = (ROOT / 'device/lx06_full/common.sh').read_text()
+        for path, local in [('/tmp/native_followup/', './'), ('/tmp/mipns/mute', './mute'),
+                            ('/tmp/silent.flag', './silent.flag'), ('/tmp/native_first_end_beep.', './cue.')]:
+            code, common = code.replace(path, local), common.replace(path, local)
+        (self.root / 'common.sh').write_text(common)
+        code += r"""
+LX06_FULL_RUNTIME=.
+LX06_ROUTE_DIALOG=first
+LX06_ROUTE_EVENTS=1
+LLM_END_BEEP=1
+FOLLOWUP_ENABLED=1
+echo 0 > silent.flag
+echo '12 3000000' > physical-wake
+echo '12 3117804' > parallel-done
+log() { :; }
+clear_busy() { :; }
+set_state() { echo "$1"; }
+cancel_followup_vad_prearm() { :; }
+finish_llm_playback() { :; }
+end_beep_prepare() { echo tone > "$1"; }
+monotonic_ms() { echo 3162580; }
+jsonfilter() { cat; }
+ubus() {
+    [ "$5" = status ] || return 1
+    case "$MODE" in
+        busy) echo 3 ;;
+        unknown) return 1 ;;
+        wake_during_check) echo '12 3162600' > physical-wake ;;
+    esac
+    return 0
+}
+llm_aplay() {
+    echo cue >> result
+    if [ "$MODE" = wake_during_cue ]; then echo '12 3162900' > physical-wake; fi
+}
+wait_native_live_asr() {
+    echo "listen cue=$LLM_END_BEEP_PLAYED" >> result
+    return 124
+}
+lx06_route_play_turn() {
+    local LLM_ANSWER_WAKE_MS=3093162
+    echo '12 3117804' > physical-wake
+    case "$MODE" in
+        missing) rm parallel-done ;;
+        stale) echo '12 3117805' > physical-wake ;;
+        muted) : > mute ;;
+        disabled) LLM_END_BEEP=0 ;;
+    esac
+    llm_finish_answer_audio now
+}
+lx06_route_followup s1 test
+"""
+        for mode, expected in [('complete', ['cue', 'listen cue=1']), ('disabled', ['listen cue=0']),
+                               ('missing', []), ('stale', []), ('busy', []), ('unknown', []),
+                               ('wake_during_check', []), ('wake_during_cue', ['cue']), ('muted', [])]:
+            with self.subTest(mode=mode):
+                self.env['MODE'] = mode
+                (self.root / 'result').write_text('')
+                result = self.run_shell(code)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), 'IDLE')
+                self.assertEqual((self.root / 'result').read_text().splitlines(), expected)
+
     def test_new_physical_wake_keeps_playback_and_owns_microphone(self):
         code = functions('lx06_route_followup', 'finish_llm_playback')
         code = code.replace('/tmp/native_followup/physical-wake', './wake')
@@ -204,11 +270,33 @@ int main(void) {
     char buf[512]; assert(pending && fgets(buf,sizeof(buf),pending) && strstr(buf," new "));
     assert(fgets(buf,sizeof(buf),pending) && !strcmp(buf,"西湖边能划船吗\n"));
     fclose(pending);
+    const char *wake = CONTROL_DIR "/physical-wake";
+    assert(failure_publish(wake, "12 3117804\n"));
+    lx06_route_offer("switch", "关灯", now_ms());
+    lx06_parallel_end("wrong", 1);
+    assert(access(LX06_PARALLEL_DONE, F_OK) != 0);
+    assert(!lx06_route_reply("switch", "好的"));
+    assert(failure_publish(wake, "12 3200000\n"));
+    lx06_route_offer("switch", "关灯", now_ms()); /* duplicate after a newer wake */
+    lx06_parallel_end("switch", 1);
+    FILE *finished = fopen(LX06_PARALLEL_DONE, "r");
+    assert(finished && fgets(buf,sizeof(buf),finished) && !strcmp(buf,"12 3117804\n"));
+    fclose(finished);
+    assert(!unlink(LX06_PARALLEL_DONE));
+    lx06_parallel_end("switch", 1);
+    lx06_route_offer("media", "打开电视", now_ms());
+    lx06_parallel_end("media", 0);
+    lx06_parallel_end("media", 1);
+    assert(access(LX06_PARALLEL_DONE, F_OK) != 0);
     lx06_route_offer("parallel", "打开客厅灯", now_ms());
     lx06_route_offer("parallel2", "为什么天空是蓝色", now_ms());
     lx06_route_offer("parallel3", "西湖几月赏荷", now_ms());
     assert(!lx06_route_reply("parallel", "好的"));
     assert(!lx06_route_reply("parallel2", "好的"));
+    lx06_parallel_end("parallel", 1);
+    lx06_parallel_end("parallel3", 1);
+    assert(access(LX06_PARALLEL_DONE, F_OK) != 0);
+    assert(!unlink(wake));
     assert(!unlink(LX06_ROUTE_PENDING));
     assert(!lx06_route_reply("parallel3", fail));
     assert(lx06_route_reply("new", "late duplicate"));

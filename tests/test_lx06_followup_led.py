@@ -92,6 +92,7 @@ ctl() {
 echo 0 > phase
 : > effect
 if [ "$MODE" = s12a ]; then unset LX06_ROUTE_DIALOG LX06_ROUTE_EVENTS; fi
+if [ "$MODE" = new_wake ]; then LX06_TURN_WAKE='12 99'; fi
 wait_native_live_asr
 echo "result=$?"
 '''
@@ -120,6 +121,12 @@ echo "result=$?"
         self.assertEqual(calls, ['{"L":1}'])
         self.assertTrue(during)
         self.assertEqual(during, pixels)
+
+    def test_new_wake_between_end_cue_and_listen_does_not_open_microphone(self):
+        log, calls, during, pixels = self.replay('new_wake')
+        self.assertIn('result=125', log)
+        self.assertNotIn('native live listening', log)
+        self.assertEqual((calls, during, pixels), ([], [], []))
 
     def test_timeout_waits_for_native_think_instead_of_dropping_cleanup(self):
         log, calls, during, pixels = self.replay('tail')

@@ -116,6 +116,18 @@ full_followup_same_wake() {
     fi
     [ "$current" = "$1" ]
 }
+# Dialog.Finish can precede the last frame of the native reply. A new
+# wake, a busy ring or an unreadable state keeps the microphone native.
+full_parallel_control_done() {
+    local finished=""
+    [ -n "$1" ] && [ -f /tmp/native_followup/parallel-done ] &&
+        IFS= read -r finished < /tmp/native_followup/parallel-done || return 1
+    [ "$finished" = "$1" ] && full_followup_same_wake "$1" &&
+        full_playback_led_idle || return 1
+    sleep 0.22
+    full_playback_led_idle && [ ! -e /tmp/mipns/mute ] &&
+        [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] && full_followup_same_wake "$1"
+}
 # Native think (2) and ready (11) can be queued just as listen returns.
 # The server may remove both without drawing a frame, leaving the last
 # direct RGB write visible. Retain ownership until we can actually clear it.
