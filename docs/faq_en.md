@@ -64,7 +64,7 @@ XiaoAI keeps time announcements, lights, and common smart-home commands. Both LX
 - S12A boot0 uses fields and failure text in the native result.
 - S12A boot1 can hand off automatically on a matching native failure message. Naming DeepSeek also gives a direct route.
 
-S12A has an on-device test for native control during LLM playback. On LX06, a new wake word during follow-up listening returned control to XiaoAI and played a time announcement. [How routing works](concepts/native-first.md) · [On-device results](status.md)
+In tests, both speakers handled a light command during playback. The Pro [took a follow-up about West Lake](testing/2026-12-13-lx06-parity.md#播报期间开灯) after the answer finished. Saying the wake word again during follow-up listening also let XiaoAI announce the time. [How routing works](concepts/native-first.md) · [On-device results](status.md)
 
 <a id="llm"></a>
 

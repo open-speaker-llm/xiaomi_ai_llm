@@ -82,7 +82,7 @@
           "name": "开灯、天气这些原来的功能还能用吗？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "开灯、报时和常见设备控制由小爱处理。LX06 和 S12A 都能在符合条件时自动转给模型，首轮只需用“小爱同学”唤醒。两款机型在不同阶段判断是否接管。\nLX06 从原厂最终识别文本判断。报时和常见控制交给小爱。可点名当前模型，也可直接问开放问题。其他问题先由小爱回答，识别到同一轮明确的失败提示时再尝试接管。\nS12A boot0 结合原厂结果的能力类别和失败文本判断。\nS12A boot1 可从原厂失败播报自动接管，也可以点名 DeepSeek 直接触发。\n播放期间并行使用小爱有 S12A 的实测记录。LX06 已实测在续听阶段再次唤醒小爱并完成原厂报时。查看行为差异和验收范围。对话原理 · 当前状态"
+            "text": "开灯、报时和常见设备控制由小爱处理。LX06 和 S12A 都能在符合条件时自动转给模型，首轮只需用“小爱同学”唤醒。两款机型在不同阶段判断是否接管。\nLX06 从原厂最终识别文本判断。报时和常见控制交给小爱。可点名当前模型，也可直接问开放问题。其他问题先由小爱回答，识别到同一轮明确的失败提示时再尝试接管。\nS12A boot0 结合原厂结果的能力类别和失败文本判断。\nS12A boot1 可从原厂失败播报自动接管，也可以点名 DeepSeek 直接触发。\n初代和 Pro 都实测过播报期间喊小爱开灯。Pro 还完成了开灯后接着问西湖。在续听时重新喊小爱，也能让它报时。对话原理 · 当前状态"
           }
         },
         {
@@ -194,7 +194,7 @@
 <div class="a">
 <p>开灯、报时和常见设备控制由小爱处理。LX06 和 S12A 都能在符合条件时自动转给模型，首轮只需用“小爱同学”唤醒。两款机型在不同阶段判断是否接管。</p>
 <ul><li>LX06 从原厂最终识别文本判断。报时和常见控制交给小爱。可点名当前模型，也可直接问开放问题。其他问题先由小爱回答，识别到同一轮明确的失败提示时再尝试接管。</li><li>S12A boot0 结合原厂结果的能力类别和失败文本判断。</li><li>S12A boot1 可从原厂失败播报自动接管，也可以点名 DeepSeek 直接触发。</li></ul>
-<p>播放期间并行使用小爱有 S12A 的实测记录。LX06 已实测在续听阶段再次唤醒小爱并完成原厂报时。查看行为差异和验收范围。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/concepts/native-first.md#4-识别之后交给谁回答">对话原理</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">当前状态</a></p>
+<p>初代和 Pro 都实测过播报期间喊小爱开灯。Pro 还完成了<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/testing/2026-12-13-lx06-parity.md#播报期间开灯">开灯后接着问西湖</a>。在续听时重新喊小爱，也能让它报时。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/concepts/native-first.md#4-识别之后交给谁回答">对话原理</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">当前状态</a></p>
 </div>
 </article><article class="qa" id="llm">
 <h2>支持哪些大模型？怎么切换？能联网搜索吗？</h2>
