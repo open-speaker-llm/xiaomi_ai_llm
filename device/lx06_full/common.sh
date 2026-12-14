@@ -109,6 +109,67 @@ full_playback_led_stop() {
     if full_playback_led_idle; then full_playback_led_rgb 0 || return 1; fi
     rm "$marker"
 }
+full_followup_same_wake() {
+    local current=""
+    if [ -f /tmp/native_followup/physical-wake ]; then
+        IFS= read -r current < /tmp/native_followup/physical-wake || return 1
+    fi
+    [ "$current" = "$1" ]
+}
+# Only the software wake for our live ASR request may replace listen blue.
+# A physical wake, other effects, mute and unknown status all take priority.
+full_followup_led() {
+    local listener=$1 wake=$2 state effects seq="" current marker="$RUN/playback-led.active"
+    local claimed=0 refresh=2 attempt=0
+    [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] || return 0
+    while kill -0 "$listener" 2>/dev/null && full_followup_same_wake "$wake" && [ ! -e /tmp/mipns/mute ]; do
+        state=$("$NATIVE_ASR_CTL" status 2>/dev/null) || break
+        case "$state" in
+            # Native phases TRIGGERED, PREPARED, BOUND. Never paint a
+            # pending request, a completed transcription or a handoff.
+            *" phase="[234]" sequence="*" final=0 finished=0") ;;
+            *" phase="[01]" "*)
+                [ -z "$seq" ] && [ "$attempt" -lt 25 ] || break
+                attempt=$((attempt+1)); sleep 0.04; continue ;;
+            *) break ;;
+        esac
+        current=${state#* sequence=}; current=${current%% *}
+        [ -n "$seq" ] || seq=$current
+        [ "$seq" = "$current" ] || break
+        effects=$(full_playback_led_effects) || break
+        case "$effects" in ''|1) ;; *) break ;; esac
+        if [ "$claimed" = 0 ]; then
+            (umask 077; set -C; : > "$marker") 2>/dev/null || return 0
+            claimed=1
+        fi
+        if [ "$effects" = 1 ]; then
+            kill -0 "$listener" 2>/dev/null && full_followup_same_wake "$wake" || break
+            ubus -t 1 call led shut '{"L":1}' >/dev/null || break
+            sleep 0.04
+            full_playback_led_idle || break
+            # Redraw once after the driver drains its last native frame.
+            refresh=2
+        fi
+        if [ "$refresh" -gt 0 ]; then
+            kill -0 "$listener" 2>/dev/null && full_followup_same_wake "$wake" &&
+                [ ! -e /tmp/mipns/mute ] || break
+            full_playback_led_rgb 0x00c800 || break
+            if [ "$refresh" = 2 ]; then
+                log "[LX06-LED] followup green rgb=0,200,0 sequence=$seq monotonic_ms=$(monotonic_ms)"
+            fi
+            refresh=$((refresh-1))
+        fi
+        sleep 0.10
+    done
+    [ "$claimed" = 1 ] || return 0
+    if full_followup_same_wake "$wake"; then
+        full_playback_led_stop || return 1
+    else
+        # Never clear the blue ring of the new native wake.
+        rm "$marker" || return 1
+    fi
+    log "[LX06-LED] followup released sequence=$seq monotonic_ms=$(monotonic_ms)"
+}
 full_package_matches() {
     local payload=$1 tag digest extra package=$DATA
     full_private_file "$FULL/package.id" || return 1

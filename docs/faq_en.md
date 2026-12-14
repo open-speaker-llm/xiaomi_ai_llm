@@ -93,7 +93,7 @@ On S12A with direct DeepSeek access, `LLM_WEB_SEARCH=auto` adds a decision reque
 
 ## How do I know the LLM is answering, and when it has finished?
 
-On LX06 with cues enabled, two sounds and a green light signal handoff. The light becomes a green chase during playback. After the complete answer, the native light effect returns and a single sound plays before follow-up listening starts. [On-device results](status.md#已有验证证据)
+On LX06 with audio cues and live follow-up enabled, two tones and a green light signal handoff. The green light moves around the ring during playback. After the final tone, **steady green** means you can ask a follow-up without the wake word. The light turns off if you stay silent. If you say “小爱同学” again, the blue light means XiaoAI is listening. [On-device results](testing/2026-12-13-lx06-parity.md#等待追问时的绿灯)
 
 On S12A with on-device streaming and [audio cues](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17) enabled, “dong-dong” and the green takeover light signal routing to the LLM. Web search first says “搜索中，请稍等。” (Searching, please wait). The green light rotates when the first filler or answer audio starts playing.
 

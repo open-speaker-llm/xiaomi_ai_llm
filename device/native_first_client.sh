@@ -2319,7 +2319,15 @@ wait_native_live_asr() {
         fi
     fi
     set_state "FOLLOWUP_LISTENING"
-    led_feedback_llm_followup_listening
+    local lx06_led_pid="" lx06_wake="" lx06_listen=0
+    if [ "${LX06_ROUTE_EVENTS:-0}" = 1 ] && [ -n "${LX06_ROUTE_DIALOG:-}" ]; then
+        lx06_listen=1
+        if [ -f /tmp/native_followup/physical-wake ]; then
+            IFS= read -r lx06_wake < /tmp/native_followup/physical-wake || :
+        fi
+    else
+        led_feedback_llm_followup_listening
+    fi
     log "[FOLLOWUP] native live listening; cloud ASR-only; no wakeword required"
     local listen_ms
     listen_ms=$(monotonic_ms)
@@ -2327,6 +2335,13 @@ wait_native_live_asr() {
     [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark followup_record_start "$listen_ms"
     "$NATIVE_ASR_CTL" listen "$$" "$timeout" > /tmp/native_followup_text &
     NATIVE_ASR_LISTEN_PID=$!
+    if [ "$lx06_listen" = 1 ]; then
+        (
+            . "$LX06_FULL_RUNTIME/common.sh" || exit 1
+            full_followup_led "$NATIVE_ASR_LISTEN_PID" "$lx06_wake"
+        ) &
+        lx06_led_pid=$!
+    fi
     if [ -n "${CURRENT_SESSION_ID:-}" ] && [ "${DEVICE_TTS_PERSISTENT:-0}" = 1 ]; then
         tts_persistent_ensure "$CURRENT_SESSION_ID"
         # A silent job also refreshes a socket the idle worker has closed.
@@ -2337,6 +2352,9 @@ wait_native_live_asr() {
     wait "$NATIVE_ASR_LISTEN_PID"
     ret=$?
     NATIVE_ASR_LISTEN_PID=""
+    # Finish LED cleanup before starting the next answer. The LED worker
+    # cannot change the recognition result, including physical wake (125).
+    if [ -n "$lx06_led_pid" ]; then wait "$lx06_led_pid" 2>/dev/null || :; fi
     if [ -n "${LLM_HISTORY_SAVE_PID:-}" ]; then
         wait_llm_history_save || { [ "$ret" -eq 125 ] || ret=1; }
     fi

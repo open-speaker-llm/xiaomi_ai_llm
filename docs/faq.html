@@ -98,7 +98,7 @@
           "name": "怎么知道是大模型在回答、什么时候说完了？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "S12A 使用设备端流式播放并开启提示音时，转给大模型会响“咚咚”并亮绿灯。开启联网搜索时，可能先听到“搜索中，请稍等。”。绿灯在语音开始播放时转圈。声音提示的实现\n回答完整播完后，“咚”一声表示本轮回答结束。S12A 已安装并启用 boot1 实时追问组件时，结束音播完再进入绿灯常亮的收听窗口，可以不用唤醒词直接追问。播放失败或被新唤醒打断时不应把结束音当作保证；固件自行收音的 native_multirounds 模式会跳过结束音。\nLX06 启用提示音后，接管时双声和绿灯，正文播放时是绿色跑马灯。回答播完后恢复原厂灯效，单声提示排空后开启续听。LX06 实测\n开关和适用路径见配置参考。LLM_ROUTE_BEEP 控制接管提示音，LLM_END_BEEP 控制结束音，LLM_WEB_FILLER 控制搜索垫话（空值关闭）。原生追问的“欸”声隔离是另一项机制，不是这里的“咚咚”。"
+            "text": "S12A 使用设备端流式播放并开启提示音时，转给大模型会响“咚咚”并亮绿灯。开启联网搜索时，可能先听到“搜索中，请稍等。”。绿灯在语音开始播放时转圈。声音提示的实现\n回答完整播完后，“咚”一声表示本轮回答结束。S12A 已安装并启用 boot1 实时追问组件时，结束音播完再进入绿灯常亮的收听窗口，可以不用唤醒词直接追问。播放失败或被新唤醒打断时不应把结束音当作保证；固件自行收音的 native_multirounds 模式会跳过结束音。\nLX06 启用提示音和实时追问后，接管时响两声并亮绿灯，播报时绿色跑马灯转动。听到收尾单声、看到绿灯常亮，就可以直接追问。保持安静，超时后灯环熄灭。再次喊“小爱同学”时，蓝灯表示小爱正在听。LX06 灯效实测\n开关和适用路径见配置参考。LLM_ROUTE_BEEP 控制接管提示音，LLM_END_BEEP 控制结束音，LLM_WEB_FILLER 控制搜索垫话（空值关闭）。原生追问的“欸”声隔离是另一项机制，不是这里的“咚咚”。"
           }
         },
         {
@@ -212,7 +212,7 @@
 <div class="a">
 <p>S12A 使用设备端流式播放并开启提示音时，转给大模型会响“咚咚”并亮绿灯。开启联网搜索时，可能先听到“搜索中，请稍等。”。绿灯在语音开始播放时转圈。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17">声音提示的实现</a></p>
 <p>回答完整播完后，“咚”一声表示本轮回答结束。S12A 已安装并启用 boot1 实时追问组件时，结束音播完再进入绿灯常亮的收听窗口，可以不用唤醒词直接追问。播放失败或被新唤醒打断时不应把结束音当作保证；固件自行收音的 <code>native_multirounds</code> 模式会跳过结束音。</p>
-<p>LX06 启用提示音后，接管时双声和绿灯，正文播放时是绿色跑马灯。回答播完后恢复原厂灯效，单声提示排空后开启续听。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md#已有验证证据">LX06 实测</a></p>
+<p>LX06 启用提示音和实时追问后，接管时响两声并亮绿灯，播报时绿色跑马灯转动。听到收尾单声、看到<strong>绿灯常亮</strong>，就可以直接追问。保持安静，超时后灯环熄灭。再次喊“小爱同学”时，蓝灯表示小爱正在听。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/testing/2026-12-13-lx06-parity.md#等待追问时的绿灯">LX06 灯效实测</a></p>
 <p>开关和适用路径见<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/configuration.md">配置参考</a>。<code>LLM_ROUTE_BEEP</code> 控制接管提示音，<code>LLM_END_BEEP</code> 控制结束音，<code>LLM_WEB_FILLER</code> 控制搜索垫话（空值关闭）。原生追问的“欸”声隔离是另一项机制，不是这里的“咚咚”。</p>
 </div>
 </article><article class="qa" id="followup">
