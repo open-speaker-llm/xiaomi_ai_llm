@@ -42,7 +42,11 @@ LX06 验证包关闭自动搜索和首轮本地判停。边播边开灯的实测
 | 手里的音箱 | 实测版本 | 从这里开始 |
 |---|---|---|
 | **初代小米 AI 音箱** · S12A（MDZ-25-DA） | `1.54.8 / boot0` 或 `1.76.54 / boot1` | [还不能 SSH 登录](docs/getting-started/bringup.md#s12a) · [已有 SSH，部署客户端](docs/getting-started/quickstart.md#s12a-部署) |
-| **小爱音箱 Pro** · LX06 | `1.94.14 / boot0`，板号 `3` | [核对 SSH、恢复入口和四份构建材料](docs/getting-started/bringup.md#lx06) · [试用分流包](docs/getting-started/quickstart.md#lx06-部署) |
+| **小爱音箱 Pro** · LX06 | `1.94.14 / boot0`，板号 `3` | [原厂机首次接入](docs/getting-started/bringup.md#lx06) · [已有 SSH，查看试用包](docs/getting-started/quickstart.md#lx06-部署) · [开发者构建](tools/lx06-route/README.md#构建) |
+
+**LX06 已有 root SSH？** 固件 `1.94.14`、板号 `3`、`boot0` 的机主可[下载免编译试用包](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)，按[安装步骤](docs/getting-started/quickstart.md#lx06-部署)先做只读检查。无需收集四份构建材料。试用包重启后失效。
+
+**固件是 `1.94.13`？** 请保留原版本。这个包不支持该固件。已有 SSH 的机主可自愿参与[只读比对](docs/getting-started/bringup.md#lx06-compare)。原厂机首次接入需拆机，项目尚未提供开通 SSH 的工具。
 
 > [!IMPORTANT]
 > 仅在自有或获授权的设备上操作。拆机、写系统分区可能导致无法启动或保修失效。没有备份和恢复途径时请停在核对步骤。其他机型或固件未经验证，不能照搬命令。[风险与隐私](#开源与法律免责声明)

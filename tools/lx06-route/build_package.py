@@ -16,7 +16,13 @@ ROOT = Path(__file__).resolve().parents[2]
 ABI_RECEIPT_SHA = '537a82396aab8021036563b7e1d42eb5ff9919c17181bb1cf01588dcd92f3629'
 ABI_LOG_SHA = '20aae8457918679321a165b47a25c36e3a2d05e4736e168e47513fabc67fdb80'
 ETTSC_SHA = '4bb4513765a49a9ae656334cc756a223d2ef3fa0f04641ccd887814d25b3ba8c'
+# Same locked sources with Rust's local Cargo source paths remapped. This
+# candidate is restricted to the pinned trial, never the shared runtime.
+TRIAL_ETTSC_SHA = '93936a6f31986337f9bb001bc3804d4c31d9d2f0d21c58d07313f81334ce49f8'
 DECODER_SHA = '0fef99d91061c62336d15b251b392d93a79122c3d78a4460539b03cec0f92983'
+# SHA-256 of install.sha256 from the full receipt + log build (both voice flags).
+# This covers the manager, compressed runtime, decoder and payload manifest.
+TRIAL_MANIFEST_SHA = '28a681e5f5fa4db25182c01f9f447b90b5f2e9ea37a80c3ccbafb92ff6a22b13'
 COMPONENTS = ('client_supervisor', 'native_asr.so', 'native_asr_ctl')
 SOURCES = {
     'native_first_client.sh': 'device/native_first_client.sh',
@@ -89,11 +95,22 @@ def compact_inputs(path, ettsc, decoder):
 def build(args):
     if args.output.exists() or args.output.is_symlink():
         raise ValueError('output directory already exists')
-    abi = json.loads(verified(args.abi_receipt, ABI_RECEIPT_SHA))
-    verified(args.abi_log, ABI_LOG_SHA)
-    if abi['json_abi_target'] is not True or abi['evidence_sha256'] != ABI_LOG_SHA:
-        raise ValueError('verified LX06 JSON ABI proof required')
-    ettsc = verified(args.ettsc, ETTSC_SHA)
+    reproduce = getattr(args, 'reproduce_trial', False)
+    if reproduce:
+        if args.abi_receipt or args.abi_log or args.shared_runtime:
+            raise ValueError('trial reproduction cannot take private evidence or a shared runtime')
+        args.native_followup = args.voice_cues = True
+    else:
+        if not args.abi_receipt or not args.abi_log:
+            raise ValueError('provide both --abi-receipt and --abi-log, or use --reproduce-trial')
+        abi = json.loads(verified(args.abi_receipt, ABI_RECEIPT_SHA))
+        verified(args.abi_log, ABI_LOG_SHA)
+        if abi['json_abi_target'] is not True or abi['evidence_sha256'] != ABI_LOG_SHA:
+            raise ValueError('verified LX06 JSON ABI proof required')
+    ettsc = read(args.ettsc)
+    trial_binary = sha(ettsc) == TRIAL_ETTSC_SHA
+    if (trial_binary and args.shared_runtime) or (not trial_binary and sha(ettsc) != ETTSC_SHA):
+        raise ValueError(f'verified input digest differs: {args.ettsc}')
     decoder = verified(args.decoder, DECODER_SHA)
     binaries = {name: read(args.components / name) for name in COMPONENTS}
     if read(args.components / 'route-components.sha256') != manifest(binaries):
@@ -138,6 +155,8 @@ def build(args):
     template = template.replace(b'@PAYLOAD_SHA@', sha(package['payload.sha256']).encode())
     package['manager.sh'] = template.replace(b'\nPACKAGE=$DATA\n', b'\nPACKAGE=' + package_path + b'\n')
     package['install.sha256'] = manifest(package)
+    if (reproduce or trial_binary) and sha(package['install.sha256']) != TRIAL_MANIFEST_SHA:
+        raise ValueError('trial differs from the verified package; check source and toolchain versions')
     args.output.mkdir(mode=0o700)
     for name, data in package.items():
         mode = 0o700 if name in {'xzdec', 'manager.sh'} else 0o600
@@ -151,8 +170,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--components', type=Path, required=True)
-    parser.add_argument('--abi-receipt', type=Path, required=True)
-    parser.add_argument('--abi-log', type=Path, required=True)
+    parser.add_argument('--abi-receipt', type=Path)
+    parser.add_argument('--abi-log', type=Path)
+    parser.add_argument('--reproduce-trial', action='store_true',
+                        help='only emit a byte-for-byte match of the pinned temporary package')
     parser.add_argument('--ettsc', type=Path, required=True)
     parser.add_argument('--decoder', type=Path, required=True)
     parser.add_argument('--shared-runtime', type=Path, help='use an existing verified shared runtime for the compact /data package')

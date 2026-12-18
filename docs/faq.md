@@ -2,7 +2,7 @@
 
 [English](faq_en.md) · [项目首页](../README.md)
 
-[机型](#models) · [拆机与 SSH](#hardware) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [接入路线](#compare) · [费用](#cost) · [风险与许可](#license)
+[机型](#models) · [拆机与 SSH](#hardware) · [LX06 试用包](#lx06-trial) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [接入路线](#compare) · [费用](#cost) · [风险与许可](#license)
 
 [观看实机视频](../README.md#视频系列) · [S12A 排障](runbooks/troubleshooting.md#s12a) · [LX06 排障](runbooks/troubleshooting.md#lx06-排障)
 
@@ -23,7 +23,15 @@
 
 S12A 主板有现成的 JST 串口插座。首次建立 SSH 时，按接线图使用 USB-TTL 和 SH1.0 转 2.54 mm 杜邦 3P 线，串口参数为 115200 8N1。按实际启动分区使用对应的 SSH 手册。涉及写入时，先确认备份和恢复入口。[S12A 从零接入](getting-started/bringup.md)
 
-LX06 需要已有 SSH、恢复入口和[四份已验证的本机材料](../tools/lx06-route/README.md#构建)。仅有源码和 API 密钥还不能构建。临时包放在 `/tmp`，设备密钥单独保存在 `/data/lx06-full/api_key`。持久包由原有的开机维护入口启动。[接入前检查](getting-started/bringup.md#lx06)
+LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。试用包不会开通 SSH 或刷写固件。
+
+<a id="lx06-trial"></a>
+
+## LX06 已有 SSH，还需要找四份构建材料吗？
+
+不用。固件为 `1.94.14`、板号为 `3`、从 `boot0` 启动的机主，请[下载免编译试用包](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)，按[安装步骤](getting-started/quickstart.md#lx06-部署)核对设备。维护者在打包时使用 `verified-result.json` 和 `target-probe.log`。运行所需的 `ettsc` 和 `xzdec` 已包含在包内。
+
+**固件为 `1.94.13` 时请保留现有版本。** 这个包不支持该版本。已能登录的机主可以参与[只读比对](getting-started/bringup.md#lx06-compare)，无需上传固件或私有日志。
 
 <a id="offline"></a>
 
@@ -41,7 +49,7 @@ LX06 需要已有 SSH、恢复入口和[四份已验证的本机材料](../tools
 
 部署、拷贝文件和改配置时需要一台电脑。每天对话，不一定需要。
 
-LX06 验证包由音箱直连 DeepSeek 和 EdgeTTS，追问复用小米的实时识别。电脑用于构建、上传与维护。
+LX06 验证包由音箱直连 DeepSeek 和 EdgeTTS，追问复用小米的实时识别。电脑用于安装与维护。
 
 S12A 满足以下条件时也可脱离常驻电脑。
 
@@ -121,7 +129,7 @@ S12A 示例配置默认关闭口头结束语，LX06 分流包的配置开启。�
 
 ## 和 mi-gpt、open-xiaoai 有什么不同？
 
-本项目保留原厂唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务，家里无需额外的常驻主机。安装需要 SSH 和匹配固件。LX06 还要准备四份已验证的构建材料。
+本项目保留原厂唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务，家里无需额外的常驻主机。安装需要 SSH 和匹配固件。LX06 的试用包包含所需的语音合成程序和解码器。
 
 [XiaoGPT](https://github.com/yihong0618/xiaogpt) 和 [MiGPT](https://github.com/idootop/mi-gpt) 的入门方式都从小米账号开始，分别用 Python 或 Node.js 运行，也都提供 Docker 方案。[Open-XiaoAI](https://github.com/idootop/open-xiaoai) 使用音箱客户端配合服务端，适合定制唤醒词和语音交互。[四个项目怎么选](concepts/comparison.md#四个项目怎么选) · [检查机型](reference/hardware.md)
 

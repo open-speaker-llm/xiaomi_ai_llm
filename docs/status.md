@@ -2,6 +2,8 @@
 
 [文档中心](README.md) · [机型对照](#双系统能力对照) · [真机结论](#已有验证证据) · [仍待验证](#仍需明确的边界) · [历次测试](testing/README.md)
 
+**2026-12-19 LX06 免编译试用包**　`1.94.14`、板号 `3`、`boot0` 真机通过安装、启动、停止和清理。独立的文本请求和语音合成检查通过。本次未外放，真人唤醒、追问和灯效未复测。`1.94.13` 仅提供[只读比对](getting-started/bringup.md#lx06-compare)。[下载与安装](getting-started/quickstart.md#lx06-部署) · [验证范围](testing/2026-12-15-lx06-trial.md)
+
 **2026-12-11 双机回归**　两款音箱在指定固件上都完成了报时、DeepSeek 首答和首次免唤醒追问。LX06 验证了连续两次追问。S12A `boot0` 的第二次追问只观察到开始播报。[查看版本与测试方式](testing/2026-12-11-lx06-route-regression.md)
 
 [PR #26](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/26) 将 LX06 的原厂分流、DeepSeek 播报和免唤醒追问合入主分支。按[上手路线](getting-started/bringup.md)选机型，按[对话原理](concepts/native-first.md)查看实现。

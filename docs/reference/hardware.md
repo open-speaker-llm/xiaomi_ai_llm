@@ -61,7 +61,7 @@ awk '$2=="/" {print $1, $3, $4}' /proc/mounts
 
 ### LX06
 
-[接入前检查](../getting-started/bringup.md#lx06) · [四份本机材料](../../tools/lx06-route/README.md#构建)
+[接入前检查](../getting-started/bringup.md#lx06) · [免编译试用包](../getting-started/quickstart.md#lx06-部署)
 
 部署前通过现有 SSH 核对 `micocfg_model`、ROM、板号、启动分区和实际根分区。命令和预期值见[安装前核对](../../tools/lx06-route/README.md#安装前核对)。分流包复用原厂收音和判停，软件运行内存及私有包目录由管理器检查。
 
@@ -71,11 +71,12 @@ awk '$2=="/" {print $1, $3, $4}' /proc/mounts
 |---|---|
 | 自有或获授权的音箱、稳定供电和网络 | 运行原生服务及所选云服务 |
 | 开发电脑与 SSH 客户端 | 构建、传输文件和维护；主线不要求电脑常驻 |
-| USB-TTL 与匹配插座的转接线 | 需要初次建立串口维护入口时，按机型准备 |
+| S12A 的 USB-TTL 与转接线 | 首次建立串口维护入口时准备 |
+| LX06 的 Micro-USB 数据线 | 原厂机首次接入需要连接机内主板，已有 SSH 可跳过 |
 | 所选 LLM 的 API 密钥 | S12A 写入设备私有配置，LX06 保存到设备的私有密钥文件 |
 | 已核验的固件备份与可用恢复路径 | 系统分区修改前的前提 |
 
-S12A 自建端侧 TTS 时需要 Rust、Zig 和 cargo-zigbuild，原生追问及本地判停还要匹配所在分区的固件。LX06 分流包由 Python 3 和 Zig 构建，依赖本机已有的验证记录、TTS 程序和解码器。
+S12A 自建端侧 TTS 时需要 Rust、Zig 和 cargo-zigbuild，原生追问及本地判停还要匹配所在分区的固件。LX06 使用试用包无需安装编译工具。[开发者构建说明](../../tools/lx06-route/README.md#构建)单独列出依赖。
 
 小米识别与设备原生服务继续沿用音箱自身的联网环境。本项目无需额外的小米云账号轮询程序，这不意味着摆脱小米云依赖。
 

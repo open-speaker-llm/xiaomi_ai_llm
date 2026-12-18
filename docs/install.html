@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Language" content="zh-CN">
   <meta name="applicable-device" content="pc,mobile">
   <title>小爱音箱接入大模型安装准备（S12A 与 LX06）</title>
-  <meta name="description" content="S12A 和 LX06 接入大模型的准备步骤。S12A 可从串口和 SSH 开始，LX06 从已有 SSH 开始试用分流包。">
+  <meta name="description" content="S12A 和 LX06 接入大模型的准备步骤。S12A 可从串口和 SSH 开始，LX06 按原厂机、已有 SSH 和开发者构建分别说明。">
   <meta name="keywords" content="小爱音箱安装,小爱音箱刷机,小爱音箱串口,MDZ-25-DA,S12A,LX06,DeepSeek,大模型">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://open-speaker-llm.github.io/xiaomi_ai_llm/install.html">
@@ -17,7 +17,7 @@
   <meta property="og:description" content="按机型核对固件、SSH、运行组件和恢复入口。">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/install.html">
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
-  <link rel="stylesheet" href="site.css?v=20261213">
+  <link rel="stylesheet" href="site.css?v=20261215">
 </head>
 <body>
   <header class="top">
@@ -53,16 +53,22 @@
         </div>
       </article>
       <article id="lx06">
-        <h2><span>LX06</span>先试用临时分流包</h2>
+        <h2><span>LX06</span>小爱音箱 Pro</h2>
         <ol>
-          <li><strong>确认已有 SSH 和恢复入口。</strong> 公布的安装步骤从可登录的设备开始。切勿照搬 S12A 的串口和分区操作。</li>
-          <li><strong>在电脑上核对四份材料。</strong> 需要固件接口验证结果、配套日志、已验证的语音合成程序和解码器。仓库不提供这些文件。缺少材料时先停在这里。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md#构建">核对文件名和路径</a></li>
-          <li><strong>准备 Python 3 和 Zig。</strong> 构建临时包，单独保存 DeepSeek 密钥。等包状态为 <code>FULL_READY</code>，再试报时、问答和连续追问。</li>
-          <li><strong>结束试用。</strong> 用启动时的包<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/operations.md#lx06-停止">停止并验证恢复</a>。已有共享运行时和开机维护入口时，再考虑持久部署。</li>
+          <li><strong>原厂机，还没有 SSH。</strong> 实测方式需拆机连接内部 Micro-USB。开通 SSH 的工具尚未发布，请先保留原状。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06">查看接入条件和首次登录检查</a></li>
+          <li><strong>已能登录，固件为 1.94.13。</strong> 请保留现有固件。仅做<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06-compare">只读比对</a>，不要安装下方试用包。</li>
+          <li><strong>已能登录，固件为 1.94.14。</strong> 板号 3、boot0 的机主可<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1">下载试用包和校验文件</a>。无需寻找四份材料。</li>
+          <li><strong>在电脑上校验并解压。</strong> 先运行 <code>bash install.sh check</code>。通过后运行 <code>bash install.sh</code>。等到 <code>FULL_READY</code> 再验证报时和问答。</li>
         </ol>
+        <figure class="lx06-port">
+          <a href="assets/lx06-mainboard-in-chassis.jpg" aria-label="查看 LX06 主板原图">
+            <img src="assets/lx06-mainboard-in-chassis.jpg" width="4032" height="3024" loading="lazy" alt="主板银色屏蔽罩右上方的 Micro-USB 插座">
+          </a>
+          <figcaption>圈内为 Micro-USB 接口。点击可查看原图。</figcaption>
+        </figure>
         <div class="pair">
-          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">打开 LX06 试用步骤 →</a>
-          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/autostart.md#lx06-自启动">持久部署 →</a>
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">试用包与安装 →</a>
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md#构建">开发者构建 →</a>
         </div>
       </article>
     </div>
