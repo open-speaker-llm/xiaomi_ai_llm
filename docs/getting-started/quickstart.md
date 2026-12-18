@@ -6,28 +6,39 @@
 
 [文档中心](../README.md) › [准备](bringup.md) → **首次问答** → [追问](conversation.md) → [自启动](../runbooks/autostart.md)
 
-**只做自己机型的部分。** 本页从已有 SSH、备份与恢复入口开始。还没下载代码时，先[在电脑上准备](bringup.md#先在电脑上准备)。先问“小爱同学，现在几点了”，确认原厂语音可用。
+**只做自己机型的部分。** 本页从已有 SSH、备份与恢复入口开始。原厂 LX06 先看[首次接入](bringup.md#lx06)，S12A 先[准备源码](bringup.md#先在电脑上准备)。先问“小爱同学，现在几点了”，确认原厂语音可用。
 
 | 机型 | 第一次安装 | 只想复测 |
 |---|---|---|
-| 小爱音箱 Pro（LX06） | [构建独立分流包](#lx06-部署) | [报时、问答和追问](#lx06-验收) |
+| 小爱音箱 Pro（LX06） | [查看免编译试用包](#lx06-部署) | [报时、问答和追问](#lx06-验收) |
 | 初代小米 AI 音箱（S12A） | [上传文件并配置声音](#s12a-部署) | [三条首轮验证](#5-按顺序完成三条验证) |
 
 <a id="lx06-部署"></a>
 
 ## LX06
 
-先完成 [LX06 准备清单](bringup.md#lx06)。临时包放在 `/tmp/lx06-route-package`，私有密钥单独放在 `/data/lx06-full/api_key`。**重启会清空临时包，密钥仍保留。** 不要上传 S12A 的脚本或配置。
+**仅适用于 LX06、`1.94.14`、板号 `3`、`boot0`，根分区为只读的 `/dev/mtdblock4`。** 固件为 `1.94.13` 时请保留原版本，按[只读比对说明](bringup.md#lx06-compare)反馈。其他固件请停止安装。
 
-1. 核对型号、ROM `1.94.14`、板号 `3` 和 `boot0`。先确认音箱能独立完成原厂报时。[设备核对命令](../../tools/lx06-route/README.md#安装前核对)
-2. 准备本机的固件接口验证记录、对应日志、TTS 程序和解码器。按[构建说明](../../tools/lx06-route/README.md#构建)构建临时包。要复现提示音和原厂续听，构建时加 `--native-followup --voice-cues`。
-3. 用设备已有的 SSH 上传，并按[临时启动步骤](../../tools/lx06-route/README.md#临时启动与恢复)准备私有 API 密钥、校验包清单并启动。等管理器返回 `FULL_READY` 后做语音验收。
+在 macOS 或 Linux 电脑上操作。需要 Bash、SSH 和自己的 DeepSeek API 密钥。音箱须能用 root SSH 登录正常运行的原厂系统，有可用恢复途径，并能正常报时。[首次登录检查](bringup.md#lx06) · [真机验收范围](../testing/2026-12-15-lx06-trial.md)
 
-`START_REQUESTED` 只表示已受理启动。等不到 `FULL_READY` 时，先查[包校验、内存和启动日志](../runbooks/troubleshooting.md#lx06-排障)。
+1. 下载 [lx06-1.94.14-trial.zip](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/download/lx06-1.94.14-trial.1/lx06-1.94.14-trial.zip) 和 [校验文件](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/download/lx06-1.94.14-trial.1/lx06-1.94.14-trial.zip.sha256)。[发布页](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)中的 Source code 只含源码。机主无需准备四份材料。[开发者构建](../../tools/lx06-route/README.md#构建)
+2. 在下载目录运行下面的命令。Linux 如果没有 `shasum`，把第一行换成 `sha256sum -c lx06-1.94.14-trial.zip.sha256 &&`。如果已有 `lx06-trial` 文件夹，请换一个空目录解压。
+
+   ```sh
+   shasum -a 256 -c lx06-1.94.14-trial.zip.sha256 &&
+     unzip lx06-1.94.14-trial.zip &&
+     cd lx06-trial &&
+     bash install.sh check
+   ```
+
+3. 输入音箱 IP 或已有 SSH 别名和端口。助手只读检查机型、固件、分区、内存、空间和八个原厂文件。看到“设备检查通过”后，在同一终端运行 `bash install.sh`。如有冲突或文件不匹配，请停止并[查看排障说明](../runbooks/troubleshooting.md#lx06-排障)。
+4. 按提示输入连接信息和密钥。已有密钥会沿用。助手会上传、校验并启动试用包，期间会短暂重启原厂语音服务。看到 `FULL_READY` 后进行下方语音验收。只有 `START_REQUESTED` 时请等候。超时后用 `bash install.sh status` 检查状态。
+
+结束时在同一目录运行 `bash install.sh stop`，确认小爱可以报时。要移除试用包和本次新建的密钥，**重启前**再运行 `bash install.sh clean`。试用目录是 `/tmp/lx06-route-package`。重启会清空它，单独存放在 `/data/lx06-full/api_key` 的密钥仍保留。助手不会删除已有密钥或归属不明的密钥。[包内使用说明](../../tools/lx06-route/trial/README.md)
 
 ### LX06 验收
 
-按[第 5 期实拍](https://www.bilibili.com/video/BV12eCfzKECQ/)试下面的对话。提示音和两次追问对应构建时同时启用 `--native-followup --voice-cues` 的包。
+按[第 5 期实拍](https://www.bilibili.com/video/BV12eCfzKECQ/)试下面的对话。试用包已开启提示音和原厂续听。
 
 | 什么时候说 | 说什么 | 听到或看到什么 |
 |---|---|---|

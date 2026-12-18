@@ -1,4 +1,6 @@
-# LX06 原厂语音分流
+# LX06 开发者构建与手动部署
+
+**只想在音箱上试用？** 请先看[原厂机首次接入](../../docs/getting-started/bringup.md#lx06)或[免编译试用包](../../docs/getting-started/quickstart.md#lx06-部署)。下文供自行构建或手动维护的开发者使用。
 
 本工具用于 LX06 `1.94.14`、板号 `3`、`boot0`。需已有 SSH 和适用于该固件的恢复入口。[开始使用](../../docs/getting-started/quickstart.md#lx06-部署) · [原理与机型差异](../../docs/concepts/native-first.md)
 
@@ -18,7 +20,30 @@ awk '$2=="/" { print $1, $3, $4 }' /proc/mounts
 
 ## 构建
 
-电脑上需要 Python 3 和 Zig。以下四项来自本机已验证的材料，仓库不提供这些文件。缺少文件或摘要不匹配时，先停止构建。仅凭型号和 SSH 不能复现验证包。
+### 从公开源码复现固定试用包
+
+运行环境为 macOS 或 Linux。已在 Apple Silicon 上使用 Python 3、Zig 0.16.0、Rust 1.96.0、cargo-zigbuild 0.22.3、make、tar 和 shasum 复现。首次准备需联网获取依赖。下载 [XZ Utils 5.8.4 源码包](https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.gz)，保留原文件名放入下载目录。构建脚本会先核对源码包 SHA-256。
+
+在**电脑**的仓库根目录执行。已有对应工具可跳过安装。输出目录不能已存在。
+
+```sh
+rustup target add aarch64-unknown-linux-musl
+cargo install cargo-zigbuild --version 0.22.3 --locked
+cargo fetch --locked --manifest-path device/ettsc/Cargo.toml
+mkdir -p dist
+sh tools/lx06-route/build_trial.sh "$HOME/Downloads/xz-5.8.4.tar.gz" dist/lx06-build
+```
+
+成功时输出 `lx06-1.94.14-trial.zip` 的 SHA-256。ZIP 位于 `dist/lx06-build/`。在一个新的目录解压，运行 `bash lx06-trial/install.sh verify`。这一步仅验证安装文件，不会连接音箱。真机试用请看[安装说明](trial/README.md)。
+
+- [构建脚本](build_trial.sh)从项目源码编译三个分流组件。[只读比对脚本](lx06-compare.sh)中的八项基准生成包内的 `stock.sha256`。首次安装时由 SSH 标准输入传送该清单，避免超出音箱的命令长度限制。语音合成程序在 `device/ettsc` 下以 `aarch64-unknown-linux-musl` 为目标构建。[试用包的构建命令](trial/README.md#对应源码)把 Rust 诊断路径统一为 `/build/lx06-public/.cargo`，避免记录个人目录。解码器由[固定版本的 XZ 源码](build_xz_decoder.sh)构建为静态 ARM 程序。
+- `--reproduce-trial` 只允许复现同一份带原厂续听、提示音的临时包。它保留两个程序的固定摘要检查，并在输出前核对完整安装清单的 SHA-256。原始记录通过下节的维护者流程验证。开发者无需生成同名日志，也不会获得新的设备验证结论。重编译的语音合成程序仅用于此试用包。[真机验收记录](../../docs/testing/2026-12-15-lx06-trial.md)
+- 如果编译器、依赖、源码或压缩结果不同，完整清单可能不匹配。请核对工具版本和源码，勿直接替换摘要。带修改的版本需要重新构建和验证。
+- [打包工具](bundle_trial.py)只将五个安装文件放进 `trial.tar`。ZIP 还包含安装助手、使用说明、对应的 ettsc 源码、许可证、补丁和 XZ 源码包。源码清单在 [ettsc-sources.sha256](trial/ettsc-sources.sha256)。发布前在干净电脑上重新解压，按用户说明在匹配音箱上完成报时、问答、停止、清理，核对发行包不含私有配置或设备日志。
+
+### 维护者构建新版本
+
+以下四项是维护者验证包的输入。前两项来自对目标固件 JSON 接口的实机校验，仅保留在构建端。后两项由上述源码编译。获取不到原始验证记录时，使用上面的固定版本复现流程。
 
 | 输入 | 本机文件 |
 | --- | --- |
@@ -46,6 +71,8 @@ python3 tools/lx06-route/build_package.py "$OUTPUT/ram-package" \
 [构建器](build_package.py)逐项核对输入摘要。成功后，`"$OUTPUT/ram-package"` 内应有 `core.tar.xz`、`install.sha256`、`manager.sh`、`payload.sha256` 和 `xzdec`。继续[上传临时包](#临时启动与恢复)。
 
 `--native-followup` 开启原厂续听，`--voice-cues` 开启接管提示音。两项都开启时，完整回答播完后会播放收尾单声。
+
+生成试用版基准时，在严格校验上述四份输入后，用 `shasum -a 256 "$OUTPUT/ram-package/install.sha256"` 取得清单摘要。只有完成验证的版本才能更新 `TRIAL_MANIFEST_SHA`。请保留两份原始记录的摘要校验，勿公开设备日志。
 
 ### 从临时试用转为持久部署
 

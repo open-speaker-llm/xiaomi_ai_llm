@@ -40,7 +40,11 @@ Ask for the time before installing anything. Use the same question afterwards to
 | Speaker | Tested firmware | Where to start |
 |---|---|---|
 | **Original Xiaomi AI Speaker** · S12A (MDZ-25-DA) | `1.54.8 / boot0` or `1.76.54 / boot1` | [UART and SSH](docs/getting-started/bringup.md#s12a) · [Already have SSH](docs/getting-started/quickstart.md#s12a-部署) |
-| **XiaoAI Speaker Pro** · LX06 | `1.94.14 / boot0`, board `3` | [Check SSH, recovery and four local build inputs](docs/getting-started/bringup.md#lx06) · [Try the package](docs/getting-started/quickstart.md#lx06-部署) |
+| **XiaoAI Speaker Pro** · LX06 | `1.94.14 / boot0`, board `3` | [Stock speaker setup](docs/getting-started/bringup.md#lx06) · [Download and install the trial](docs/getting-started/quickstart.md#lx06-部署) · [Developer build](tools/lx06-route/README.md#构建) |
+
+**Already have root SSH on an LX06?** For firmware `1.94.14`, board `3`, `boot0`, [download the trial ZIP](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1) and [run the read-only check](docs/getting-started/quickstart.md#lx06-部署). No compilation or private build files are needed. The trial stops at reboot.
+
+**On `1.94.13`?** Keep your current firmware. This ZIP does not support it. If you have SSH, you can share a [read-only comparison](docs/getting-started/bringup.md#lx06-compare). The tested first connection to a stock speaker requires opening the case. The project does not distribute a tool to enable SSH.
 
 > [!IMPORTANT]
 > Only modify a device you own or have permission to use. Check your [hardware and firmware](docs/reference/hardware.md) first. Opening the case or writing a partition can damage the speaker or void the warranty. Stop before writing if you lack a backup or recovery method. Other firmware and models are untested.

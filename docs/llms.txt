@@ -15,7 +15,7 @@
 - 2026-11-06 合并的 [PR #17](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17)：设备端流式 LLM 接管时“咚咚”加绿灯，联网搜索先播“搜索中，请稍等。”，完整回答后“咚”一声；启用 boot1 实时追问后，结束音播完再进入绿灯常亮的收听窗口。绿灯原本就有，native_multirounds 跳过结束音。配置见 LLM_ROUTE_BEEP、LLM_END_BEEP、LLM_WEB_FILLER。
 - LX06 和 S12A 都能在符合条件时自动接管开放问题。LX06 从最终识别文本判断，S12A 可根据原厂结果或失败播报接管。LX06 响双声并亮绿灯，播报时用绿色跑马灯，收尾单声结束后才启动原厂实时续听。
 - 口头结束语由 FOLLOWUP_EXIT_ENABLED 控制。S12A 示例关闭，LX06 验证包开启。启用后，追问窗口里单独说出“结束对话 / 退出对话 / 停止对话 / 不聊了 / 退下”才会直接结束。真人收听验收尚未完成。
-- S12A 可从串口和 SSH 入手。LX06 分流包需已有 SSH、恢复入口、匹配的验证结果、日志、ettsc 和 xzdec。仅克隆源码不能复现验证包。
+- S12A 可从串口和 SSH 入手。LX06 原厂机首次接入需拆机连接 Micro-USB。已有 root SSH 和恢复入口的 1.94.14 机主可[下载试用包](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)，无需自行收集四份构建材料。1.94.13 暂不支持安装，已有 SSH 时可参与[只读比对](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06-compare)。
 - 自有代码 MIT。device/ettsc/src/gec_v2.rs 为 LGPL-3.0-only。音箱端 EdgeTTS 无需单独配置合成密钥。模型与搜索用量由服务商计费。
 
 ## 文档

@@ -58,7 +58,15 @@
           "name": "Do I have to solder or flash the speaker?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. S12A bring-up\nThe LX06 package requires working SSH, recovery access and four verified local files. The repository alone cannot build the package. The trial package goes in /tmp. Its private API key stays in /data/lx06-full/api_key. The persistent package uses the speaker's existing maintenance entry. LX06 setup"
+            "text": "S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. S12A bring-up\nThe tested stock LX06 setup requires opening the case to reach the internal Micro-USB port. The trial does not enable SSH or flash firmware."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "I have SSH on LX06. Do I need the four build files?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. On 1.94.14, board 3, boot0, download the trial ZIP and check your speaker. Maintainers use verified-result.json and target-probe.log to verify the build. The ZIP includes ettsc and xzdec.\nOn 1.94.13, keep your current firmware. This trial does not support it. If you have SSH, you can share a read-only comparison. Please keep firmware and private logs on your device."
           }
         },
         {
@@ -74,7 +82,7 @@
           "name": "Does a computer or NAS have to stay on?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The verified LX06 package calls DeepSeek and EdgeTTS from the speaker and uses Xiaomi for follow-up recognition. A computer is used for building, uploading, and maintenance. The settings below apply to S12A.\nYou need a computer to deploy, copy files, and change configuration. You do not necessarily need one for everyday conversation.\nConversation does not depend on an always-on computer or NAS when all of these are true:\nLLM_PIPELINE=native (this is the client default when the variable is unset)\nTTS_ENGINE=device (on-speaker ettsc calls EdgeTTS directly)\nfollow-up recognition uses Xiaomi's service\nModel calls and speech synthesis then leave from the speaker. Recognition still uses Xiaomi's cloud.\nIn device/native_first.env.example, TTS_ENGINE is server. If the variable is unset, the client also falls back to server. The example address is http://192.168.8.150:8080. Leave that default in place and the TTS service has to be up while the speaker answers. With LLM_PIPELINE=server, the optional FastAPI service has to keep running and it calls the model and synthesizes speech. An older boot1 follow-up path sends audio to a Mac for recognition; that path also needs the computer on."
+            "text": "The verified LX06 package calls DeepSeek and EdgeTTS from the speaker and uses Xiaomi for follow-up recognition. A computer is used for installation and maintenance. The settings below apply to S12A.\nYou need a computer to deploy, copy files, and change configuration. You do not necessarily need one for everyday conversation.\nConversation does not depend on an always-on computer or NAS when all of these are true:\nLLM_PIPELINE=native (this is the client default when the variable is unset)\nTTS_ENGINE=device (on-speaker ettsc calls EdgeTTS directly)\nfollow-up recognition uses Xiaomi's service\nModel calls and speech synthesis then leave from the speaker. Recognition still uses Xiaomi's cloud.\nIn device/native_first.env.example, TTS_ENGINE is server. If the variable is unset, the client also falls back to server. The example address is http://192.168.8.150:8080. Leave that default in place and the TTS service has to be up while the speaker answers. With LLM_PIPELINE=server, the optional FastAPI service has to keep running and it calls the model and synthesizes speech. An older boot1 follow-up path sends audio to a Mac for recognition; that path also needs the computer on."
           }
         },
         {
@@ -114,7 +122,7 @@
           "name": "How is this different from mi-gpt and open-xiaoai?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The client keeps Xiaomi’s wake word, recognition and home controls. Direct mode calls the model and speech services from the speaker. There is no extra relay to run at home. Installation requires SSH and matching firmware. LX06 also requires four verified local files.\nThe XiaoGPT and MiGPT guides start with a Xiaomi account. They use Python and Node.js respectively, and both offer Docker. Open-XiaoAI pairs an on-speaker client with a server for custom voice interactions such as wake words. Comparison and sources in Chinese · Check hardware"
+            "text": "The client keeps Xiaomi’s wake word, recognition and home controls. Direct mode calls the model and speech services from the speaker. There is no extra relay to run at home. Installation requires SSH and matching firmware. The LX06 trial includes its speech client and decoder.\nThe XiaoGPT and MiGPT guides start with a Xiaomi account. They use Python and Node.js respectively, and both offer Docker. Open-XiaoAI pairs an on-speaker client with a server for custom voice interactions such as wake words. Comparison and sources in Chinese · Check hardware"
           }
         },
         {
@@ -159,7 +167,7 @@
   <main class="wrap">
     <h1>FAQ</h1>
     <div class="faq-intro"><p><a href="../faq.html">简体中文</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/README_en.md">Project README</a></p>
-<p><a href="#models">Models</a> · <a href="#hardware">SSH</a> · <a href="#offline">Offline use</a> · <a href="#always-on">Computer</a> · <a href="#native">Native commands</a> · <a href="#llm">Models and search</a> · <a href="#audio-feedback">Audio cues</a> · <a href="#followup">Follow-ups</a> · <a href="#compare">Alternatives</a> · <a href="#cost">Cost</a> · <a href="#license">Risks and license</a></p>
+<p><a href="#models">Models</a> · <a href="#hardware">SSH</a> · <a href="#lx06-trial">LX06 trial</a> · <a href="#offline">Offline use</a> · <a href="#always-on">Computer</a> · <a href="#native">Native commands</a> · <a href="#llm">Models and search</a> · <a href="#audio-feedback">Audio cues</a> · <a href="#followup">Follow-ups</a> · <a href="#compare">Alternatives</a> · <a href="#cost">Cost</a> · <a href="#license">Risks and license</a></p>
 <p><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/README_en.md#video-series">Watch a demo</a> · Troubleshooting in Chinese for <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/troubleshooting.md#s12a">S12A</a> and <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/troubleshooting.md#lx06-排障">LX06</a></p></div>
     <article class="qa" id="models">
 <h2>Which speaker models are supported?</h2>
@@ -171,7 +179,13 @@
 <h2>Do I have to solder or flash the speaker?</h2>
 <div class="a">
 <p>S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md">S12A bring-up</a></p>
-<p>The LX06 package requires working SSH, recovery access and <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md#构建">four verified local files</a>. The repository alone cannot build the package. The trial package goes in <code>/tmp</code>. Its private API key stays in <code>/data/lx06-full/api_key</code>. The persistent package uses the speaker&#x27;s existing maintenance entry. <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">LX06 setup</a></p>
+<p>The tested <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06">stock LX06 setup</a> requires opening the case to reach the internal Micro-USB port. The trial does not enable SSH or flash firmware.</p>
+</div>
+</article><article class="qa" id="lx06-trial">
+<h2>I have SSH on LX06. Do I need the four build files?</h2>
+<div class="a">
+<p>No. On <code>1.94.14</code>, board <code>3</code>, <code>boot0</code>, <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1">download the trial ZIP</a> and <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">check your speaker</a>. Maintainers use <code>verified-result.json</code> and <code>target-probe.log</code> to verify the build. The ZIP includes <code>ettsc</code> and <code>xzdec</code>.</p>
+<p><strong>On `1.94.13`, keep your current firmware.</strong> This trial does not support it. If you have SSH, you can share a <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06-compare">read-only comparison</a>. Please keep firmware and private logs on your device.</p>
 </div>
 </article><article class="qa" id="offline">
 <h2>Does the speaker run the LLM? Does it work offline?</h2>
@@ -182,7 +196,7 @@
 </article><article class="qa" id="always-on">
 <h2>Does a computer or NAS have to stay on?</h2>
 <div class="a">
-<p>The verified LX06 package calls DeepSeek and EdgeTTS from the speaker and uses Xiaomi for follow-up recognition. A computer is used for building, uploading, and maintenance. The settings below apply to S12A.</p>
+<p>The verified LX06 package calls DeepSeek and EdgeTTS from the speaker and uses Xiaomi for follow-up recognition. A computer is used for installation and maintenance. The settings below apply to S12A.</p>
 <p>You need a computer to deploy, copy files, and change configuration. You do not necessarily need one for everyday conversation.</p>
 <p>Conversation does not depend on an always-on computer or NAS when all of these are true:</p>
 <ul><li><code>LLM_PIPELINE=native</code> (this is the client default when the variable is unset)</li><li><code>TTS_ENGINE=device</code> (on-speaker <code>ettsc</code> calls EdgeTTS directly)</li><li>follow-up recognition uses Xiaomi&#x27;s service</li></ul>
@@ -229,7 +243,7 @@
 </article><article class="qa" id="compare">
 <h2>How is this different from mi-gpt and open-xiaoai?</h2>
 <div class="a">
-<p>The client keeps Xiaomi’s wake word, recognition and home controls. Direct mode calls the model and speech services from the speaker. There is no extra relay to run at home. Installation requires SSH and matching firmware. LX06 also requires four verified local files.</p>
+<p>The client keeps Xiaomi’s wake word, recognition and home controls. Direct mode calls the model and speech services from the speaker. There is no extra relay to run at home. Installation requires SSH and matching firmware. The LX06 trial includes its speech client and decoder.</p>
 <p>The <a href="https://github.com/yihong0618/xiaogpt">XiaoGPT</a> and <a href="https://github.com/idootop/mi-gpt">MiGPT</a> guides start with a Xiaomi account. They use Python and Node.js respectively, and both offer Docker. <a href="https://github.com/idootop/open-xiaoai">Open-XiaoAI</a> pairs an on-speaker client with a server for custom voice interactions such as wake words. <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/concepts/comparison.md#四个项目怎么选">Comparison and sources in Chinese</a> · <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/hardware.md">Check hardware</a></p>
 </div>
 </article><article class="qa" id="cost">
