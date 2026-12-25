@@ -32,6 +32,7 @@
 
 | 要做什么 | 入口和识别标记 |
 |---|---|
+| LX06 呼叫豆包、插话和退出 | [口令与灯效](../device/doubao/README.md) · [部署条件和语音密钥](../device/doubao/DEPLOY.md) · [确认已退出](../device/doubao/README.md#确认会话已关闭) |
 | LX06 查运行包、日志或停止 | [临时包与持久包](runbooks/operations.md#lx06-日常操作) · `FULL_READY` / `RESTORED` |
 | LX06 没接管、没出声、不能追问 | [逐段排查](runbooks/troubleshooting.md#lx06-排障) · `LX06-ROUTE-RECEIVED` / `LX06-ROUTE-POST` / `LX06-FOLLOWUP` |
 | S12A 检查配置和安装，不重启 | [运行 speaker_doctor](reference/diagnostics.md#在音箱上运行) · [读退出码](reference/diagnostics.md#读懂结果) · `DOCTOR_SUMMARY` |
@@ -76,6 +77,7 @@
 | 从哪个环节入手 | 实现、构建与验证 |
 |---|---|
 | 客户端和可选服务端 | [主脚本](../device/native_first_client.sh) · [协议模块与内嵌校验](reference/native-protocol.md) · [服务端接口](reference/server.md#常用接口) |
+| LX06 豆包全双工 | [源码、构建与回归](../device/doubao/BUILD.md) · [duplex10 实机记录](../device/doubao/VALIDATION.md) |
 | LX06 原厂分流 | [构建与校验](../tools/lx06-route/README.md) · [双机回归](testing/2026-12-11-lx06-route-regression.md) |
 | S12A 原生语音 | [失败提示拦截](../device/aivs_guard/README.md) · [实时追问](../device/native_asr/README.md) · [首轮判停](../device/native_endpoint/README.md) · [离线预检](../device/native_endpoint/RELEASE.md) |
 | 合成与播放 | [ettsc](../device/ettsc/README.md) · [Dirac](../device/dirac/README.md) |

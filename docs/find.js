@@ -16,6 +16,8 @@
     ["docs/getting-started/bringup.md#lx06", "LX06 · 原厂机首次接入", "LX06 · Stock speaker setup", "小爱音箱 Pro 拆机 主板 Micro-USB 照片 root SSH 首次登录"],
     ["docs/getting-started/bringup.md#lx06-compare", "LX06 · 1.94.13 只读比对", "LX06 · 1.94.13 read-only comparison", "固件 兼容性 USB SSH lx06-compare.sh 反馈"],
     [en ? "docs/faq_en.md#lx06-trial" : "docs/faq.md#lx06-trial", "LX06 · 已有 SSH 还需要四份材料吗？", "LX06 · Do I need the four build files?", "四份已验证的构建材料 四份材料 构建临时包 verified-result.json target-probe.log"],
+    ["device/doubao/README.md", "LX06 · 豆包实时语音", "LX06 · Doubao Realtime Voice", "打开豆包 呼叫豆包 全双工 连续对话 插话 打断 退出豆包 绿灯 双音 duplex10 Doubao voice interrupt"],
+    ["device/doubao/DEPLOY.md", "LX06 · 豆包部署和密钥", "LX06 · Doubao setup and key", "豆包语音 安装 持久版 运行时 API Key voice.key duplex10"],
     ["tools/lx06-route/README.md#构建", "LX06 · 开发者构建", "LX06 · Developer build", "ABI 材料 输入 verified-result.json target-probe.log ettsc xzdec Zig --native-followup --voice-cues"],
     ["docs/getting-started/quickstart.md#lx06-部署", "LX06 · 免编译试用包与首次问答", "LX06 · Trial and voice checks", "1.94.14 下载 预编译 安装包 Releases install.sh 临时包 部署 安装 SSH 报时 西湖 追问 FULL_READY 提示音"],
     ["docs/reference/configuration.md#lx06-分流包", "LX06 · 密钥和包配置", "LX06 · Key and settings", "DeepSeek API_KEY 直连 模型 联网搜索 提示音 追问 full.env"],

@@ -17,6 +17,7 @@ venv/
 .env
 .env.*
 !.env.example
+voice.key
 
 # 运行日志和临时文件
 *.log

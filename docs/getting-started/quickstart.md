@@ -17,6 +17,8 @@
 
 ## LX06
 
+本节安装 **DeepSeek 临时试用包**。要用“呼叫豆包”进入全双工对话，请先核对[豆包版的部署条件](../../device/doubao/DEPLOY.md)。试用包不含豆包客户端。
+
 **仅适用于 LX06、`1.94.14`、板号 `3`、`boot0`，根分区为只读的 `/dev/mtdblock4`。** 固件为 `1.94.13` 时请保留原版本，按[只读比对说明](bringup.md#lx06-compare)反馈。其他固件请停止安装。
 
 在 macOS 或 Linux 电脑上操作。需要 Bash、SSH 和自己的 DeepSeek API 密钥。音箱须能用 root SSH 登录正常运行的原厂系统，有可用恢复途径，并能正常报时。[首次登录检查](bringup.md#lx06) · [真机验收范围](../testing/2026-12-15-lx06-trial.md)

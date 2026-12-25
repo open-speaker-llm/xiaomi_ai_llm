@@ -1,6 +1,10 @@
 <a id="小米-ai-音箱-llm-助手"></a>
 
-# 小爱音箱 × DeepSeek
+# 小爱音箱直连 DeepSeek 和豆包实时语音
+
+**“小爱同学，呼叫豆包。”** 在小爱音箱 Pro 上，听到双音就能像打电话一样聊。豆包说到一半，你可以直接插话。说“退出豆包”，再喊小爱，照常用家控和 DeepSeek。
+
+[豆包实时语音 · LX06](device/doubao/README.md) 已提供 `duplex10` 源码和[实机记录](device/doubao/VALIDATION.md)。部署需要匹配的持久版运行环境。现有的 [DeepSeek 免编译试用包](docs/getting-started/quickstart.md#lx06-部署)不含豆包。
 
 **新闻还在播，灯已经亮了。** 让初代小爱音箱查查最近三天的 AI 新闻。听到一半，再喊“小爱同学，开灯”。小爱照常管灯，DeepSeek 的回答接着播。
 
@@ -25,11 +29,11 @@
 | **照常喊“小爱同学”** | 小爱负责报时和家控。符合[分流规则](docs/concepts/native-first.md#4-识别之后交给谁回答)的开放问题自动交给大模型，无需另喊口令。 |
 | **关掉电脑** | LX06 验证包直接访问模型和在线语音服务。S12A 需[配置模型直连和设备端语音合成](docs/faq.md#always-on)，追问用小米识别。 |
 | **“最近三天有什么 AI 新闻？”** | S12A 直连 DeepSeek 时会[按问题和上下文决定是否搜索](docs/reference/native-web-search.md)。近期新闻查日期和来源，介绍西湖可以直接答。 |
-| **新闻播到一半，喊“小爱同学，开灯”** | S12A `boot1` [实测开关灯时播报仍在继续](docs/history/2026-09-09-parallel-wake-reference.md#验证)。语音叫停模型播报尚未实现。 |
+| **新闻播到一半，喊“小爱同学，开灯”** | S12A `boot1` [实测开关灯时播报仍在继续](docs/history/2026-09-09-parallel-wake-reference.md#验证)。这台初代音箱暂不支持语音打断 DeepSeek 播报。 |
 | **“带上日期和来源……”停一下，再补“每条一句话”** | S12A `boot1` 启用[首轮本地判停](docs/getting-started/conversation.md#2-再处理首轮停顿续说)后，可以把停顿前后的话识别为同一次提问。 |
-| **听完西湖介绍，接着问“那什么时候去最好？”** | 开启追问后可直接接着聊。LX06 和 S12A `boot1` 实时收音，启用提示音时等单声播完再说。S12A `boot0` 先录音再送小米识别。[选择追问方式](docs/getting-started/conversation.md) |
+| **听完西湖介绍，接着问“那什么时候去最好？”** | 开启追问后可直接接着聊。DeepSeek 分流在 LX06 和 S12A `boot1` 上实时收音，启用提示音时等单声播完再说。S12A `boot0` 先录音再送小米识别。[选择追问方式](docs/getting-started/conversation.md) |
 
-LX06 验证包关闭自动搜索和首轮本地判停。边播边开灯的实测记录来自初代。[机型和实测范围](docs/status.md) · [分流原理图](docs/concepts/native-first.md#2-把主线连起来) · [接管提示音 WAV](asset/route-beep/dongdong_523.wav)
+LX06 的 DeepSeek 试用包关闭自动搜索和首轮本地判停。边播边开灯的实测记录来自初代。[机型和实测范围](docs/status.md) · [分流原理图](docs/concepts/native-first.md#2-把主线连起来) · [接管提示音 WAV](asset/route-beep/dongdong_523.wav)
 
 <a id="硬件与风险声明"></a>
 <a id="开始之前先确认适用范围"></a>
@@ -42,7 +46,7 @@ LX06 验证包关闭自动搜索和首轮本地判停。边播边开灯的实测
 | 手里的音箱 | 实测版本 | 从这里开始 |
 |---|---|---|
 | **初代小米 AI 音箱** · S12A（MDZ-25-DA） | `1.54.8 / boot0` 或 `1.76.54 / boot1` | [还不能 SSH 登录](docs/getting-started/bringup.md#s12a) · [已有 SSH，部署客户端](docs/getting-started/quickstart.md#s12a-部署) |
-| **小爱音箱 Pro** · LX06 | `1.94.14 / boot0`，板号 `3` | [原厂机首次接入](docs/getting-started/bringup.md#lx06) · [已有 SSH，查看试用包](docs/getting-started/quickstart.md#lx06-部署) · [开发者构建](tools/lx06-route/README.md#构建) |
+| **小爱音箱 Pro** · LX06 | `1.94.14 / boot0`，板号 `3` | [原厂机首次接入](docs/getting-started/bringup.md#lx06) · [已有 SSH，查看试用包](docs/getting-started/quickstart.md#lx06-部署) · [DeepSeek 构建](tools/lx06-route/README.md#构建) · [豆包部署条件](device/doubao/DEPLOY.md) |
 
 **LX06 已有 root SSH？** 固件 `1.94.14`、板号 `3`、`boot0` 的机主可[下载免编译试用包](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)，按[安装步骤](docs/getting-started/quickstart.md#lx06-部署)先做只读检查。无需收集四份构建材料。试用包重启后失效。
 
