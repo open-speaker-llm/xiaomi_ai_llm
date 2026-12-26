@@ -2,6 +2,12 @@
 
 # 小爱音箱直连 DeepSeek 和豆包实时语音
 
+<p>
+  <img src="docs/assets/logo-deepseek.svg" height="18" alt="">&nbsp;DeepSeek
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <img src="docs/assets/logo-doubao.svg" height="18" alt="">&nbsp;豆包
+</p>
+
 **“小爱同学，呼叫豆包。”** 小爱音箱 Pro 听到双音后，就能像打电话一样全双工聊天，随时插话。说“退出豆包”，再喊小爱，家控照常。
 
 **初代 S12A 和 Pro 都能直连 DeepSeek。** 配置好设备直连后，电脑可以关机，无需中转主机；小爱继续管唤醒、报时和家控。识别、模型和语音合成仍需联网。
@@ -10,7 +16,7 @@
 
 | [▶ Pro · 呼叫豆包随时插话 · 4:41](https://www.bilibili.com/video/BV18hS3zsEMN/) | [▶ 初代 S12A · 边播新闻边开灯 · 1:40](https://www.bilibili.com/video/BV1bu4u6GEEL/) |
 |:---:|:---:|
-| [小爱音箱Pro接入豆包，喊一声就能随时插话聊天](https://www.bilibili.com/video/BV18hS3zsEMN/) | [![初代小米 AI 音箱和亮起的台灯](docs/assets/bilibili-news-demo.jpg)](https://www.bilibili.com/video/BV1bu4u6GEEL/) |
+| [![小爱音箱 Pro 亮绿灯，屏幕上显示豆包图标](docs/assets/bilibili-lx06-doubao.jpg)](https://www.bilibili.com/video/BV18hS3zsEMN/) | [![初代小米 AI 音箱和亮起的台灯](docs/assets/bilibili-news-demo.jpg)](https://www.bilibili.com/video/BV1bu4u6GEEL/) |
 
 <a id="用起来是什么样"></a>
 <a id="工作原理"></a>

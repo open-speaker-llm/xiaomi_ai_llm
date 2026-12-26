@@ -25,7 +25,7 @@
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
   <meta property="og:image:alt" content="白色初代小米 AI 音箱和黑色小爱音箱 Pro 并排摆放">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="site.css?v=20261213-2">
+  <link rel="stylesheet" href="site.css?v=20261226-3">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -59,9 +59,13 @@
   </header>
   <main class="wrap">
     <section class="hero" aria-label="切换实拍机型">
-      <input type="radio" id="demo-original" name="demo" checked>
-      <input type="radio" id="demo-pro" name="demo">
+      <input type="radio" id="demo-original" name="demo">
+      <input type="radio" id="demo-pro" name="demo" checked>
       <div class="hero-copy">
+        <p class="partners" aria-label="支持的模型">
+          <span><img src="assets/logo-deepseek.svg" width="18" height="18" alt="">DeepSeek</span>
+          <span><img src="assets/logo-doubao.svg" width="18" height="18" alt="">豆包</span>
+        </p>
         <div class="demo-picker">
           <label for="demo-original">初代 · S12A</label>
           <label for="demo-pro">Pro · 豆包</label>
@@ -81,10 +85,10 @@
         </div>
       </div>
       <div class="hero-photo">
-        <img class="original" src="assets/bilibili-news-demo.jpg" width="1920" height="1080" fetchpriority="high"
+        <img class="original" src="assets/bilibili-news-demo.jpg" width="1920" height="1080"
              alt="白色初代小米 AI 音箱旁的台灯亮起">
-        <img class="pro" src="assets/bilibili-lx06.jpg" width="1920" height="1080"
-             alt="初代音箱旁的小爱音箱 Pro 亮起绿灯">
+        <img class="pro" src="assets/bilibili-lx06-doubao.jpg" width="1200" height="675" fetchpriority="high"
+             alt="小爱音箱 Pro 亮绿灯，画面中有豆包图标">
       </div>
     </section>
     <section id="highlights">
@@ -136,6 +140,9 @@
         <article>
           <h3><span>S12A</span>初代小米 AI 音箱</h3>
           <p class="firmware">MDZ-25-DA · 1.54.8 / boot0 · 1.76.54 / boot1</p>
+          <p class="model-logos" aria-label="支持的模型">
+            <span><img src="assets/logo-deepseek.svg" width="18" height="18" alt="">DeepSeek</span>
+          </p>
           <p>已有 SSH 可直接装客户端。首次建立 SSH 需准备串口和恢复入口。模板默认由电脑提供语音合成。</p>
           <div class="pair">
             <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#s12a">准备串口和 SSH →</a>
@@ -146,6 +153,10 @@
         <article>
           <h3><span>LX06</span>小爱音箱 Pro</h3>
           <p class="firmware">板号 3 · 1.94.14 / boot0</p>
+          <p class="model-logos" aria-label="支持的模型">
+            <span><img src="assets/logo-deepseek.svg" width="18" height="18" alt="">DeepSeek</span>
+            <span><img src="assets/logo-doubao.svg" width="18" height="18" alt="">豆包</span>
+          </p>
           <p>原厂机首次接入需要拆机。已有 SSH 可下载 DeepSeek 试用包；豆包实时语音需要匹配的持久版运行环境。固件为 1.94.13 时请保留原版本，只做比对。</p>
           <div class="pair">
             <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06">原厂机首次接入 →</a>

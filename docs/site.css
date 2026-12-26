@@ -107,6 +107,28 @@ code { font: .92em var(--mono); background: #eaf0eb; padding: .11em .28em; borde
 .hero .original em { color: #ffbd78; }
 .hero h1:lang(en) { font-size: clamp(1.85rem,4vw,3.12rem); }
 .hero .lead { margin: 0; font-size: 1.06rem; color: #d9e0de; max-width: 27rem; text-wrap: pretty; }
+.partners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem 1.15rem;
+  margin: 0 0 1.1rem;
+  color: #d9e0de;
+  font: 600 .9rem/1.2 var(--mono);
+  letter-spacing: .01em;
+}
+.partners span { display: inline-flex; align-items: center; gap: .45rem; }
+.partners img { width: 18px; height: 18px; flex: none; }
+.model-logos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem .95rem;
+  margin: .95rem 0 0;
+  color: var(--muted);
+  font: 600 .88rem/1.2 var(--mono);
+}
+.model-logos span { display: inline-flex; align-items: center; gap: .4rem; }
+.model-logos img { width: 18px; height: 18px; flex: none; }
 .actions { gap: 1.25rem; margin-top: 2rem; font-size: .96rem; font-weight: 650; }
 .button { display: inline-block; color: #0b3122; background: var(--mint); padding: .75rem 1.25rem; border-radius: .6rem; }
 .button:hover { background: #bbffdb; }
@@ -131,6 +153,10 @@ code { font: .92em var(--mono); background: #eaf0eb; padding: .11em .28em; borde
 .hero-photo img.original {
   width: 205%;
   mask-image: linear-gradient(to right, transparent 59.8%, #000 66%);
+}
+.hero-photo img.pro {
+  width: 168%;
+  transform: translateY(-48%);
 }
 .home section + section { margin-top: 3.2rem; }
 .home h2 { font-size: clamp(1.45rem, 2.6vw, 1.9rem); margin: 0; letter-spacing: -.035em; }

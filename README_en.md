@@ -2,6 +2,12 @@
 
 # XiaoAI speakers × DeepSeek and Doubao Realtime Voice
 
+<p>
+  <img src="docs/assets/logo-deepseek.svg" height="18" alt="">&nbsp;DeepSeek
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <img src="docs/assets/logo-doubao.svg" height="18" alt="">&nbsp;Doubao
+</p>
+
 **“小爱同学，呼叫豆包” (“XiaoAI, call Doubao”).** On the LX06 Pro, start talking at the double chime. Full-duplex chat lets you interrupt a reply or ask a follow-up without another wake word. Say “退出豆包” to return to XiaoAI home controls.
 
 **Both the original S12A and the Pro can reach DeepSeek directly.** With direct access configured, you can turn off your computer—no relay host or Docker in the middle. XiaoAI still handles the wake word, time checks and lights. Recognition, the model and speech synthesis need the internet.
@@ -10,7 +16,7 @@
 
 | [▶ Pro · Call Doubao, interrupt anytime · 4:41](https://www.bilibili.com/video/BV18hS3zsEMN/) | [▶ S12A · Lights during the news · 1:40](https://www.bilibili.com/video/BV1bu4u6GEEL/) |
 |:---:|:---:|
-| [Doubao on the XiaoAI Speaker Pro — call once, interrupt anytime](https://www.bilibili.com/video/BV18hS3zsEMN/) | [![The original Xiaomi AI Speaker beside a lit lamp](docs/assets/bilibili-news-demo.jpg)](https://www.bilibili.com/video/BV1bu4u6GEEL/) |
+| [![XiaoAI Speaker Pro with green light and Doubao icon](docs/assets/bilibili-lx06-doubao.jpg)](https://www.bilibili.com/video/BV18hS3zsEMN/) | [![The original Xiaomi AI Speaker beside a lit lamp](docs/assets/bilibili-news-demo.jpg)](https://www.bilibili.com/video/BV1bu4u6GEEL/) |
 
 <a id="what-its-like"></a>
 <a id="how-it-works--native-first"></a>

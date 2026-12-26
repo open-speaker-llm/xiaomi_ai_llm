@@ -24,7 +24,7 @@
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
   <meta property="og:image:alt" content="The white Xiaomi AI Speaker and black XiaoAI Speaker Pro">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="../site.css?v=20261213-2">
+  <link rel="stylesheet" href="../site.css?v=20261226-3">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -58,9 +58,13 @@
   </header>
   <main class="wrap">
     <section class="hero" aria-label="Choose a speaker demo">
-      <input type="radio" id="demo-original" name="demo" checked>
-      <input type="radio" id="demo-pro" name="demo">
+      <input type="radio" id="demo-original" name="demo">
+      <input type="radio" id="demo-pro" name="demo" checked>
       <div class="hero-copy">
+        <p class="partners" aria-label="Supported models">
+          <span><img src="../assets/logo-deepseek.svg" width="18" height="18" alt="">DeepSeek</span>
+          <span><img src="../assets/logo-doubao.svg" width="18" height="18" alt="">Doubao</span>
+        </p>
         <div class="demo-picker">
           <label for="demo-original">Original · S12A</label>
           <label for="demo-pro">Pro · Doubao</label>
@@ -80,10 +84,10 @@
         </div>
       </div>
       <div class="hero-photo">
-        <img class="original" src="../assets/bilibili-news-demo.jpg" width="1920" height="1080" fetchpriority="high"
+        <img class="original" src="../assets/bilibili-news-demo.jpg" width="1920" height="1080"
              alt="The original white Xiaomi AI Speaker next to a lit lamp">
-        <img class="pro" src="../assets/bilibili-lx06.jpg" width="1920" height="1080"
-             alt="The Pro lights up green beside the original speaker">
+        <img class="pro" src="../assets/bilibili-lx06-doubao.jpg" width="1200" height="675" fetchpriority="high"
+             alt="XiaoAI Speaker Pro with green light and Doubao icon">
       </div>
     </section>
     <section id="highlights">
@@ -135,6 +139,9 @@
         <article>
           <h3><span>S12A</span>Xiaomi AI Speaker</h3>
           <p class="firmware">MDZ-25-DA · 1.54.8 / boot0 · 1.76.54 / boot1</p>
+          <p class="model-logos" aria-label="Supported models">
+            <span><img src="../assets/logo-deepseek.svg" width="18" height="18" alt="">DeepSeek</span>
+          </p>
           <p>Have SSH? Go straight to the client. First-time SSH setup uses UART. The default voice setting needs a TTS server.</p>
           <div class="pair">
             <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#s12a">UART and SSH →</a>
@@ -145,6 +152,10 @@
         <article>
           <h3><span>LX06</span>XiaoAI Speaker Pro</h3>
           <p class="firmware">Board 3 · 1.94.14 / boot0</p>
+          <p class="model-logos" aria-label="Supported models">
+            <span><img src="../assets/logo-deepseek.svg" width="18" height="18" alt="">DeepSeek</span>
+            <span><img src="../assets/logo-doubao.svg" width="18" height="18" alt="">Doubao</span>
+          </p>
           <p>The first connection to a stock unit requires opening the case. With root SSH, use the DeepSeek trial ZIP on 1.94.14. Doubao realtime voice needs a matching persistent runtime. On 1.94.13, keep your firmware and run only the comparison.</p>
           <div class="pair">
             <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06">Stock speaker setup →</a>
