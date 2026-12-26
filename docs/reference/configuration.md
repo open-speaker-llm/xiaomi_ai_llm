@@ -8,10 +8,13 @@
 
 | 机型 | 设备配置入口 |
 |---|---|
-| LX06 | 分流包自带经过清单校验的配置。API 密钥单独存放在 `/data/lx06-full/api_key` |
+| LX06 · DeepSeek | 分流包自带经过清单校验的配置。DeepSeek 密钥单独存放在 `/data/lx06-full/api_key` |
+| LX06 · 豆包实时语音 | [duplex10 持久版](../../device/doubao/DEPLOY.md)另读 `/data/lx06-doubao/voice.key`。文件只写一行豆包语音 API Key，属主为 root，权限为 `0600`。保留原 DeepSeek 密钥 |
 | S12A | 使用 `/data/native_first.env` 配置模型、语音合成和可选组件 |
 
 ### LX06 分流包
+
+下表说明 DeepSeek 试用包。豆包版另有[会话与灯效规则](../../device/doubao/README.md)。
 
 LX06 分流包从[设备配置模板](../../device/profiles/lx06-1.94.14-full.env)生成。以构建器最终生成的配置为准。修改包内配置时，通过开发机重新构建并校验清单；设备上的密钥文件可以单独更换。
 

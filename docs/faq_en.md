@@ -2,7 +2,7 @@
 
 [简体中文](faq.md) · [Project README](../README_en.md)
 
-[Models](#models) · [SSH](#hardware) · [LX06 trial](#lx06-trial) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Alternatives](#compare) · [Cost](#cost) · [Risks and license](#license)
+[Models](#models) · [SSH](#hardware) · [LX06 trial](#lx06-trial) · [Doubao](#doubao) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Alternatives](#compare) · [Cost](#cost) · [Risks and license](#license)
 
 [Watch a demo](../README_en.md#video-series) · Troubleshooting in Chinese for [S12A](runbooks/troubleshooting.md#s12a) and [LX06](runbooks/troubleshooting.md#lx06-排障)
 
@@ -32,6 +32,16 @@ The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening 
 No. On `1.94.14`, board `3`, `boot0`, [download the trial ZIP](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1) and [check your speaker](getting-started/quickstart.md#lx06-部署). Maintainers use `verified-result.json` and `target-probe.log` to verify the build. The ZIP includes `ettsc` and `xzdec`.
 
 **On `1.94.13`, keep your current firmware.** This trial does not support it. If you have SSH, you can share a [read-only comparison](getting-started/bringup.md#lx06-compare). Please keep firmware and private logs on your device.
+
+<a id="doubao"></a>
+
+## Can I talk to Doubao on the LX06 Pro like a phone call?
+
+On an LX06 running `duplex10`, say “小爱同学，打开豆包” or “小爱同学，呼叫豆包”. Start speaking at the double chime. You can interrupt a reply. Say “退出豆包” to end the call. DeepSeek routing remains available.
+
+Get everyone’s consent first. During a session the speaker streams audio directly to Doubao, including while waiting for a question or playing a regular reply. Press mute to stop capture immediately.
+
+[Doubao source](../device/doubao/README.md) requires a matching persistent runtime and a separate Doubao Voice API key. The downloadable DeepSeek trial does not include Doubao. [Deployment requirements](../device/doubao/DEPLOY.md) · [Device tests](../device/doubao/VALIDATION.md)
 
 <a id="offline"></a>
 
@@ -78,7 +88,7 @@ S12A has an on-device test for native control during LLM playback. On LX06, a ne
 
 ## Which LLMs are supported, how do I switch, and is there web search?
 
-The verified LX06 package uses DeepSeek with automatic web search turned off. The backend and search settings below apply to S12A. [Configuration](reference/configuration.md)
+The LX06 trial uses DeepSeek with automatic web search turned off. The backend and search settings below apply to S12A. [Configuration](reference/configuration.md)
 
 On the direct-from-speaker path, set `BACKEND` in `/data/native_first.env` on the device and restart the client when it is idle. Defaults in the current script:
 
@@ -101,7 +111,7 @@ On S12A with direct DeepSeek access, `LLM_WEB_SEARCH=auto` adds a decision reque
 
 ## How do I know the LLM is answering, and when it has finished?
 
-On LX06 with cues enabled, two sounds and a green light signal handoff. The light becomes a green chase during playback. After the complete answer, the native light effect returns and a single sound plays before follow-up listening starts. [On-device results](status.md#已有验证证据)
+On LX06 with DeepSeek cues enabled, two sounds and a green light signal handoff. The light becomes a green chase during playback. After the complete answer, the native light effect returns and a single sound plays before follow-up listening starts. [On-device results](status.md#已有验证证据)
 
 On S12A with on-device streaming and [audio cues](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17) enabled, “dong-dong” and the green takeover light signal routing to the LLM. Web search first says “搜索中，请稍等。” (Searching, please wait). The green light rotates when the first filler or answer audio starts playing.
 
@@ -113,7 +123,7 @@ See [configuration](reference/configuration.md) for supported paths and controls
 
 ## Can I ask follow-ups without the wake word, and how does that end?
 
-LX06 boot0 uses live Xiaomi recognition with the matching package and follow-up enabled. Wait until the end cue finishes before speaking. The deployed LX06 profile enables spoken exit phrases. The S12A example leaves them off. That exit behavior is still pending a dedicated on-device test. [Follow-up setup](getting-started/conversation.md)
+In a [Doubao session](#doubao) you can interrupt a reply without waiting for a cue. DeepSeek on LX06 boot0 uses live Xiaomi recognition with the matching package and follow-up enabled. Wait until the end cue finishes before speaking. The deployed LX06 profile enables spoken exit phrases. The S12A example leaves them off. That exit behavior is still pending a dedicated on-device test. [Follow-up setup](getting-started/conversation.md)
 
 With the matching component installed and enabled, S12A boot1 can listen again after the answer and keep the same context. The words still come from Xiaomi's cloud. A steady green light means it is ready for the next utterance. Native VAD decides when speech has stopped. After the end cue, real-time follow-up uses `FOLLOWUP_TIMEOUT` (8 seconds by default) as the listening turn’s timeout limit. Native VAD or a session-end event may stop listening earlier; it is not a guaranteed full 8-second wait. Without the end-cue path, `NATIVE_ASR_LISTEN_TIMEOUT` (20 seconds by default) is the whole-turn safety timeout. Staying quiet ends the session.
 

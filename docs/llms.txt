@@ -6,15 +6,16 @@
 
 ## 事实
 
+- [LX06 豆包实时语音](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/device/doubao/README.md)支持连续对话和播放中插话。duplex10 提供源码，依赖匹配的持久版运行环境和独立的豆包语音密钥。DeepSeek 免编译试用包不含豆包。
 - S12A 实测 1.54.8 / boot0、1.76.54 / boot1。LX06 实测 1.94.14 / boot0、板号 3。
-- 原生优先：开灯、天气、报时、音量等仍可交给小爱。不保证每一句都路由正确。播放中用语音停掉大模型回答尚未实现。
-- 客户端在音箱上。语音识别走小米云，大模型走配置的云 API，EdgeTTS 走微软在线语音合成。可选的本机 Silero VAD 只判断说完没有，不是大模型。
+- 原生优先：开灯、天气、报时、音量等仍可交给小爱。不保证每一句都路由正确。DeepSeek 播报暂不支持语音打断。豆包实时语音支持播放中插话。
+- 客户端在音箱上。豆包会话直接收发音频。普通分流的语音识别走小米云，大模型走配置的云 API，EdgeTTS 走微软在线语音合成。可选的本机 Silero VAD 只判断说完没有，不是大模型。
 - LX06 验证包由音箱直连 DeepSeek 和 EdgeTTS。S12A 选择直连、设备端 TTS 和小米语音识别时也可脱离常驻电脑。
 - S12A 音箱直连可选后端包括 deepseek（默认 deepseek-flash）、glm（glm-5.3-flash）、kimi（kimi-k2.6）、minimax（MiniMax-M2.7），或用 LLM_API_BASE / LLM_MODEL / LLM_API_KEY 指向其他 OpenAI 兼容接口。本地模型（如 Ollama）尚未测试。
 - S12A 直连 DeepSeek 时默认启用自动联网搜索。一般检索失败时默认 LLM_WEB_FALLBACK=answer，要求说明未查到实时信息。设为 fail 改为固定失败提示。LX06 验证包关闭自动联网搜索。
 - 2026-11-06 合并的 [PR #17](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17)：设备端流式 LLM 接管时“咚咚”加绿灯，联网搜索先播“搜索中，请稍等。”，完整回答后“咚”一声；启用 boot1 实时追问后，结束音播完再进入绿灯常亮的收听窗口。绿灯原本就有，native_multirounds 跳过结束音。配置见 LLM_ROUTE_BEEP、LLM_END_BEEP、LLM_WEB_FILLER。
-- LX06 和 S12A 都能在符合条件时自动接管开放问题。LX06 从最终识别文本判断，S12A 可根据原厂结果或失败播报接管。LX06 响双声并亮绿灯，播报时用绿色跑马灯，收尾单声结束后才启动原厂实时续听。
-- 口头结束语由 FOLLOWUP_EXIT_ENABLED 控制。S12A 示例关闭，LX06 验证包开启。启用后，追问窗口里单独说出“结束对话 / 退出对话 / 停止对话 / 不聊了 / 退下”才会直接结束。真人收听验收尚未完成。
+- LX06 和 S12A 都能在符合条件时自动接管开放问题。LX06 从最终识别文本判断，S12A 可根据原厂结果或失败播报接管。LX06 的 DeepSeek 分流响双声并亮绿灯，播报时用绿色跑马灯，收尾单声结束后才启动原厂实时续听。
+- 普通分流的口头结束语由 FOLLOWUP_EXIT_ENABLED 控制。S12A 示例关闭，LX06 验证包开启。启用后，追问窗口里单独说出“结束对话 / 退出对话 / 停止对话 / 不聊了 / 退下”才会直接结束。真人收听验收尚未完成。
 - S12A 可从串口和 SSH 入手。LX06 原厂机首次接入需拆机连接 Micro-USB。已有 root SSH 和恢复入口的 1.94.14 机主可[下载试用包](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)，无需自行收集四份构建材料。1.94.13 暂不支持安装，已有 SSH 时可参与[只读比对](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06-compare)。
 - 自有代码 MIT。device/ettsc/src/gec_v2.rs 为 LGPL-3.0-only。音箱端 EdgeTTS 无需单独配置合成密钥。模型与搜索用量由服务商计费。
 
