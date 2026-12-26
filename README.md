@@ -115,16 +115,6 @@ LX06 的 DeepSeek 试用包关闭自动搜索和首轮本地判停。边播边�
 
 <a id="实机展示"></a>
 
-<details>
-<summary>展开实机动图和绿灯特写</summary>
-
-| 初代小米 AI 音箱（S12A） | 小爱音箱 Pro（LX06） |
-|:---:|:---:|
-| <img src="docs/assets/demo-native-vs-llm.gif" alt="S12A 开灯、问 DeepSeek 并免唤醒追问" width="162"> | [<img src="docs/assets/lx06-deepseek-green.jpg" alt="小爱音箱 Pro（LX06）切到 DeepSeek 时亮绿灯" width="418">](https://www.bilibili.com/video/BV12eCfzKECQ/) |
-| [S12A 上手](docs/getting-started/quickstart.md#s12a-部署) | [LX06 上手](docs/getting-started/quickstart.md#lx06-部署) |
-
-</details>
-
 [YouTube 演示](https://www.youtube.com/watch?v=1R8bhbN42KE) · [项目网站](https://open-speaker-llm.github.io/xiaomi_ai_llm/) · [English FAQ](docs/faq_en.md)
 
 <a id="仓库结构"></a>

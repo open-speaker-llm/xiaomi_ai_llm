@@ -121,16 +121,6 @@ S12A uses `LLM_WEB_SEARCH=auto` by default when calling DeepSeek directly. Each 
 | [02 · How routing works](https://www.bilibili.com/video/BV1Vzja69ELB/) | [Conversation flow](docs/concepts/native-first.md) |
 | [01 · DeepSeek on the original speaker](https://www.bilibili.com/video/BV1ShjG6tEVz/) | [S12A checks](docs/getting-started/quickstart.md#5-按顺序完成三条验证) |
 
-<details>
-<summary>See the speakers in action</summary>
-
-| Original Xiaomi AI Speaker (S12A) | XiaoAI Speaker Pro (LX06) |
-|:---:|:---:|
-| <img src="docs/assets/demo-native-vs-llm.gif" alt="S12A turns on a light, answers with DeepSeek, and listens for a follow-up" width="162"> | [<img src="docs/assets/lx06-deepseek-green.jpg" alt="Green light on the XiaoAI Speaker Pro (LX06) during DeepSeek handoff" width="418">](https://www.bilibili.com/video/BV12eCfzKECQ/) |
-| [S12A setup](docs/getting-started/quickstart.md#s12a-部署) | [LX06 setup](docs/getting-started/quickstart.md#lx06-部署) |
-
-</details>
-
 <a id="repository-layout"></a>
 
 ## Explore and contribute
