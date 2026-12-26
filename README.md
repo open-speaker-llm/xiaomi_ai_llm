@@ -14,9 +14,24 @@
 
 [选我的音箱](#选择音箱) · [使用场景](#使用场景) · [查配置与排障](docs/README.md#按任务查找) · [常见问题](docs/faq.md) · [English](README_en.md)
 
-| [▶ Pro · 呼叫豆包随时插话 · 4:41](https://www.bilibili.com/video/BV18hS3zsEMN/) | [▶ 初代 S12A · 边播新闻边开灯 · 1:40](https://www.bilibili.com/video/BV1bu4u6GEEL/) |
-|:---:|:---:|
-| [![小爱音箱 Pro 亮绿灯，屏幕上显示豆包图标](docs/assets/bilibili-lx06-doubao.jpg)](https://www.bilibili.com/video/BV18hS3zsEMN/) | [![初代小米 AI 音箱和亮起的台灯](docs/assets/bilibili-news-demo.jpg)](https://www.bilibili.com/video/BV1bu4u6GEEL/) |
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="https://www.bilibili.com/video/BV18hS3zsEMN/">▶ Pro · 呼叫豆包随时插话 · 4:41</a>
+    </td>
+    <td width="50%" align="center">
+      <a href="https://www.bilibili.com/video/BV1bu4u6GEEL/">▶ 初代 S12A · 边播新闻边开灯 · 1:40</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="https://www.bilibili.com/video/BV18hS3zsEMN/"><img src="docs/assets/bilibili-lx06-doubao.jpg" width="100%" alt="小爱音箱 Pro 亮绿灯，屏幕上显示豆包图标"></a>
+    </td>
+    <td width="50%" align="center">
+      <a href="https://www.bilibili.com/video/BV1bu4u6GEEL/"><img src="docs/assets/bilibili-news-demo.jpg" width="100%" alt="初代小米 AI 音箱和亮起的台灯"></a>
+    </td>
+  </tr>
+</table>
 
 <a id="用起来是什么样"></a>
 <a id="工作原理"></a>

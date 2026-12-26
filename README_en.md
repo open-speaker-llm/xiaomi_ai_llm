@@ -14,9 +14,24 @@
 
 [Choose a speaker](#getting-started) · [Everyday examples](#six-everyday-examples) · [Quick links](#quick-links) · [FAQ](docs/faq_en.md) · [简体中文](README.md)
 
-| [▶ Pro · Call Doubao, interrupt anytime · 4:41](https://www.bilibili.com/video/BV18hS3zsEMN/) | [▶ S12A · Lights during the news · 1:40](https://www.bilibili.com/video/BV1bu4u6GEEL/) |
-|:---:|:---:|
-| [![XiaoAI Speaker Pro with green light and Doubao icon](docs/assets/bilibili-lx06-doubao.jpg)](https://www.bilibili.com/video/BV18hS3zsEMN/) | [![The original Xiaomi AI Speaker beside a lit lamp](docs/assets/bilibili-news-demo.jpg)](https://www.bilibili.com/video/BV1bu4u6GEEL/) |
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="https://www.bilibili.com/video/BV18hS3zsEMN/">▶ Pro · Call Doubao, interrupt anytime · 4:41</a>
+    </td>
+    <td width="50%" align="center">
+      <a href="https://www.bilibili.com/video/BV1bu4u6GEEL/">▶ S12A · Lights during the news · 1:40</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="https://www.bilibili.com/video/BV18hS3zsEMN/"><img src="docs/assets/bilibili-lx06-doubao.jpg" width="100%" alt="XiaoAI Speaker Pro with green light and Doubao icon"></a>
+    </td>
+    <td width="50%" align="center">
+      <a href="https://www.bilibili.com/video/BV1bu4u6GEEL/"><img src="docs/assets/bilibili-news-demo.jpg" width="100%" alt="The original Xiaomi AI Speaker beside a lit lamp"></a>
+    </td>
+  </tr>
+</table>
 
 <a id="what-its-like"></a>
 <a id="how-it-works--native-first"></a>
