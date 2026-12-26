@@ -1,13 +1,13 @@
 # xiaomi_ai_llm
 
-> 初代小米 AI 音箱（S12A）和小爱音箱 Pro（LX06）都能直连 DeepSeek。家控和报时由小爱处理，匹配的开放问题转给云端大模型，在线 EdgeTTS 播报。
+> 初代小米 AI 音箱（S12A）和小爱音箱 Pro（LX06）都能直连 DeepSeek。Pro 还可呼叫豆包实时语音，全双工随时插话。家控和报时由小爱处理，匹配的开放问题转给云端大模型，在线 EdgeTTS 播报。
 
-> The original Xiaomi AI Speaker (S12A, MDZ-25-DA) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. Native XiaoAI handles smart-home commands and time announcements. The speaker sends matching questions to a cloud LLM and plays the answer with EdgeTTS.
+> The original Xiaomi AI Speaker (S12A, MDZ-25-DA) and XiaoAI Speaker Pro (LX06) can both connect directly to DeepSeek. The Pro can also call Doubao Realtime Voice for full-duplex interruptible chat. Native XiaoAI handles smart-home commands and time announcements. The speaker sends matching questions to a cloud LLM and plays the answer with EdgeTTS.
 
 ## 事实
 
-- [LX06 豆包实时语音](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/device/doubao/README.md)支持连续对话和播放中插话。duplex10 提供源码，依赖匹配的持久版运行环境和独立的豆包语音密钥。DeepSeek 免编译试用包不含豆包。
-- S12A 实测 1.54.8 / boot0、1.76.54 / boot1。LX06 实测 1.94.14 / boot0、板号 3。
+- [LX06 豆包实时语音](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/device/doubao/README.md)支持连续对话和播放中插话。源码依赖匹配的持久版运行环境和独立的豆包语音密钥。DeepSeek 免编译试用包不含豆包。
+- S12A 实测 1.54.8 / boot0、1.76.54 / boot1。LX06 实测 1.94.14 / boot0、板号 3。S12（社区实测）见 [S12 与 S12A 差异](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/s12-model-comparison.md)。
 - 原生优先：开灯、天气、报时、音量等仍可交给小爱。不保证每一句都路由正确。DeepSeek 播报暂不支持语音打断。豆包实时语音支持播放中插话。
 - 客户端在音箱上。豆包会话直接收发音频。普通分流的语音识别走小米云，大模型走配置的云 API，EdgeTTS 走微软在线语音合成。可选的本机 Silero VAD 只判断说完没有，不是大模型。
 - LX06 验证包由音箱直连 DeepSeek 和 EdgeTTS。S12A 选择直连、设备端 TTS 和小米语音识别时也可脱离常驻电脑。
@@ -21,7 +21,7 @@
 
 ## 文档
 
-- [本项目、XiaoGPT、MiGPT 和 Open-XiaoAI 的部署取舍](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/concepts/comparison.md#四个项目怎么选)
+- [本项目特点](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/faq.md#compare)
 - [按任务查找](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/README.md#按任务查找)
 - [LX06 分流包与输入](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md)
 - [运行和恢复](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/operations.md)
@@ -50,5 +50,6 @@
 - 第 2 期：[「小爱同学，呼叫 DeepSeek！」老款小爱直连大模型，原理一次讲清](https://www.bilibili.com/video/BV1Vzja69ELB/)
 - 第 3 期：[让小爱联网搜最新新闻，播到一半喊"开灯"，灯亮了、新闻没停](https://www.bilibili.com/video/BV1bu4u6GEEL/)（1:40）
 - 第 4 期：[小爱现在是不是大模型在回答？这次听声音就知道](https://www.bilibili.com/video/BV16W4E6XEtv/)（3:57，已发布 2026-11-07）
-- 第 5 期 · [从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！](https://www.bilibili.com/video/BV12eCfzKECQ/)（1:55，已发布 2026-12-12）
+- 第 5 期 · [从初代小米 AI 音箱到小爱音箱 Pro，又一款接上 DeepSeek 了！](https://www.bilibili.com/video/BV12eCfzKECQ/)（4:37，已发布 2026-12-12）
+- 第 6 期 · [小爱音箱Pro接入豆包，喊一声就能随时插话聊天](https://www.bilibili.com/video/BV18hS3zsEMN/)（4:41）
 - [YouTube](https://www.youtube.com/watch?v=1R8bhbN42KE)

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Language" content="zh-CN">
   <meta name="applicable-device" content="pc,mobile">
-  <title>初代小米 AI 音箱（S12A）与小爱音箱 Pro（LX06）接入 DeepSeek</title>
-  <meta name="description" content="初代小米 AI 音箱（S12A）和小爱音箱 Pro（LX06）都可直连 DeepSeek，无需额外的中转服务。看初代边播新闻边开灯、Pro 连续追问的实拍，对比四种开源方案。">
+  <title>小爱音箱直连 DeepSeek 和豆包实时语音（S12A · LX06）</title>
+  <meta name="description" content="小爱音箱 Pro 喊「呼叫豆包」即可全双工随时插话；初代 S12A 与 Pro 都能直连 DeepSeek，免中转电脑，保留小爱家控。">
   <meta name="google-site-verification" content="aXk9p3gt7728-7YqerejhATlcEIk8OsvVvbnQnRWZHQ" />
-  <meta name="keywords" content="小爱音箱,小爱音箱 Pro,小爱音箱接入DeepSeek,小爱同学,大模型,小米AI音箱,MDZ-25-DA,S12A,LX06,DeepSeek,Xiaomi XiaoAI speaker LLM">
+  <meta name="keywords" content="小爱音箱,小爱音箱 Pro,小爱音箱接入DeepSeek,豆包实时语音,小爱同学,大模型,小米AI音箱,MDZ-25-DA,S12A,LX06,DeepSeek,Xiaomi XiaoAI speaker LLM">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://open-speaker-llm.github.io/xiaomi_ai_llm/">
   <link rel="alternate" hreflang="zh-CN" href="https://open-speaker-llm.github.io/xiaomi_ai_llm/">
@@ -19,11 +19,11 @@
   <meta property="og:locale" content="zh_CN">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:site_name" content="xiaomi_ai_llm">
-  <meta property="og:title" content="初代小米 AI 音箱（S12A）与小爱音箱 Pro（LX06）接入 DeepSeek">
-  <meta property="og:description" content="初代小米 AI 音箱（S12A）和小爱音箱 Pro（LX06）都可直连 DeepSeek，无需额外的中转服务。看初代边播新闻边开灯、Pro 连续追问的实拍，对比四种开源方案。">
+  <meta property="og:title" content="小爱音箱直连 DeepSeek 和豆包实时语音（S12A · LX06）">
+  <meta property="og:description" content="小爱音箱 Pro 喊「呼叫豆包」即可全双工随时插话；初代 S12A 与 Pro 都能直连 DeepSeek，免中转电脑，保留小爱家控。">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/">
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
-  <meta property="og:image:alt" content="第 5 期封面，白色初代小米 AI 音箱和黑色小爱音箱 Pro 并排摆放">
+  <meta property="og:image:alt" content="白色初代小米 AI 音箱和黑色小爱音箱 Pro 并排摆放">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="site.css?v=20261213-2">
   <script type="application/ld+json">
@@ -32,7 +32,7 @@
     "@type": "SoftwareSourceCode",
     "@id": "https://open-speaker-llm.github.io/xiaomi_ai_llm/#software",
     "name": "xiaomi_ai_llm",
-    "description": "初代小米 AI 音箱（S12A）和小爱音箱 Pro（LX06）都可直连 DeepSeek，无需额外的中转服务。看初代边播新闻边开灯、Pro 连续追问的实拍，对比四种开源方案。",
+    "description": "小爱音箱 Pro 喊「呼叫豆包」即可全双工随时插话；初代 S12A 与 Pro 都能直连 DeepSeek，免中转电脑，保留小爱家控。",
     "codeRepository": "https://github.com/open-speaker-llm/xiaomi_ai_llm",
     "url": "https://open-speaker-llm.github.io/xiaomi_ai_llm/",
     "programmingLanguage": ["Shell", "Python", "C", "Rust"],
@@ -45,7 +45,7 @@
 <body class="home">
   <header class="top">
     <div class="wrap">
-      <p class="brand"><a href="./">小爱音箱 × DeepSeek</a></p>
+      <p class="brand"><a href="./">小爱音箱 × DeepSeek · 豆包</a></p>
       <nav aria-label="主导航">
         <a href="./" aria-current="page">首页</a>
         <a href="models.html">机型</a>
@@ -64,19 +64,19 @@
       <div class="hero-copy">
         <div class="demo-picker">
           <label for="demo-original">初代 · S12A</label>
-          <label for="demo-pro">Pro · LX06</label>
+          <label for="demo-pro">Pro · 豆包</label>
         </div>
         <h1>
           <span class="original">新闻还在播，<br><em>灯已经亮了。</em></span>
-          <span class="pro">只喊一次小爱，<br><em>接着问两轮。</em></span>
+          <span class="pro">喊一声呼叫豆包，<br><em>随时插话聊天。</em></span>
         </h1>
         <div aria-live="polite">
           <p class="lead original">“小爱同学，最近三天有什么 AI 新闻？”初代音箱直连 DeepSeek 查找答案。听到一半，再喊“小爱同学，开灯”。</p>
-          <p class="lead pro">“小爱同学，用一句话介绍杭州西湖。”等收尾音播完，直接问“什么时候去最好？”还可以接着问“那下雨天呢？”</p>
+          <p class="lead pro">“小爱同学，呼叫豆包。”听到双音就能像打电话一样聊。豆包说到一半可以直接插话。说“退出豆包”回到小爱。</p>
         </div>
         <div class="actions">
           <a class="button original" href="https://www.bilibili.com/video/BV1bu4u6GEEL/"><span aria-hidden="true">▶</span> 看开灯实拍 · 1:40</a>
-          <a class="button pro" href="https://www.bilibili.com/video/BV12eCfzKECQ/"><span aria-hidden="true">▶</span> 看追问实拍 · 1:55</a>
+          <a class="button pro" href="https://www.bilibili.com/video/BV18hS3zsEMN/"><span aria-hidden="true">▶</span> 看豆包实拍 · 4:41</a>
           <a class="play" href="#start">选我的音箱 ↓</a>
         </div>
       </div>
@@ -89,10 +89,15 @@
     </section>
     <section id="highlights">
       <div class="section-heading">
-        <h2>小爱和 DeepSeek 怎么配合？</h2>
-        <a href="#compare">对比四个开源项目 →</a>
+        <h2>小爱、DeepSeek 和豆包怎么配合？</h2>
+        <a href="faq.html#compare">本项目有什么特点 →</a>
       </div>
       <ul class="features">
+        <li>
+          <span>LX06 · 豆包</span>
+          <h3><a href="faq.html#doubao">呼叫豆包，随时插话 <span aria-hidden="true">↗</span></a></h3>
+          <p>喊“小爱同学，呼叫豆包”，听到双音就能聊。回答中途可插话，说“退出豆包”回到小爱。</p>
+        </li>
         <li>
           <span>S12A + LX06</span>
           <h3><a href="faq.html#native">家电还是小爱管 <span aria-hidden="true">↗</span></a></h3>
@@ -118,13 +123,8 @@
           <h3><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/history/2026-09-09-parallel-wake-reference.md#验证">播报时还能喊小爱 <span aria-hidden="true">↗</span></a></h3>
           <p>新闻还在播，喊“小爱同学，开灯”。初代实测灯亮后，播报仍在继续。</p>
         </li>
-        <li>
-          <span>S12A · boot1</span>
-          <h3><a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/conversation.md#2-再处理首轮停顿续说">停一下，再把话说完 <span aria-hidden="true">↗</span></a></h3>
-          <p>启用首轮本地判停后，说完“带上日期和来源”，可以稍停再补“每条一句话”。</p>
-        </li>
       </ul>
-      <p class="note">Pro 的 DeepSeek 试用包关闭自动搜索和首轮本地判停。边播边开灯的实测记录来自初代。 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">核对实测范围 →</a></p>
+      <p class="note">Pro 的 DeepSeek 试用包关闭自动搜索和首轮本地判停，也不含豆包。边播边开灯的实测记录来自初代。 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md">核对实测范围 →</a></p>
     </section>
 
     <section id="start">
@@ -140,16 +140,17 @@
           <div class="pair">
             <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#s12a">准备串口和 SSH →</a>
             <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">我已能登录 →</a>
+            <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/s12-model-comparison.md">S12 与 S12A 差异 →</a>
           </div>
         </article>
         <article>
           <h3><span>LX06</span>小爱音箱 Pro</h3>
           <p class="firmware">板号 3 · 1.94.14 / boot0</p>
-          <p>原厂机首次接入需要拆机。已有 SSH 可下载 DeepSeek 试用包。固件为 1.94.13 时请保留原版本，只做比对。</p>
+          <p>原厂机首次接入需要拆机。已有 SSH 可下载 DeepSeek 试用包；豆包实时语音需要匹配的持久版运行环境。固件为 1.94.13 时请保留原版本，只做比对。</p>
           <div class="pair">
             <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06">原厂机首次接入 →</a>
-            <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">DeepSeek 试用包 →</a>
-            <a href="faq.html#doubao">豆包实时语音源码 →</a>
+            <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">接 DeepSeek（试用包） →</a>
+            <a href="faq.html#doubao">接豆包实时语音 →</a>
             <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06-compare">1.94.13 只读比对 →</a>
           </div>
         </article>
@@ -181,16 +182,16 @@
 
     <section id="compare">
       <div class="section-heading">
-        <h2>小爱接大模型，怎么选？</h2>
-        <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/concepts/comparison.md">查看取舍和依据 →</a>
+        <h2>本项目有什么特点？</h2>
+        <a href="faq.html#compare">常见问题说明 →</a>
       </div>
       <ul class="routes">
-        <li><a href="faq.html#always-on">xiaomi_ai_llm ↗</a><strong>想保留小爱家控，平时关掉电脑</strong><span>直连时客户端在音箱上运行。安装需要 SSH 和匹配固件。</span></li>
-        <li><a href="https://github.com/yihong0618/xiaogpt">XiaoGPT ↗</a><strong>想用小米账号试不同模型</strong><span>在另一台设备上运行 Python 程序或 Docker 容器。</span></li>
-        <li><a href="https://github.com/idootop/mi-gpt">MiGPT ↗</a><strong>想定制角色、记忆和音色</strong><span>在另一台设备上运行 Node.js 程序或 Docker 容器。</span></li>
-        <li><a href="https://github.com/idootop/open-xiaoai">Open-XiaoAI ↗</a><strong>想自定义唤醒词和语音交互</strong><span>在音箱上安装客户端，配合服务端程序使用。</span></li>
+        <li><a href="faq.html#always-on">直接跑在音箱上 ↗</a><strong>免中转电脑 / Docker</strong><span>直连配置下，客户端在音箱上访问模型和语音服务。</span></li>
+        <li><a href="faq.html#native">保留小爱原生能力 ↗</a><strong>唤醒、报时和家控照旧</strong><span>匹配的开放问题自动转给大模型，无需另喊口令。</span></li>
+        <li><a href="faq.html#doubao">Pro 可呼叫豆包 ↗</a><strong>全双工随时插话</strong><span>需匹配的持久版运行环境；DeepSeek 试用包不含豆包。</span></li>
+        <li><a href="install.html">按机型安装 ↗</a><strong>S12A 与 LX06 分路径</strong><span>安装需要 SSH 和匹配固件。仅在自有设备上操作。</span></li>
       </ul>
-      <p class="note">以上是各项目官方文档中的入门方式。S12A 示例配置默认由电脑合成语音。要脱离常驻电脑，请先<a href="faq.html#always-on">核对直连条件</a>。</p>
+      <p class="note">S12A 示例配置默认由电脑合成语音。要脱离常驻电脑，请先<a href="faq.html#always-on">核对直连条件</a>。</p>
     </section>
 
     <section class="experience">
@@ -217,10 +218,10 @@
       <div>
         <h2>开始前常问</h2>
         <ul>
+          <li><a href="faq.html#doubao">Pro 能呼叫豆包、随时插话吗？</a></li>
           <li><a href="faq.html#always-on">电脑或 NAS 要一直开着吗？</a></li>
           <li><a href="faq.html#offline">能离线使用吗？语音会发到哪里？</a></li>
           <li><a href="faq.html#llm">可以换模型、联网查新闻吗？</a></li>
-          <li><a href="faq.html#cost">哪些请求可能产生费用？</a></li>
           <li><a href="faq.html#native">开灯和报时还能照常使用吗？</a></li>
         </ul>
         <a href="faq.html">全部常见问题 →</a>
@@ -228,6 +229,7 @@
       <div>
         <h2>实机视频</h2>
         <ul>
+          <li><a href="https://www.bilibili.com/video/BV18hS3zsEMN/"><span>06</span> 小爱音箱 Pro 接入豆包</a></li>
           <li><a href="https://www.bilibili.com/video/BV12eCfzKECQ/"><span>05</span> 小爱音箱 Pro 也接上了 DeepSeek</a></li>
           <li><a href="https://www.bilibili.com/video/BV16W4E6XEtv/"><span>04</span> 听提示音分辨谁在回答</a></li>
           <li><a href="https://www.bilibili.com/video/BV1bu4u6GEEL/"><span>03</span> 播着新闻也能开灯</a></li>

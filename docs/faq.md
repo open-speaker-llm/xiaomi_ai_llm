@@ -2,7 +2,7 @@
 
 [English](faq_en.md) · [项目首页](../README.md)
 
-[机型](#models) · [拆机与 SSH](#hardware) · [LX06 试用包](#lx06-trial) · [豆包](#doubao) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [接入路线](#compare) · [费用](#cost) · [风险与许可](#license)
+[机型](#models) · [拆机与 SSH](#hardware) · [LX06 试用包](#lx06-trial) · [豆包](#doubao) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [项目特点](#compare) · [费用](#cost) · [风险与许可](#license)
 
 [观看实机视频](../README.md#视频系列) · [S12A 排障](runbooks/troubleshooting.md#s12a) · [LX06 排障](runbooks/troubleshooting.md#lx06-排障)
 
@@ -13,6 +13,7 @@
 | 实测设备 | 固件 |
 |---|---|
 | 初代小米 AI 音箱（S12A，产品型号 MDZ-25-DA） | `boot0` `1.54.8`、`boot1` `1.76.54` |
+| S12（社区实测，系统代号 S12） | `boot1` `1.74.18`（黑板）；边界见[与 S12A 的差异](reference/s12-model-comparison.md) |
 | 小爱音箱 Pro（LX06） | `boot0` `1.94.14`、板号 `3` |
 
 核对产品型号、系统代号和固件后，再按对应步骤接入。[设备与准备](reference/hardware.md) · [真机验证](status.md)
@@ -137,11 +138,9 @@ S12A 示例配置默认关闭口头结束语，LX06 的 DeepSeek 分流包开启
 
 <a id="compare"></a>
 
-## 和 mi-gpt、open-xiaoai 有什么不同？
+## 这个项目有什么特点？
 
-本项目保留原厂唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务，家里无需额外的常驻主机。安装需要 SSH 和匹配固件。LX06 的试用包包含所需的语音合成程序和解码器。
-
-[XiaoGPT](https://github.com/yihong0618/xiaogpt) 和 [MiGPT](https://github.com/idootop/mi-gpt) 的入门方式都从小米账号开始，分别用 Python 或 Node.js 运行，也都提供 Docker 方案。[Open-XiaoAI](https://github.com/idootop/open-xiaoai) 使用音箱客户端配合服务端，适合定制唤醒词和语音交互。[四个项目怎么选](concepts/comparison.md#四个项目怎么选) · [检查机型](reference/hardware.md)
+本项目把客户端直接跑在音箱上：免中转电脑或 Docker，保留小爱原生唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务。安装需要 SSH 和匹配固件。LX06 的 DeepSeek 试用包包含所需的语音合成程序和解码器；豆包实时语音另需匹配的持久版运行环境。[检查机型](reference/hardware.md) · [相关参考项目致谢](../README.md#相关项目)
 
 <a id="cost"></a>
 
