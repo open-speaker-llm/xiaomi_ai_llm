@@ -154,10 +154,6 @@ code { font: .92em var(--mono); background: #eaf0eb; padding: .11em .28em; borde
   width: 205%;
   mask-image: linear-gradient(to right, transparent 59.8%, #000 66%);
 }
-.hero-photo img.pro {
-  width: 168%;
-  transform: translateY(-48%);
-}
 .home section + section { margin-top: 3.2rem; }
 .home h2 { font-size: clamp(1.45rem, 2.6vw, 1.9rem); margin: 0; letter-spacing: -.035em; }
 .section-heading { margin-bottom: 1.1rem; }

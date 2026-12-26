@@ -5,7 +5,7 @@
 <p>
   <img src="docs/assets/logo-deepseek.svg" height="18" alt="">&nbsp;DeepSeek
   &nbsp;&nbsp;·&nbsp;&nbsp;
-  <img src="docs/assets/logo-doubao.svg" height="18" alt="">&nbsp;Doubao
+  <img src="docs/assets/logo-doubao.png" height="18" alt="">&nbsp;Doubao
 </p>
 
 **“小爱同学，呼叫豆包” (“XiaoAI, call Doubao”).** On the LX06 Pro, start talking at the double chime. Full-duplex chat lets you interrupt a reply or ask a follow-up without another wake word. Say “退出豆包” to return to XiaoAI home controls.

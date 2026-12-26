@@ -5,7 +5,7 @@
 <p>
   <img src="docs/assets/logo-deepseek.svg" height="18" alt="">&nbsp;DeepSeek
   &nbsp;&nbsp;·&nbsp;&nbsp;
-  <img src="docs/assets/logo-doubao.svg" height="18" alt="">&nbsp;豆包
+  <img src="docs/assets/logo-doubao.png" height="18" alt="">&nbsp;豆包
 </p>
 
 **“小爱同学，呼叫豆包。”** 小爱音箱 Pro 听到双音后，就能像打电话一样全双工聊天，随时插话。说“退出豆包”，再喊小爱，家控照常。
