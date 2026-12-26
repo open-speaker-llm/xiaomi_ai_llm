@@ -12,7 +12,7 @@
 
 **Both the original S12A and the Pro can reach DeepSeek directly.** With direct access configured, you can turn off your computer—no relay host or Docker in the middle. XiaoAI still handles the wake word, time checks and lights. Recognition, the model and speech synthesis need the internet.
 
-[Choose a speaker](#getting-started) · [Everyday examples](#six-everyday-examples) · [Quick links](#quick-links) · [FAQ](docs/faq_en.md) · [简体中文](README.md)
+[Supported speakers](#supported-speakers) · [Everyday examples](#six-everyday-examples) · [Quick links](#quick-links) · [FAQ](docs/faq_en.md) · [简体中文](README.md)
 
 <table>
   <tr>
@@ -53,8 +53,10 @@ The LX06 DeepSeek trial disables automatic web search and local first-turn endpo
 
 <a id="tested-speakers"></a>
 <a id="is-this-for-you"></a>
+<a id="getting-started"></a>
+<a id="supported-speakers"></a>
 
-## Getting started
+## Supported speakers
 
 Ask for the time before installing anything. Use the same question afterwards to verify native speech. The [FAQ](docs/faq_en.md) is in English. The installation guides and test records are in Chinese.
 
