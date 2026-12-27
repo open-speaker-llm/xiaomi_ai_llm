@@ -12,7 +12,7 @@
 
 **Both the original S12A and the Pro can reach DeepSeek directly.** With direct access configured, you can turn off your computer—no relay host or Docker in the middle. XiaoAI still handles the wake word, time checks and lights. Recognition, the model and speech synthesis need the internet.
 
-[Supported speakers](#supported-speakers) · [Everyday examples](#six-everyday-examples) · [Quick links](#quick-links) · [FAQ](docs/faq_en.md) · [简体中文](README.md)
+[Supported speakers](#supported-speakers) · [Everyday examples](#six-everyday-examples) · [Quick links](#quick-links) · [FAQ](docs/faq_en.md) · [Project site](https://open-speaker-llm.github.io/xiaomi_ai_llm/en/) · [简体中文](README.md)
 
 <table>
   <tr>

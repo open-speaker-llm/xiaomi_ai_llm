@@ -12,7 +12,7 @@
 
 **初代 S12A 和 Pro 都能直连 DeepSeek。** 配置好设备直连后，电脑可以关机，无需中转主机；小爱继续管唤醒、报时和家控。识别、模型和语音合成仍需联网。
 
-[支持的音箱](#支持的音箱) · [使用场景](#使用场景) · [查配置与排障](docs/README.md#按任务查找) · [常见问题](docs/faq.md) · [English](README_en.md)
+[支持的音箱](#支持的音箱) · [使用场景](#使用场景) · [查配置与排障](docs/README.md#按任务查找) · [常见问题](docs/faq.md) · [项目网站](https://open-speaker-llm.github.io/xiaomi_ai_llm/) · [English](README_en.md)
 
 <table>
   <tr>
