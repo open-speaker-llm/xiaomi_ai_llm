@@ -2319,7 +2319,25 @@ wait_native_live_asr() {
         fi
     fi
     set_state "FOLLOWUP_LISTENING"
-    led_feedback_llm_followup_listening
+    local lx06_led_pid="" lx06_wake="" lx06_listen=0
+    if [ "${LX06_ROUTE_EVENTS:-0}" = 1 ] && [ -n "${LX06_ROUTE_DIALOG:-}" ]; then
+        lx06_listen=1
+        # A bare invocation opens one bounded window. Keep the normal
+        # follow-up timeout unchanged for turns after an actual answer.
+        if [ -n "${LX06_NAMED_PREFIX:-}" ]; then
+            case "$timeout" in 5|6|7|8) ;; *) timeout=8 ;; esac
+        fi
+        if [ -f /tmp/native_followup/physical-wake ]; then
+            IFS= read -r lx06_wake < /tmp/native_followup/physical-wake || :
+        fi
+        if [ "${LX06_TURN_WAKE+x}" = x ] && [ "$lx06_wake" != "$LX06_TURN_WAKE" ]; then
+            log "[LX06-PARALLEL] new wake before listen, yielding to native"
+            clear_busy
+            return 125
+        fi
+    else
+        led_feedback_llm_followup_listening
+    fi
     log "[FOLLOWUP] native live listening; cloud ASR-only; no wakeword required"
     local listen_ms
     listen_ms=$(monotonic_ms)
@@ -2327,6 +2345,13 @@ wait_native_live_asr() {
     [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark followup_record_start "$listen_ms"
     "$NATIVE_ASR_CTL" listen "$$" "$timeout" > /tmp/native_followup_text &
     NATIVE_ASR_LISTEN_PID=$!
+    if [ "$lx06_listen" = 1 ]; then
+        (
+            . "$LX06_FULL_RUNTIME/common.sh" || exit 1
+            full_followup_led "$NATIVE_ASR_LISTEN_PID" "$lx06_wake"
+        ) &
+        lx06_led_pid=$!
+    fi
     if [ -n "${CURRENT_SESSION_ID:-}" ] && [ "${DEVICE_TTS_PERSISTENT:-0}" = 1 ]; then
         tts_persistent_ensure "$CURRENT_SESSION_ID"
         # A silent job also refreshes a socket the idle worker has closed.
@@ -2337,6 +2362,9 @@ wait_native_live_asr() {
     wait "$NATIVE_ASR_LISTEN_PID"
     ret=$?
     NATIVE_ASR_LISTEN_PID=""
+    # Finish LED cleanup before starting the next answer. The LED worker
+    # cannot change the recognition result, including physical wake (125).
+    if [ -n "$lx06_led_pid" ]; then wait "$lx06_led_pid" 2>/dev/null || :; fi
     if [ -n "${LLM_HISTORY_SAVE_PID:-}" ]; then
         wait_llm_history_save || { [ "$ret" -eq 125 ] || ret=1; }
     fi
@@ -2451,7 +2479,11 @@ end_native_queue_drain() {
 
 finish_llm_playback() {
     [ -z "${ROUTE_BEEP_DIR:-}" ] || route_beep_end
-    if [ "${1:-}" = quiet ]; then
+    if [ -n "${LX06_ROUTE_DIALOG:-}" ]; then
+        # The route never froze the factory player. A second wake may be
+        # speaking now, so do not stop or drain that unrelated dialog.
+        restore_llm_master_volume
+    elif [ "${1:-}" = quiet ]; then
         # The synchronous SDK gate (or ASR-only followup) prevented native
         # audio for this turn from reaching the player in the first place.
         resume_native_player 0
@@ -3227,14 +3259,16 @@ llm_open_stream() {
         # Optional private credentials transport; legacy callers keep their path.
         [ ! -L "$LLM_AUTH_HEADER_FILE" ] && [ -f "$LLM_AUTH_HEADER_FILE" ] &&
             [ "$(ls -ln "$LLM_AUTH_HEADER_FILE" | awk '{print $1 " " $2 " " $3 " " $4}')" = '-rw------- 1 0 0' ] || return 1
+        # Keep grounded prompts (including a whole page) out of argv. The
+        # timing helper forwards stdin to curl without reading the body.
         if [ -n "${LX06_ROUTE_DIALOG:-}" ] && [ -n "${LX06_ROUTE_FINAL_MS:-}" ] &&
             [ -n "${LX06_ROUTE_EVENT_MS:-}" ]; then
-            "$NATIVE_ASR_CTL" route-curl "$LX06_ROUTE_DIALOG" "$LX06_ROUTE_FINAL_MS" "$LX06_ROUTE_EVENT_MS" \
+            printf '%s' "$req" | "$NATIVE_ASR_CTL" route-curl "$LX06_ROUTE_DIALOG" "$LX06_ROUTE_FINAL_MS" "$LX06_ROUTE_EVENT_MS" \
                 curl -q -v -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
-                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' -d "$req"
+                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' --data-binary @-
         else
-            curl -q -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
-                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' -d "$req" 2>/dev/null
+            printf '%s' "$req" | curl -q -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
+                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' --data-binary @- 2>/dev/null
         fi
     else
         curl -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
@@ -3779,7 +3813,7 @@ stream_pcm_matches() {
     [ "$a" = "$b" ]
 }
 
-# 完整段仍通过原有发布协议交付；只有正文首段可另有增量 PCM。
+# 完整段仍通过原有发布协议交付。LX06 各正文段均可提前交付增量 PCM。
 stream_synthesize_sentence() {
     local wd="$1" n="$2" sentence="$3"
     local mark_n="$n"
@@ -4299,13 +4333,32 @@ llm_end_beep() {
 }
 
 llm_finish_answer_audio() {
-    local cleanup_mode="$1"
+    local cleanup_mode="$1" end_guard="${LLM_ANSWER_WAKE_MS:-}" observed=""
+    # Only a completed parallel control can advance the turn's wake guard.
+    # Freeze the new guard BEFORE the cue so a later wake still wins.
+    if [ "${LX06_TURN_WAKE+x}" = x ] && [ "${LX06_ROUTE_EVENTS:-0}" = 1 ] &&
+        [ "${LLM_ANSWER_DRAIN_CONFIRMED:-1}" = 1 ] &&
+        [ -f /tmp/native_followup/physical-wake ]; then
+        IFS= read -r observed < /tmp/native_followup/physical-wake || observed=""
+        if [ "$observed" != "$LX06_TURN_WAKE" ]; then
+            if ( . "$LX06_FULL_RUNTIME/common.sh" && full_parallel_control_done "$observed" ); then
+                LX06_TURN_WAKE="$observed"
+                end_guard=${observed#* }
+                log "[LX06-PARALLEL] control completed, resuming followup"
+            else
+                log "[LX06-PARALLEL] native wake not released, skipping cue and followup"
+                cancel_followup_vad_prearm
+                finish_llm_playback
+                return 1
+            fi
+        fi
+    fi
     # The firmware owns capture in native_multirounds, so we cannot gate it.
     if [ "$cleanup_mode" != native_defer ] && [ "${LLM_END_BEEP:-0}" = 1 ] &&
         [ "${LLM_ANSWER_DRAIN_CONFIRMED:-1}" = 1 ] &&
         { [ -z "${LLM_WEB_MARK_DIR:-}" ] || [ ! -f "$LLM_WEB_MARK_DIR/no_history" ]; }; then
-        if llm_answer_interrupted "$LLM_ANSWER_WAKE_MS" ||
-            { [ "${LLM_END_CUE_HANDLED:-0}" != 1 ] && ! llm_end_beep "$LLM_ANSWER_WAKE_MS"; }; then
+        if llm_answer_interrupted "$end_guard" ||
+            { [ "${LLM_END_CUE_HANDLED:-0}" != 1 ] && ! llm_end_beep "$end_guard"; }; then
             cancel_followup_vad_prearm
             finish_llm_playback
             return 1
@@ -4581,8 +4634,10 @@ route_beep_end() {
 }
 
 lx06_route_led_worker() {
-    local dir="$1" dialog="$2" pixel=0 previous effects
+    local dir="$1" dialog="$2" pixel=0 first_frame=1 redraw=1 ring_wake
+    local solid=200 head=255 near=128 far=64 solid_rgb head_rgb near_rgb far_rgb
     . "$LX06_FULL_RUNTIME/common.sh" || exit 1
+    ring_wake=$(full_playback_led_wake) || ring_wake=""
     [ "$(cat /tmp/silent.flag 2>/dev/null)" = 0 ] || exit 0
     full_playback_led_wait_idle "$dialog" "$dir/stop" 1 || exit 0
     (umask 077; set -C; : > "$RUN/playback-led.active") || exit 0
@@ -4594,26 +4649,39 @@ lx06_route_led_worker() {
         fi
     ' EXIT
     trap 'exit 0' HUP INT TERM
-    full_playback_led_rgb 0x006000 || exit 1
-    log "[LX06-LED] solid green rgb=0,96,0 monotonic_ms=$(monotonic_ms)"
+    # LX06 led_rgb stores green in bits 8..15. Format once, outside the animation.
+    solid_rgb=$(printf '0x00%02x00' "$solid")
+    head_rgb=$(printf '0x00%02x00' "$head")
+    near_rgb=$(printf '0x00%02x00' "$near")
+    far_rgb=$(printf '0x00%02x00' "$far")
+    full_playback_led_rgb "$solid_rgb" || exit 1
+    log "[LX06-LED] solid green rgb=0,$solid,0 monotonic_ms=$(monotonic_ms)"
     while [ ! -e "$dir/playing" ] && [ ! -e "$dir/stop" ]; do sleep 0.08; done
     [ ! -e "$dir/stop" ] || exit 0
-    full_playback_led_idle || full_playback_led_wait_idle "$dialog" "$dir/stop" 0 || exit 0
-    full_playback_led_rgb 0 && full_playback_led_pixel "$pixel" 0x006000 || exit 1
-    log "[LX06-LED] green chase rgb=0,96,0 step_ms=80 monotonic_ms=$(monotonic_ms)"
     while [ ! -e "$dir/stop" ]; do
-        sleep 0.08
-        [ ! -e "$dir/stop" ] || exit 0
-        if [ "$((pixel % 6))" = 5 ]; then
-            effects=$(full_playback_led_effects) || exit 0
-            if [ -n "$effects" ]; then
-                full_playback_led_wait_idle "$dialog" "$dir/stop" 0 || exit 0
-                full_playback_led_rgb 0 || exit 1
-            fi
+        if [ "$((pixel % 6))" = 0 ] && ! full_playback_led_frame_available "$dir" "$ring_wake"; then
+            [ ! -e "$dir/stop" ] || exit 0
+            log "[LX06-LED] chase paused monotonic_ms=$(monotonic_ms)"
+            full_playback_led_wait_release "$dir" || exit 0
+            ring_wake=$(full_playback_led_wake) || ring_wake=""
+            redraw=1
         fi
-        previous=$pixel
+        [ ! -e "$dir/stop" ] || exit 0
+        if [ "$redraw" = 1 ]; then full_playback_led_rgb 0 || exit 1; fi
+        # Clear only the expired tail, then draw both trailing pixels and the head.
+        full_playback_led_pixel "$(((pixel+15)%18))" 0 &&
+            full_playback_led_pixel "$(((pixel+16)%18))" "$far_rgb" &&
+            full_playback_led_pixel "$(((pixel+17)%18))" "$near_rgb" &&
+            full_playback_led_pixel "$pixel" "$head_rgb" || exit 1
+        if [ "$first_frame" = 1 ]; then
+            log "[LX06-LED] green chase rgb=0,$head,0 step_ms=80 trail=$near,$far monotonic_ms=$(monotonic_ms)"
+            first_frame=0
+        elif [ "$redraw" = 1 ]; then
+            log "[LX06-LED] chase resumed pixel=$pixel monotonic_ms=$(monotonic_ms)"
+        fi
+        redraw=0
+        sleep 0.08
         pixel=$(((pixel+1)%18))
-        full_playback_led_pixel "$previous" 0 && full_playback_led_pixel "$pixel" 0x006000 || exit 1
     done
     exit 0
 }
@@ -4828,7 +4896,9 @@ stream_play_worker() {
                             latency_mark fifo_commit_live 1
                         fi
                     fi
-                    [ "${LATENCY_TRACE_ENABLED:-0}" != 1 ] || latency_mark answer_commit "$pcm_commit"
+                    if [ "${LATENCY_TRACE_ENABLED:-0}" = 1 ] && [ "$idx" = "$answer_idx" ]; then
+                        latency_mark answer_commit "$pcm_commit"
+                    fi
                 fi
                 stream_answer_led
                 printf '%s\n' "$size" > "$wd/$n.stream_sent"
@@ -4886,7 +4956,7 @@ stream_play_worker() {
     return 0
 }
 
-# 句级流式：正文首段可提前切分，后续段按 。！？ 切句。
+# 句级流式：正文首段可提前切分，LX06 也限制后续长段的合成等待。
 # 生产者切句并生成 PCM 或原生补播任务，再置 NNNN.rdy；后台消费者顺序播放，
 # 使"合成下一句"与"播放当前句"重叠；下句未就绪时仍可能停顿。
 # 产出：LLM_DIRECT_TTFT(首字s)/LLM_DIRECT_GEN_S(LLM流时长s)/LLM_STREAM_FIRST_SOUND(首声s)/LLM_STREAM_SEGS(成功句数)
@@ -4984,7 +5054,7 @@ llm_stream_answer_and_play() {
     } \
         | llm_sse_content "$wd/status" \
         | tee "$wd/raw" \
-        | LC_ALL=C awk -v wd="$wd" -v filler="$LLM_WEB_FILLER" -v trace="${LATENCY_TRACE_ENABLED:-0}" \
+        | LC_ALL=C awk -v wd="$wd" -v filler="$LLM_WEB_FILLER" -v trace="${LATENCY_TRACE_ENABLED:-0}" -v lx06="${LX06_ROUTE_EVENTS:-0}" \
             -v early="$early" -v min_chars="$split_min" -v max_chars="$split_max" -v early_count="$early_count" '
             NR == 1 && filler != "" && $0 == filler {
                 getline up < "/proc/uptime"; close("/proc/uptime"); split(up, a, " ");
@@ -5003,7 +5073,7 @@ llm_stream_answer_and_play() {
             {
                 buf = buf $0
                 while (length(buf) > 0) {
-                    flexible = early == 1 && emitted < early_count
+                    flexible = early == 1 && (emitted < early_count || lx06 == 1)
                     if (flexible) sub(/^[ \t]+/, "", buf)
                     p = flexible ? early_break(buf) : nb(buf)
                     if (p == 0) break
@@ -5039,18 +5109,26 @@ llm_stream_answer_and_play() {
                 if (numeric_tail && unit(c) && (next_char == "" || digit(next_char) || unit(next_char))) return 0
                 return 1
             }
-            function early_break(t,   i, j, n, prev, c, next_char, recent, numeric_tail) {
+            function early_break(t,   i, j, n, prev, c, next_char, recent, numeric_tail, low, high) {
+                low = min_chars
+                high = max_chars
+                # A tiny introduction cannot cover the next LX06 TTS request.
+                # Keep it with the body, even when falling back at the cap.
+                if (lx06 == 1) {
+                    if (emitted >= early_count) { low = 18; high = 36 }
+                    else if (low < 14) low = high < 14 ? high : 14
+                }
                 for (i = 1; i <= length(t); i = j) {
                     j = char_end(t, i)
                     c = substr(t, i, j - i)
                     next_char = substr(t, j, char_end(t, j) - j)
                     n++
-                    if (c == "。" || c == "！" || c == "？") return j - 1
+                    if ((c == "。" || c == "！" || c == "？") && (lx06 != 1 || n >= low)) return j - 1
                     if (safe_break(prev, c, next_char, numeric_tail)) {
-                        if (n >= min_chars && index("，、；：,;", c)) return j - 1
-                        if (index(" \t，,》〉", c)) recent = j - 1
-                        if (n >= max_chars) return recent ? recent : j - 1
-                    } else if (n >= max_chars && recent) return recent
+                        if (n >= low && index("，、；：,;", c)) return j - 1
+                        if ((lx06 != 1 || n >= low) && index(" \t，,》〉", c)) recent = j - 1
+                        if (n >= high) return recent ? recent : j - 1
+                    } else if (n >= high && recent) return recent
                     numeric_tail = digit(c) || (unit(c) && numeric_tail)
                     prev = c
                 }
@@ -5071,7 +5149,10 @@ llm_stream_answer_and_play() {
             if [ "${DEVICE_TTS_STREAM_COMMIT:-0}" = 1 ] && [ "$DEVICE_TTS_PCM_RATE" = 24000 ] &&
                 [ "${ETTSC_FORMAT:-audio-24khz-48kbitrate-mono-mp3}" = audio-24khz-48kbitrate-mono-mp3 ] &&
                 [ ! -f "$wd/no_history" ]; then
-                if [ -s "$wd/filler_t" ] && [ ! -f "$wd/web_filler_cached" ] && [ ! -f "$wd/web_filler_direct" ]; then
+                if [ "${LX06_ROUTE_EVENTS:-0}" = 1 ] && [ "$seq" -gt 1 ]; then
+                    # The inline search cue, if any, only occupies slot one.
+                    live=1
+                elif [ -s "$wd/filler_t" ] && [ ! -f "$wd/web_filler_cached" ] && [ ! -f "$wd/web_filler_direct" ]; then
                     [ "$seq" != 2 ] || live=1
                 else
                     [ "$seq" != 1 ] || live=1
@@ -6167,6 +6248,43 @@ lx06_route_events_active() {
 
 lx06_route_play_turn() {
     local LX06_ROUTE_LED_DIR="" led_pid="" rc=0 route_beep_turn=wake
+    local question="$2" cleaned
+    # Keep the original ASR final in route.pending. Only the model, search
+    # planner and session history see the request without the invocation.
+    if [ -n "${LX06_NAMED_PREFIX:-}" ]; then
+        # A second empty call must not keep opening the microphone. Join
+        # once and only pass a complete, non-control request to the model.
+        cleaned=$(printf '%s\n%s' "$LX06_NAMED_PREFIX" "$question" |
+            "$NATIVE_ASR_CTL" route-join "$BACKEND") || return 1
+        LX06_NAMED_PREFIX=""
+        if [ -z "$cleaned" ]; then
+            log "[LX06-NAMED] no usable continuation, returning to idle"
+            return 1
+        fi
+        log "[LX06-NAMED] question received, continuing session"
+        question=$cleaned
+    elif [ "${LX06_ROUTE_EVENTS:-0}" = 1 ]; then
+        cleaned=$(printf '%s' "$question" | "$NATIVE_ASR_CTL" route-text "$BACKEND") || return 1
+        if [ -n "$cleaned" ]; then
+            question=$cleaned
+        elif [ "$FOLLOWUP_ENABLED" = 1 ]; then
+            # An empty output alone never grants a listen. The parser must
+            # confirm the explicit call and the session loop owns the guard.
+            [ "${LX06_NAMED_PREFIX+x}" = x ] && [ "$BACKEND" = deepseek ] &&
+                [ "$(printf '%s' "$question" | "$NATIVE_ASR_CTL" route-intent "$BACKEND" off)" = listen ] ||
+                return 1
+            local guard="${LX06_ROUTE_FINAL_MS:-}"
+            [ -n "$guard" ] || guard=$(monotonic_ms)
+            [ ! -e /tmp/mipns/mute ] && ! llm_answer_interrupted "$guard" || return 1
+            LX06_NAMED_PREFIX=$question
+            log "[LX06-NAMED] waiting for question, no model request"
+            if [ "${LLM_END_BEEP:-0}" = 1 ]; then
+                llm_end_beep "$guard" || return 1
+                LLM_END_BEEP_PLAYED=1
+            fi
+            return 0
+        fi
+    fi
     [ -n "${LX06_ROUTE_FINAL_MS:-}" ] || route_beep_turn=followup
     if [ -n "${LX06_FULL_RUN:-}" ]; then
         LX06_ROUTE_LED_DIR="$LX06_FULL_RUN/route-led.$LX06_ROUTE_DIALOG"
@@ -6178,9 +6296,9 @@ lx06_route_play_turn() {
         fi
     fi
     if [ "$FOLLOWUP_ENABLED" = 1 ]; then
-        send_text_and_play "$1" "$2" normal || rc=$?
+        send_text_and_play "$1" "$question" normal || rc=$?
     else
-        handle_llm_dialog "$1" "$2" || rc=$?
+        handle_llm_dialog "$1" "$question" || rc=$?
     fi
     if [ -n "$led_pid" ]; then
         : > "$LX06_ROUTE_LED_DIR/stop"
@@ -6193,11 +6311,29 @@ lx06_route_play_turn() {
 
 lx06_route_followup() {
     local session_id="$1" next_text="$2" turn=1
+    local LX06_NAMED_PREFIX=""
+    local LX06_TURN_WAKE wake_after wake_file=/tmp/native_followup/physical-wake
     local SUPPRESS_DUP_SECONDS="$SUPPRESS_DUP_SECONDS"
     local LLM_NATIVE_QUEUE_QUIET=1 LLM_END_BEEP_PLAYED=0 LLM_HISTORY_SAVE_PID=""
     CURRENT_SESSION_ID="$session_id"
     NATIVE_DIALOG_HANDED_OFF=0
-    while lx06_route_play_turn "$session_id" "$next_text"; do
+    while :; do
+        LX06_TURN_WAKE=""
+        if [ -f "$wake_file" ]; then IFS= read -r LX06_TURN_WAKE < "$wake_file" || :; fi
+        if [ -n "$next_text" ]; then
+            lx06_route_play_turn "$session_id" "$next_text" || break
+        else
+            # A reset prompt is local conversation control, never a model turn.
+            reset_followup_session || { finish_llm_playback quiet; break; }
+            session_id=$CURRENT_SESSION_ID
+            turn=0
+        fi
+        wake_after=""
+        if [ -f "$wake_file" ]; then IFS= read -r wake_after < "$wake_file" || :; fi
+        if [ "$wake_after" != "$LX06_TURN_WAKE" ]; then
+            log "[LX06-PARALLEL] playback completed, leaving microphone with native wake"
+            break
+        fi
         # The route blocks the firmware's answer, so there is no queued audio
         # to drain before opening the firmware's own next capture.
         LLM_NATIVE_QUEUE_QUIET=1
@@ -6210,7 +6346,14 @@ lx06_route_followup() {
         [ -n "$LX06_ROUTE_DIALOG" ] || break
         LX06_ROUTE_FINAL_MS=""
         LX06_ROUTE_EVENT_MS=""
+        if is_followup_reset_command "$FOLLOWUP_TEXT"; then
+            LX06_NAMED_PREFIX=""
+            next_text=""
+            continue
+        fi
         next_text="$FOLLOWUP_TEXT"
+        # The invitation did not send a question or advance history.
+        [ -z "$LX06_NAMED_PREFIX" ] || continue
         SUPPRESS_DUP_SECONDS=0
         turn=$((turn+1))
         log "[LX06-FOLLOWUP] turn=$turn session=$session_id dialog=$LX06_ROUTE_DIALOG"
@@ -6259,7 +6402,7 @@ lx06_route_loop() {
     : > "$EVENT_LOG"
     mkfifo -m 600 "$EVENT_FIFO" || return 1
     exec 3<>"$EVENT_FIFO"
-    (umask 077; set -C; printf 'LX06_ROUTE_OWNER_V1 %s %s\n' "$$" "$ticks" > "$owner") || return 1
+    (umask 077; set -C; printf 'LX06_ROUTE_OWNER_V2 %s %s %s %s\n' "$$" "$ticks" "$BACKEND" "$LLM_WEB_SEARCH" > "$owner") || return 1
     set_state "IDLE"
     log "[IDLE] 等待原生唤醒词：小爱同学，使用原厂判停和接管通知"
     while true; do

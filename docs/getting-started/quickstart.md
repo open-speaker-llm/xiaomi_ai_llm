@@ -40,6 +40,8 @@
 
 ### LX06 验收
 
+免编译试用包关闭自动搜索。已安装 `duplex10` 的机主可另试[点名补问](conversation.md#lx06-上分两句问-deepseek)和[按需联网](../testing/2026-12-13-lx06-parity.md#语音复验)。
+
 按[第 5 期实拍](https://www.bilibili.com/video/BV12eCfzKECQ/)试下面的对话。试用包已开启提示音和原厂续听。
 
 | 什么时候说 | 说什么 | 听到或看到什么 |

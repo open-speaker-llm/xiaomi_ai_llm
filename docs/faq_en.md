@@ -88,7 +88,7 @@ S12A has an on-device test for native control during LLM playback. On LX06, a ne
 
 ## Which LLMs are supported, how do I switch, and is there web search?
 
-The LX06 trial uses DeepSeek with automatic web search turned off. The backend and search settings below apply to S12A. [Configuration](reference/configuration.md)
+The LX06 trial uses DeepSeek with automatic web search turned off. On `duplex10`, DeepSeek searches on demand and waits for a question if you say only the model name. For custom builds, [choose the backend and search mode at build time](../tools/lx06-route/README.md#搜索追问与模型选择). The settings below apply to S12A. [Configuration](reference/configuration.md)
 
 On the direct-from-speaker path, set `BACKEND` in `/data/native_first.env` on the device and restart the client when it is idle. Defaults in the current script:
 

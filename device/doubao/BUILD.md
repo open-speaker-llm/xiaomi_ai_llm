@@ -28,29 +28,13 @@
 
 ## 准备分流源码
 
-豆包适配器依赖 [LX06 分流源码的固定版本](https://github.com/open-speaker-llm/xiaomi_ai_llm/commit/6e961bb3ce4c4e093e2ea00032c57ee6b122af49)。构建脚本在临时目录中适配这一版。它不会改动工作区中的分流代码，也不会自动切换分支。
+在仓库根目录执行下方命令。`--check`、`--stable` 和 `--voice-route` 默认使用当前源码目录。完整的源码 ZIP 和浅克隆都可以使用，无需获取其他分支。请保留整个项目的目录结构。
 
-请使用 Git 克隆的仓库。浅克隆或只拉取 `main` 时可能缺少这个提交。在仓库根目录执行以下命令。若已具备该提交，命令只检查本地对象。
+构建脚本按[分流源码清单](releases/duplex10-route.sha256)逐项核对文件内容，只把通过校验的文件复制到临时目录。脚本只修改临时副本。出现 `LX06 route input mismatch` 时，先核对文件与清单是否来自同一版本。维护分流代码后，需重新验证适配器、测试和稳定版产物。
 
-```sh
-base=6e961bb3ce4c4e093e2ea00032c57ee6b122af49
-git cat-file -e "$base^{commit}" 2>/dev/null ||
-  git fetch --no-tags https://github.com/open-speaker-llm/xiaomi_ai_llm.git "$base"
-git cat-file -e "$base^{commit}"
-```
+如需复验历史离线备份，可设置 `DOUBAO_ROUTE_ARCHIVE` 指向原始 `route-base.tar` 的绝对路径。脚本在解包前要求归档的 SHA-256 为 `d47cb3679fb8745fa46a54c60fc5b7ce726b577b299195bbd0554e0415663758`。执行 `unset DOUBAO_ROUTE_ARCHIVE` 恢复默认行为。
 
-如果只有源码 ZIP，请另用 Git 克隆仓库。离线环境也可以在有上述提交的电脑上生成归档。将归档复制到构建机，设置 `DOUBAO_ROUTE_ARCHIVE` 为其绝对路径。脚本先校验归档，校验通过才解包。
-
-```sh
-mkdir -p dist
-git archive 6e961bb3ce4c4e093e2ea00032c57ee6b122af49 \
-  device/endpoint_probe/native_parent.h device/native_asr device/lx06_full \
-  device/lib/lx06_full_profile.sh device/native_first_client.sh device/profiles \
-  tools/lx06-route > dist/route-base.tar
-shasum -a 256 dist/route-base.tar
-```
-
-预期 SHA-256 为 `d47cb3679fb8745fa46a54c60fc5b7ce726b577b299195bbd0554e0415663758`。如果在当前仓库使用这份归档，执行 `export DOUBAO_ROUTE_ARCHIVE="$PWD/dist/route-base.tar"`。
+仅旧版 RAM 构建（传入两个路径且未指定模式）使用已发布的 `lx06-1.94.14-trial.1` 提交。缺少该版本时，在 Git 仓库中执行 `git fetch origin tag lx06-1.94.14-trial.1`。
 
 ## 本地回归测试
 

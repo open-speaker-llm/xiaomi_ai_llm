@@ -34,9 +34,9 @@ esac
 
 # Keep the route ABI fixed even in a source-only restore without Git history.
 export_route() {
-    base=7be95417cca73d87ae422d76b855febcdcbb95b9
-    if [ "$package" = persistent ]; then
-        base=6e961bb3ce4c4e093e2ea00032c57ee6b122af49
+    if [ "$package" = persistent ] && [ -z "${DOUBAO_ROUTE_ARCHIVE:-}" ]; then
+        python3 route/prepare.py stage "$stage"
+        return
     fi
     if [ -n "${DOUBAO_ROUTE_ARCHIVE:-}" ]; then
         [ "$package" = persistent ] || usage
@@ -48,6 +48,8 @@ export_route() {
             exit 1
         }
     else
+        # The optional RAM build still uses the released trial.1 ABI.
+        base=7be95417cca73d87ae422d76b855febcdcbb95b9
         git -C "$root" cat-file -e "$base^{commit}" 2>/dev/null || {
             printf 'Missing LX06 Git commit %s. See device/doubao/BUILD.md.\n' "$base" >&2
             exit 1

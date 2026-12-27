@@ -88,7 +88,7 @@ S12A 满足以下条件时也可脱离常驻电脑。
 
 ## 支持哪些大模型？怎么切换？能联网搜索吗？
 
-LX06 免编译试用包使用 DeepSeek，自动联网搜索设为关闭。下面的后端选择和联网搜索设置用于 S12A。[配置参考](reference/configuration.md)
+LX06 免编译试用包使用 DeepSeek，自动联网搜索设为关闭。`duplex10` 的 DeepSeek 分流启用按需搜索，支持[点名后补问一次](getting-started/conversation.md#lx06-上分两句问-deepseek)。自建分流包可在[构建时选择模型和搜索模式](../tools/lx06-route/README.md#搜索追问与模型选择)。以下设置用于 S12A。[配置参考](reference/configuration.md)
 
 S12A 音箱直连时，修改 `/data/native_first.env` 的 `BACKEND`，空闲时重启客户端。各后端的默认模型如下。
 

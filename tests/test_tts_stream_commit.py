@@ -22,6 +22,8 @@ class StreamCommitTest(unittest.TestCase):
                 code = code.replace(src, dst)
             code += r'''
 LLM_PIPELINE=native; TTS_ENGINE=device; DEVICE_TTS_STREAM=1; DEVICE_TTS_PCM_RATE=24000
+if [ "$MODE" = lx06 ]; then LX06_ROUTE_EVENTS=1; fi
+lx06_full_active() { return 1; }
 DEVICE_TTS_STREAM_COMMIT="$ENABLED"; DEVICE_TTS_STREAM_MIN_MS=300; DEVICE_TTS_STREAM_RETRIES=1
 DEVICE_TTS_BIN=fake_ettsc; DEVICE_TTS_TIMEOUT=10; TTS_FALLBACK_NATIVE=1
 [ "$MODE" != warm_retry ] || DEVICE_TTS_PREWARM=1
@@ -38,6 +40,10 @@ log() { printf '%s\n' "$*"; }
 llm_build_messages() { echo stub; }
 llm_open_stream() {
     LLM_WEB_ACTION=search
+    if [ "$MODE" = lx06 ]; then
+        printf '%s\n' "$LLM_WEB_FILLER" '第一段从杭州西湖的地理位置开始。' '第二段介绍杭州西湖周边的著名景点。'
+        return
+    fi
     printf '%s\n' "$LLM_WEB_FILLER" '正文第一段。' '正文第二段。'
 }
 llm_sse_content() { cat; echo complete > "$1"; }
@@ -49,6 +55,18 @@ fake_ettsc() {
     case "$1" in
         "$LLM_WEB_FILLER") [ -z "$ETTSC_STREAM_PCM" ] || return 1; printf FF > "$2";;
         '正文第二段。') [ -z "$ETTSC_STREAM_PCM" ] || return 1; printf CC > "$2";;
+        第二段*)
+            [ -n "$ETTSC_STREAM_PCM" ] || return 1
+            write_pcm 14400 C > "$ETTSC_STREAM_PCM"
+            i=0
+            while [ "$i" -lt 60 ]; do
+                if [ "$(wc -c < "$TEST_DIR/played")" -eq 28804 ]; then
+                    : > "$TEST_DIR/second-early"
+                    break
+                fi
+                sleep 0.02; i=$((i+1))
+            done
+            printf DD >> "$ETTSC_STREAM_PCM";;
         *)
             if [ -z "$ETTSC_STREAM_PCM" ]; then
                 char=A; [ "$MODE" != mismatch ] || char=X
@@ -72,7 +90,7 @@ fake_ettsc() {
                 sleep 0.12
                 : > "$TEST_DIR/starve"
                 sleep 0.20
-            elif [ "$MODE" != success ]; then
+            elif [ "$MODE" != success ] && [ "$MODE" != lx06 ]; then
                 return 1
             fi
             printf BB >> "$ETTSC_STREAM_PCM";;
@@ -107,6 +125,13 @@ exit "$rc"
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertNotIn('early', events)
         self.assertEqual(audio, 'FF' + 'A' * 14400 + 'BBCC')
+
+    def test_lx06_commits_both_body_segments_early_once_and_in_order(self):
+        result, audio, events = self.run_round('lx06')
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue({'early', 'second-early', 'history'} <= events, result.stdout)
+        self.assertNotIn('below-threshold', events)
+        self.assertEqual(audio, 'FF' + 'A' * 14400 + 'BB' + 'C' * 14400 + 'DD')
 
     def test_retry_appends_only_the_unplayed_suffix(self):
         for mode in ('retry', 'warm_retry'):

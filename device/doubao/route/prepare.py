@@ -14,6 +14,23 @@ def change(path, before, after):
     path.write_text(text.replace(before, after))
 
 
+def stage_sources(stage):
+    """Copy only verified inputs from this checkout, including source ZIPs."""
+    root = HERE.parents[2]
+    manifest = HERE.parent / "releases" / "duplex10-route.sha256"
+    for line in manifest.read_text().splitlines():
+        digest, name = line.split("  ", 1)
+        relative = Path(name)
+        if relative.is_absolute() or ".." in relative.parts:
+            raise ValueError("invalid route input path")
+        data = (root / relative).read_bytes()
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f"LX06 route input mismatch: {name}")
+        target = stage / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+
+
 def prepare(stage):
     device = stage / "device"
     native = device / "native_asr"
@@ -67,4 +84,4 @@ def seal(package):
 
 
 if __name__ == "__main__":
-    {"prepare": prepare, "seal": seal}[sys.argv[1]](Path(sys.argv[2]))
+    {"stage": stage_sources, "prepare": prepare, "seal": seal}[sys.argv[1]](Path(sys.argv[2]))

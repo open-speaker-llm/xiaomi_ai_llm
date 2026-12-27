@@ -106,7 +106,7 @@
           "name": "支持哪些大模型？怎么切换？能联网搜索吗？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "LX06 免编译试用包使用 DeepSeek，自动联网搜索设为关闭。下面的后端选择和联网搜索设置用于 S12A。配置参考\nS12A 音箱直连时，修改 /data/native_first.env 的 BACKEND，空闲时重启客户端。各后端的默认模型如下。\nBACKEND | 不额外覆盖时的默认模型\ndeepseek（不填也是它） | deepseek-flash\nglm | glm-5.3-flash\nkimi | kimi-k2.6\nminimax | MiniMax-M2.7\nLLM_API_BASE、LLM_MODEL、LLM_API_KEY 的非空值会覆盖对应默认项。切换后端前先检查是否还保留旧值。S12A boot1 可用“问问 DeepSeek”加完整问题直接触发。切换服务商需要修改配置。\n其他 OpenAI 兼容接口可以使用上述覆盖项。本地模型（如 Ollama）尚未实测。可选电脑服务在 config.yaml 里还列有 Claude 和 OpenAI，仅用于 LLM_PIPELINE=server。\nS12A 直连 DeepSeek 时，LLM_WEB_SEARCH=auto 每轮多一次请求，判断是否需要查实时信息。需要时调用 Search 或 Fetch。设为 off 可同时关闭判断和搜索。其他后端和 server 模式不使用这项搜索。\n搜索失败后还会回答吗？ 默认 LLM_WEB_FALLBACK=answer。一般检索失败时，客户端要求模型说明未查到实时信息，继续回答能确认的部分。设为 fail 后改播固定失败提示。判断阶段遇到密钥或余额错误时会直接提示相应原因。失败处理和日志"
+            "text": "LX06 免编译试用包使用 DeepSeek，自动联网搜索设为关闭。duplex10 的 DeepSeek 分流启用按需搜索，支持点名后补问一次。自建分流包可在构建时选择模型和搜索模式。以下设置用于 S12A。配置参考\nS12A 音箱直连时，修改 /data/native_first.env 的 BACKEND，空闲时重启客户端。各后端的默认模型如下。\nBACKEND | 不额外覆盖时的默认模型\ndeepseek（不填也是它） | deepseek-flash\nglm | glm-5.3-flash\nkimi | kimi-k2.6\nminimax | MiniMax-M2.7\nLLM_API_BASE、LLM_MODEL、LLM_API_KEY 的非空值会覆盖对应默认项。切换后端前先检查是否还保留旧值。S12A boot1 可用“问问 DeepSeek”加完整问题直接触发。切换服务商需要修改配置。\n其他 OpenAI 兼容接口可以使用上述覆盖项。本地模型（如 Ollama）尚未实测。可选电脑服务在 config.yaml 里还列有 Claude 和 OpenAI，仅用于 LLM_PIPELINE=server。\nS12A 直连 DeepSeek 时，LLM_WEB_SEARCH=auto 每轮多一次请求，判断是否需要查实时信息。需要时调用 Search 或 Fetch。设为 off 可同时关闭判断和搜索。其他后端和 server 模式不使用这项搜索。\n搜索失败后还会回答吗？ 默认 LLM_WEB_FALLBACK=answer。一般检索失败时，客户端要求模型说明未查到实时信息，继续回答能确认的部分。设为 fail 后改播固定失败提示。判断阶段遇到密钥或余额错误时会直接提示相应原因。失败处理和日志"
           }
         },
         {
@@ -228,7 +228,7 @@
 </article><article class="qa" id="llm">
 <h2>支持哪些大模型？怎么切换？能联网搜索吗？</h2>
 <div class="a">
-<p>LX06 免编译试用包使用 DeepSeek，自动联网搜索设为关闭。下面的后端选择和联网搜索设置用于 S12A。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/configuration.md">配置参考</a></p>
+<p>LX06 免编译试用包使用 DeepSeek，自动联网搜索设为关闭。<code>duplex10</code> 的 DeepSeek 分流启用按需搜索，支持<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/conversation.md#lx06-上分两句问-deepseek">点名后补问一次</a>。自建分流包可在<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md#搜索追问与模型选择">构建时选择模型和搜索模式</a>。以下设置用于 S12A。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/configuration.md">配置参考</a></p>
 <p>S12A 音箱直连时，修改 <code>/data/native_first.env</code> 的 <code>BACKEND</code>，空闲时重启客户端。各后端的默认模型如下。</p>
 <table><tr><th><code>BACKEND</code></th><th>不额外覆盖时的默认模型</th></tr><tr><td><code>deepseek</code>（不填也是它）</td><td><code>deepseek-flash</code></td></tr><tr><td><code>glm</code></td><td><code>glm-5.3-flash</code></td></tr><tr><td><code>kimi</code></td><td><code>kimi-k2.6</code></td></tr><tr><td><code>minimax</code></td><td><code>MiniMax-M2.7</code></td></tr></table>
 <p><code>LLM_API_BASE</code>、<code>LLM_MODEL</code>、<code>LLM_API_KEY</code> 的非空值会覆盖对应默认项。切换后端前先检查是否还保留旧值。S12A <code>boot1</code> 可用“问问 DeepSeek”加完整问题<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/configuration.md#选择模型后端">直接触发</a>。切换服务商需要修改配置。</p>

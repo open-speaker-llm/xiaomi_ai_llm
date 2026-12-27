@@ -499,14 +499,16 @@ llm_open_stream() {
         # Optional private credentials transport; legacy callers keep their path.
         [ ! -L "$LLM_AUTH_HEADER_FILE" ] && [ -f "$LLM_AUTH_HEADER_FILE" ] &&
             [ "$(ls -ln "$LLM_AUTH_HEADER_FILE" | awk '{print $1 " " $2 " " $3 " " $4}')" = '-rw------- 1 0 0' ] || return 1
+        # Keep grounded prompts (including a whole page) out of argv. The
+        # timing helper forwards stdin to curl without reading the body.
         if [ -n "${LX06_ROUTE_DIALOG:-}" ] && [ -n "${LX06_ROUTE_FINAL_MS:-}" ] &&
             [ -n "${LX06_ROUTE_EVENT_MS:-}" ]; then
-            "$NATIVE_ASR_CTL" route-curl "$LX06_ROUTE_DIALOG" "$LX06_ROUTE_FINAL_MS" "$LX06_ROUTE_EVENT_MS" \
+            printf '%s' "$req" | "$NATIVE_ASR_CTL" route-curl "$LX06_ROUTE_DIALOG" "$LX06_ROUTE_FINAL_MS" "$LX06_ROUTE_EVENT_MS" \
                 curl -q -v -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
-                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' -d "$req"
+                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' --data-binary @-
         else
-            curl -q -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
-                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' -d "$req" 2>/dev/null
+            printf '%s' "$req" | curl -q -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \
+                -H "@$LLM_AUTH_HEADER_FILE" -H 'Content-Type: application/json' --data-binary @- 2>/dev/null
         fi
     else
         curl -fsS -N -m "$LLM_DIRECT_TIMEOUT" "$LLM_API_BASE/chat/completions" \

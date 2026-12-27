@@ -62,6 +62,20 @@ lx06_full_manifest() {
     [ "$required" -eq "$expected" ] || return 1
     (cd "$LX06_FULL_RUNTIME" && sha256sum -c manifest.sha256 >/dev/null 2>&1)
 }
+lx06_route_backend() {
+    # Never forward an existing DeepSeek key when testing another provider.
+    case "$BACKEND:$LLM_API_BASE:$LLM_MODEL" in
+        deepseek:https://api.deepseek.com:deepseek-flash)
+            case "$LLM_WEB_SEARCH" in off|auto) ;; *) return 1;; esac
+            LX06_KEY_FILE=/data/lx06-full/api_key ;;
+        glm:https://open.bigmodel.cn/api/paas/v4:glm-5.3-flash|kimi:https://api.moonshot.cn/v1:kimi-k2.6|minimax:https://api.minimaxi.com/v1:MiniMax-M2.7)
+            [ "$LLM_WEB_SEARCH" = off ] || return 1
+            LX06_KEY_FILE="/data/lx06-full/api_key.$BACKEND" ;;
+        *) return 1 ;;
+    esac
+    [ "$(jsonfilter -i "$LX06_FULL_RUNTIME/capabilities.json" -e '@.backend')" = "$BACKEND" ] &&
+        [ "$(jsonfilter -i "$LX06_FULL_RUNTIME/capabilities.json" -e '@.web_search')" = "$LLM_WEB_SEARCH" ]
+}
 lx06_full_preflight() {
     LX06_FULL_VERIFIED=0
     [ "${DEVICE_PROFILE:-}" = lx06_1_94_14_full ] && [ "${CONFIG_FILE:-}" = "$LX06_FULL_RUNTIME/full.env" ] || return 1
@@ -86,9 +100,12 @@ lx06_full_preflight() {
         [ "$EVENT_FIFO" = "$LX06_FULL_RUN/events.fifo" ] && [ "$EVENT_LOG" = "$LX06_FULL_RUN/events.log" ] || return 1
     [ "$AUDIO_CAPTURE_SETUP:$LLM_MASTER_VOLUME:$LLM_DIRAC_ENABLED:$DEVICE_TTS_GAIN" = off:none:0:1.0 ] || return 1
     [ "$LLM_PIPELINE:$TTS_ENGINE:$DEVICE_TTS_STREAM" = native:device:1 ] || return 1
+    LX06_KEY_FILE=/data/lx06-full/api_key
     if [ "${LX06_ROUTE_EVENTS:-0}" = 1 ]; then
         [ "$NATIVE_ENDPOINT_ENABLED:$PAUSE_NATIVE_ASR_DURING_LLM:$AIVS_GUARD_ENABLED:$AIVS_EARLY_GUARD_ENABLED" = 0:0:0:0 ] &&
-        [ "$DEVICE_TTS_PERSISTENT:$DEVICE_TTS_EARLY_START:$DEVICE_TTS_PREWARM:$LLM_WEB_SEARCH" = 0:0:0:off ] || return 1
+        [ "$DEVICE_TTS_PERSISTENT:$DEVICE_TTS_EARLY_START:$DEVICE_TTS_PREWARM:${LLM_WEB_SPECULATIVE:-}" = 0:0:0:0 ] &&
+        [ "$FREEZE_NATIVE_PLAYER_ON_FALLBACK:$FREEZE_NATIVE_PLAYER_ON_THINK" = 0:0 ] &&
+        lx06_route_backend || return 1
         case "$FOLLOWUP_ENABLED:$(jsonfilter -i "$LX06_FULL_RUNTIME/capabilities.json" -e '@.native_followup')" in
             0:|0:false) ;;
             1:true) [ "$FOLLOWUP_RECORD_MODE:$FOLLOWUP_ASR_ENGINE" = native_live:native_live ] || return 1 ;;
@@ -100,8 +117,8 @@ lx06_full_preflight() {
         [ "$FOLLOWUP_ENABLED:$FOLLOWUP_RECORD_MODE:$FOLLOWUP_ASR_ENGINE:$NATIVE_ENDPOINT_ENABLED" = 1:native_live:native_live:1 ] || return 1
     fi
     [ "$NATIVE_RESULT_SOURCE" = aivs_lab_instruction ] || return 1
-    lx06_full_file /data/lx06-full/api_key || return 1
-    [ "$(wc -c < /data/lx06-full/api_key)" -le 256 ] || return 1
+    lx06_full_file "$LX06_KEY_FILE" || return 1
+    [ "$(wc -c < "$LX06_KEY_FILE")" -le 256 ] || return 1
     # Recheck the manager's post-ABI authorization after the manifest reads.
     lx06_full_marker || return 1
     LX06_FULL_VERIFIED=1
@@ -117,9 +134,9 @@ lx06_full_owner() {
 lx06_full_start() {
     local file
     unset LLM_API_KEY DEEPSEEK_API_KEY
-    LLM_API_KEY=$(cat /data/lx06-full/api_key) || return 1
-    [ "$(wc -c < /data/lx06-full/api_key)" = "${#LLM_API_KEY}" ] && [ "${#LLM_API_KEY}" -ge 16 ] || return 1
-    case "$LLM_API_KEY" in *[!A-Za-z0-9_-]*) return 1;; esac
+    LLM_API_KEY=$(cat "$LX06_KEY_FILE") || return 1
+    [ "$(wc -c < "$LX06_KEY_FILE")" = "${#LLM_API_KEY}" ] && [ "${#LLM_API_KEY}" -ge 16 ] || return 1
+    case "$LLM_API_KEY" in *[!A-Za-z0-9_.-]*) return 1;; esac
     for file in "$LX06_FULL_RUN/auth.headers" "$LOG_FILE" "$PID_FILE" "$HOOK_WAKEUP" "$ORIG_WAKEUP" "$EVENT_LOG" "$EVENT_FIFO"; do
         [ ! -e "$file" ] && [ ! -L "$file" ] || return 1
     done

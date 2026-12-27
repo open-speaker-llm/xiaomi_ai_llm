@@ -32,7 +32,7 @@ Both speakers keep Xiaomi’s wake word and home controls and route matching que
 | **Pause after “Give dates and sources…” and add “one sentence each.”** | With [local speech endpoint detection](docs/getting-started/conversation.md#2-再处理首轮停顿续说), S12A `boot1` can keep both parts of a first question together across a short pause. |
 | **After hearing about West Lake, ask “When should I visit?”** | With [follow-ups enabled](docs/faq_en.md#followup), speak again without the wake word. For DeepSeek, LX06 and S12A `boot1` listen live. If cues are on, wait for the chime to end. S12A `boot0` records first, then sends the file to Xiaomi. |
 
-The LX06 DeepSeek trial disables automatic web search and local first-turn endpoint detection. The light-control test during playback used S12A. Voice examples are in Mandarin. [Test results](docs/status.md) · [Handoff cue](asset/route-beep/dongdong_523.wav) · [YouTube demo](https://www.youtube.com/watch?v=1R8bhbN42KE)
+The LX06 DeepSeek trial disables automatic web search and local first-turn endpoint detection. The persistent Doubao build supports on-demand DeepSeek search and a separate question after you call DeepSeek by name. Voice examples are in Mandarin. [Test results](docs/status.md) · [Handoff cue](asset/route-beep/dongdong_523.wav) · [YouTube demo](https://www.youtube.com/watch?v=1R8bhbN42KE)
 
 <a id="tested-speakers"></a>
 <a id="is-this-for-you"></a>

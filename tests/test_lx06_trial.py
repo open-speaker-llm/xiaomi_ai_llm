@@ -247,7 +247,7 @@ case "$1" in
         files['route-components.sha256'] = pkg.manifest(files)
         for name, data in files.items():
             (self.raw / name).write_bytes(data)
-        args = argparse.Namespace(output=self.f.path / 'new', reproduce_trial=True,
+        args = argparse.Namespace(output=self.f.path / 'new', reproduce_trial=True, backend="deepseek", web_search="off",
                                   abi_receipt=None, abi_log=None, shared_runtime=None,
                                   components=self.raw, ettsc=self.raw / 'xzdec', decoder=self.raw / 'xzdec')
         with patch.object(pkg, 'ETTSC_SHA', pkg.sha(b'decoder')), \

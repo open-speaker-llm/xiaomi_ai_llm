@@ -25,7 +25,18 @@ LX06 分流包从[设备配置模板](../../device/profiles/lx06-1.94.14-full.en
 | 续听与提示音 | 构建时使用 `--native-followup --voice-cues`，启用原厂实时追问和双声接管、单声收尾 |
 | 首轮判停 | `NATIVE_ENDPOINT_ENABLED=0`，使用原厂判停 |
 
-[构建器](../../tools/lx06-route/build_package.py)会覆盖模板中的部分值。例如模板中的 `LLM_WEB_SEARCH=auto` 和 `NATIVE_ENDPOINT_ENABLED=1` 在分流包内分别变成 `off` 和 `0`。只看模板会误判实际行为。构建和密钥路径见[分流包说明](../../tools/lx06-route/README.md)。
+### LX06 自建分流包
+
+`duplex10` 的 DeepSeek 路径启用按需搜索，保留原厂判停。自行构建独立分流包时，搜索默认关闭。要启用搜索和网页读取，请使用 `--backend deepseek --web-search auto`。这会增加模型判断和按需检索的用量。[构建参数](../../tools/lx06-route/README.md#搜索追问与模型选择)
+
+独立分流包只配置一个问答模型。点名只会请求包内配置的模型。换模型时，先准备对应密钥，再[重新构建并试用](../../tools/lx06-route/README.md#构建)。[构建器](../../tools/lx06-route/build_package.py)会覆盖模板中的部分值，始终保留原厂判停。
+
+| 构建参数 | 包内模型 | 设备密钥文件 | 验证范围 |
+|---|---|---|---|
+| `--backend deepseek`（默认） | `deepseek-flash` | `/data/lx06-full/api_key` | [设备联网与文本问答](../testing/2026-12-13-lx06-parity.md) |
+| `--backend glm` | `glm-5.3-flash` | `/data/lx06-full/api_key.glm` | 构建与配置校验 |
+| `--backend kimi` | `kimi-k2.6` | `/data/lx06-full/api_key.kimi` | 构建与配置校验 |
+| `--backend minimax` | `MiniMax-M2.7` | `/data/lx06-full/api_key.minimax` | 构建与配置校验 |
 
 **以下设置用于 S12A 和可选电脑服务。**
 

@@ -32,6 +32,7 @@
 
 | 要做什么 | 入口和识别标记 |
 |---|---|
+| LX06 按需搜索与点名补问 | [分两句问 DeepSeek](getting-started/conversation.md#lx06-上分两句问-deepseek) · [实测范围](testing/2026-12-13-lx06-parity.md) |
 | LX06 呼叫豆包、插话和退出 | [口令与灯效](../device/doubao/README.md) · [部署条件和语音密钥](../device/doubao/DEPLOY.md) · [确认已退出](../device/doubao/README.md#确认会话已关闭) |
 | LX06 查运行包、日志或停止 | [临时包与持久包](runbooks/operations.md#lx06-日常操作) · `FULL_READY` / `RESTORED` |
 | LX06 没接管、没出声、不能追问 | [逐段排查](runbooks/troubleshooting.md#lx06-排障) · `LX06-ROUTE-RECEIVED` / `LX06-ROUTE-POST` / `LX06-FOLLOWUP` |

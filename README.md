@@ -33,7 +33,7 @@
 | **“带上日期和来源……”停一下，再补“每条一句话”** | S12A `boot1` 启用[首轮本地判停](docs/getting-started/conversation.md#2-再处理首轮停顿续说)后，可以把停顿前后的话识别为同一次提问。 |
 | **听完西湖介绍，接着问“那什么时候去最好？”** | 开启追问后可直接接着聊。DeepSeek 分流在 LX06 和 S12A `boot1` 上实时收音，启用提示音时等单声播完再说。S12A `boot0` 先录音再送小米识别。[选择追问方式](docs/getting-started/conversation.md) |
 
-LX06 的 DeepSeek 试用包关闭自动搜索和首轮本地判停。边播边开灯的实测记录来自初代。[机型和实测范围](docs/status.md) · [分流原理图](docs/concepts/native-first.md#2-把主线连起来) · [接管提示音 WAV](asset/route-beep/dongdong_523.wav)
+LX06 的 DeepSeek 试用包关闭自动搜索和首轮本地判停。Pro 持久版的 DeepSeek 分流支持按需搜索和点名补问。[机型和实测范围](docs/status.md) · [分流原理图](docs/concepts/native-first.md#2-把主线连起来) · [接管提示音 WAV](asset/route-beep/dongdong_523.wav)
 
 <a id="硬件与风险声明"></a>
 <a id="开始之前先确认适用范围"></a>
