@@ -121,7 +121,7 @@ SSH 与镜像写入手册保留完整命令，便于在救援环境查阅。型�
 
 ## 文档怎样继续维护
 
-面向 AI 助手的简短规则见根目录 [AGENTS.md](../AGENTS.md)。[项目网站](https://open-speaker-llm.github.io/xiaomi_ai_llm/)由本目录的静态页面提供。修改[中文 FAQ](faq.md) 或 [English FAQ](faq_en.md) 后，在仓库根目录运行 `python3 tools/build_pages_faq.py`，生成中英文 HTML 和 `llms-full.txt`。保留问题标题前的锚点，并用 `python3 tools/build_pages_faq.py --check` 检查生成文件。新增主题时同步检查网站入口、`find.js` 的搜索词和 `llms.txt`。首页不要给同类项目引流；文末可保留参考项目致谢。
+面向 AI 助手的简短规则见根目录 [AGENTS.md](../AGENTS.md)。[项目网站](https://open-speaker-llm.github.io/xiaomi_ai_llm/)由本目录的静态页面提供。修改[中文 FAQ](faq.md) 或 [English FAQ](faq_en.md) 后，在仓库根目录运行 `python3 tools/build_pages_faq.py`，生成中英文 HTML 和 `llms-full.txt`。保留问题标题前的锚点，并用 `python3 tools/build_pages_faq.py --check` 检查生成文件。新增主题时同步检查网站入口、`find.js` 的搜索词和 `llms.txt`。
 
 | 内容 | 唯一主要维护位置 |
 |---|---|
