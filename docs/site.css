@@ -221,6 +221,21 @@ code { font: .92em var(--mono); background: #eaf0eb; padding: .11em .28em; borde
 .guide .models li + li { margin-top: .38rem; }
 .guide .models ol, .guide .models ul { margin: 1rem 0; }
 .guide .models h3 { margin-top: .75rem; font-size: 1.07rem; }
+.lx06-port { margin-bottom: 1rem; }
+.lx06-port a { display: block; position: relative; }
+.lx06-port img { display: block; width: 100%; height: auto; border-radius: .5rem; }
+.lx06-port a::after {
+  content: "";
+  position: absolute;
+  left: 69.5%;
+  top: 35.6%;
+  transform: translate(-50%, -50%);
+  width: 8%;
+  aspect-ratio: 1;
+  border: 3px solid #ffc740;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #202119;
+}
 .warning { border-left: .25rem solid #ab631f; background: #fff6e7; padding: .95rem 1.15rem; margin-top: 1.2rem; }
 table { margin-top: 1rem; width: 100%; border-collapse: collapse; font-size: .96rem; background: var(--paper); }
 th, td { text-align: left; vertical-align: top; padding: .65rem .8rem; border: 1px solid var(--line); }

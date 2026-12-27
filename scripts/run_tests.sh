@@ -22,7 +22,12 @@ echo "== Python unit tests =="
 "$PYTHON" -m unittest discover -s tests -p 'test_*.py'
 
 echo "== Shell syntax =="
+bash -n tools/lx06-route/trial/install.sh
 for script in \
+    tools/lx06-route/build_trial.sh \
+    tools/lx06-route/build_xz_decoder.sh \
+    tools/lx06-route/lx06-compare.sh \
+    tools/lx06-route/trial/device.sh \
     start_server.sh \
     device/data_init_native_first.sh \
     device/speaker_doctor.sh \

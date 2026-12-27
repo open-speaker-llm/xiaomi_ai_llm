@@ -1,6 +1,10 @@
 <a id="xiaomi-ai-speaker-llm-assistant"></a>
 
-# XiaoAI speakers × DeepSeek
+# XiaoAI speakers × DeepSeek and Doubao Realtime Voice
+
+**“小爱同学，呼叫豆包” (“XiaoAI, call Doubao”).** On the LX06 Pro, start talking at the double chime. Interrupt a reply or ask a follow-up without another wake word. Say “退出豆包” to exit. Xiaomi controls and DeepSeek remain available.
+
+[Doubao source and voice commands](device/doubao/README.md) · [Device tests](device/doubao/VALIDATION.md) · [Deployment requirements](device/doubao/DEPLOY.md) (in Chinese). The `duplex10` build requires a matching persistent runtime. The downloadable DeepSeek trial does not include Doubao.
 
 **The light comes on. The news keeps playing.** While the original S12A reads the news DeepSeek just found, say “小爱同学，开灯” (“XiaoAI, turn on the light”). XiaoAI switches on the light without stopping the report.
 
@@ -23,12 +27,12 @@ Both speakers keep Xiaomi’s wake word and home controls and route matching que
 |---|---|
 | **Say “小爱同学” as usual** | XiaoAI handles time checks and lights. [Matching questions](docs/concepts/native-first.md#4-识别之后交给谁回答) go to the model without a second command. |
 | **Turn off the computer** | The LX06 package contacts the cloud directly. On S12A [use on-speaker TTS](docs/faq_en.md#always-on), direct model access and Xiaomi recognition for follow-ups. |
-| **Ask for AI news from the last three days** | With automatic search enabled, DeepSeek on either speaker [decides when to search](docs/reference/native-web-search.md) using your question and its context. News calls for dates and sources. A description of West Lake can come straight from the model. |
-| **Ask XiaoAI to turn on a light during playback** | [S12A `boot1` kept speaking](docs/history/2026-09-09-parallel-wake-reference.md#验证) as the light switched on and off. [The Pro took a follow-up](docs/testing/2026-12-13-lx06-parity.md#播报期间开灯) after the light command and the end of the answer. Voice commands cannot stop the model’s speech yet. |
+| **Ask for AI news from the last three days** | S12A with direct DeepSeek access [decides when to search](docs/reference/native-web-search.md) using your question and its context. News calls for dates and sources. A description of West Lake can come straight from the model. |
+| **Ask XiaoAI to turn on a light during playback** | In the [S12A `boot1` test](docs/history/2026-09-09-parallel-wake-reference.md#验证), the answer continued while the light switched on and off. Voice interruption of DeepSeek playback is unavailable on the S12A. |
 | **Pause after “Give dates and sources…” and add “one sentence each.”** | With [local speech endpoint detection](docs/getting-started/conversation.md#2-再处理首轮停顿续说), S12A `boot1` can keep both parts of a first question together across a short pause. |
-| **After hearing about West Lake, ask “When should I visit?”** | With [follow-ups enabled](docs/faq_en.md#followup), speak again without the wake word. LX06 and S12A `boot1` listen live. If cues are on, wait for the chime to end. S12A `boot0` records first, then sends the file to Xiaomi. |
+| **After hearing about West Lake, ask “When should I visit?”** | With [follow-ups enabled](docs/faq_en.md#followup), speak again without the wake word. For DeepSeek, LX06 and S12A `boot1` listen live. If cues are on, wait for the chime to end. S12A `boot0` records first, then sends the file to Xiaomi. |
 
-Build LX06 with [`--web-search auto`](tools/lx06-route/README.md#构建) for DeepSeek search. The Pro uses Xiaomi’s speech endpoint detection. Voice examples are in Mandarin. [Test results](docs/status.md) · [Handoff cue](asset/route-beep/dongdong_523.wav) · [YouTube demo](https://www.youtube.com/watch?v=1R8bhbN42KE)
+The LX06 DeepSeek trial disables automatic web search and local first-turn endpoint detection. The persistent Doubao build supports on-demand DeepSeek search and a separate question after you call DeepSeek by name. Voice examples are in Mandarin. [Test results](docs/status.md) · [Handoff cue](asset/route-beep/dongdong_523.wav) · [YouTube demo](https://www.youtube.com/watch?v=1R8bhbN42KE)
 
 <a id="tested-speakers"></a>
 <a id="is-this-for-you"></a>
@@ -40,7 +44,11 @@ Ask for the time before installing anything. Use the same question afterwards to
 | Speaker | Tested firmware | Where to start |
 |---|---|---|
 | **Original Xiaomi AI Speaker** · S12A (MDZ-25-DA) | `1.54.8 / boot0` or `1.76.54 / boot1` | [UART and SSH](docs/getting-started/bringup.md#s12a) · [Already have SSH](docs/getting-started/quickstart.md#s12a-部署) |
-| **XiaoAI Speaker Pro** · LX06 | `1.94.14 / boot0`, board `3` | [Check SSH, recovery and four local build inputs](docs/getting-started/bringup.md#lx06) · [Try the package](docs/getting-started/quickstart.md#lx06-部署) |
+| **XiaoAI Speaker Pro** · LX06 | `1.94.14 / boot0`, board `3` | [Stock speaker setup](docs/getting-started/bringup.md#lx06) · [Download and install the trial](docs/getting-started/quickstart.md#lx06-部署) · [Developer build](tools/lx06-route/README.md#构建) |
+
+**Already have root SSH on an LX06?** For firmware `1.94.14`, board `3`, `boot0`, [download the trial ZIP](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1) and [run the read-only check](docs/getting-started/quickstart.md#lx06-部署). No compilation or private build files are needed. The trial stops at reboot.
+
+**On `1.94.13`?** Keep your current firmware. This ZIP does not support it. If you have SSH, you can share a [read-only comparison](docs/getting-started/bringup.md#lx06-compare). The tested first connection to a stock speaker requires opening the case. The project does not distribute a tool to enable SSH.
 
 > [!IMPORTANT]
 > Only modify a device you own or have permission to use. Check your [hardware and firmware](docs/reference/hardware.md) first. Opening the case or writing a partition can damage the speaker or void the warranty. Stop before writing if you lack a backup or recovery method. Other firmware and models are untested.
@@ -73,7 +81,7 @@ Set `BACKEND` in `/data/native_first.env`. Nonempty values for `LLM_API_BASE`, `
 | `kimi` | `kimi-k2.6` |
 | `minimax` | `MiniMax-M2.7` |
 
-S12A uses `LLM_WEB_SEARCH=auto` by default when calling DeepSeek directly. Each LLM turn adds a decision request. Set it to `off` to disable search. On LX06, search is opt-in at build time. DeepSeek is the tested provider. [Search behavior](docs/reference/native-web-search.md)
+S12A uses `LLM_WEB_SEARCH=auto` by default when calling DeepSeek directly. Each LLM turn adds a decision request. Set it to `off` to disable search. The verified LX06 package uses DeepSeek with web search off. [Search behavior](docs/reference/native-web-search.md)
 
 <a id="coming-from-mi-gpt-or-open-xiaoai"></a>
 

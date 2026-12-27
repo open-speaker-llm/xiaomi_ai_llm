@@ -16,9 +16,9 @@
 
 | 阶段 | 初代小米 AI 音箱 · S12A | 小爱音箱 Pro · LX06 |
 |---|---|---|
-| 1　确认能否接入 | [MDZ-25-DA 和两套固件](reference/hardware.md#s12a) | [1.94.14、板号 3、boot0](reference/hardware.md#lx06) |
-| 2　准备维护入口 | [串口、恢复与 SSH](getting-started/bringup.md#s12a) | [已有 SSH、恢复入口和四份材料](getting-started/bringup.md#lx06) |
-| 3　第一次安装 | [上传四个文件，选语音合成方式](getting-started/quickstart.md#s12a-部署) | [构建临时包，等 FULL_READY](getting-started/quickstart.md#lx06-部署) |
+| 1　确认能否接入 | [MDZ-25-DA 和两套固件](reference/hardware.md#s12a) | [1.94.14、板号 3、boot0](reference/hardware.md#lx06) · [1.94.13 只读比对](getting-started/bringup.md#lx06-compare) |
+| 2　准备维护入口 | [串口、恢复与 SSH](getting-started/bringup.md#s12a) | [原厂机准备与首次 SSH 登录](getting-started/bringup.md#lx06) |
+| 3　第一次安装 | [上传四个文件，选语音合成方式](getting-started/quickstart.md#s12a-部署) | [免编译试用包与安装步骤](getting-started/quickstart.md#lx06-部署) |
 | 4　开口验证 | [原厂报时、天气和模型问答](getting-started/quickstart.md#5-按顺序完成三条验证) | [报时、西湖和两次追问](getting-started/quickstart.md#lx06-验收) |
 | 5　日常使用 | [选追问方式](getting-started/conversation.md) · [检查自启动](runbooks/autostart.md#s12a) | [停止试用](runbooks/operations.md#lx06-停止) · [持久部署](runbooks/autostart.md#lx06-自启动) |
 
@@ -32,6 +32,8 @@
 
 | 要做什么 | 入口和识别标记 |
 |---|---|
+| LX06 按需搜索与点名补问 | [分两句问 DeepSeek](getting-started/conversation.md#lx06-上分两句问-deepseek) · [实测范围](testing/2026-12-13-lx06-parity.md) |
+| LX06 呼叫豆包、插话和退出 | [口令与灯效](../device/doubao/README.md) · [部署条件和语音密钥](../device/doubao/DEPLOY.md) · [确认已退出](../device/doubao/README.md#确认会话已关闭) |
 | LX06 查运行包、日志或停止 | [临时包与持久包](runbooks/operations.md#lx06-日常操作) · `FULL_READY` / `RESTORED` |
 | LX06 没接管、没出声、不能追问 | [逐段排查](runbooks/troubleshooting.md#lx06-排障) · `LX06-ROUTE-RECEIVED` / `LX06-ROUTE-POST` / `LX06-FOLLOWUP` |
 | S12A 检查配置和安装，不重启 | [运行 speaker_doctor](reference/diagnostics.md#在音箱上运行) · [读退出码](reference/diagnostics.md#读懂结果) · `DOCTOR_SUMMARY` |
@@ -44,7 +46,7 @@
 
 | 要改什么 | 去哪里改 |
 |---|---|
-| LX06 换模型、查新闻、提示音和追问 | [分流包配置](reference/configuration.md#lx06-分流包) · [构建参数](../tools/lx06-route/README.md#构建) |
+| LX06 的密钥、提示音、追问 | [分流包配置](reference/configuration.md#lx06-分流包) · [构建参数](../tools/lx06-route/README.md#构建) |
 | S12A 换 DeepSeek、GLM、Kimi、MiniMax 或兼容接口 | [BACKEND 与 LLM_API_BASE](reference/configuration.md#选择模型后端) · [重启生效](reference/configuration.md#修改后怎么生效) |
 | S12A 联网搜索、失败后如何回答 | [LLM_WEB_SEARCH 与 LLM_WEB_FALLBACK](reference/configuration.md#联网搜索) · [来源和失败处理](reference/native-web-search.md#回答来源和失败) |
 | S12A 换音色、改用电脑合成语音 | [TTS_ENGINE 与 DEVICE_TTS_VOICE](reference/configuration.md#再选文字怎样变成声音) · [启动 tts-only](reference/server.md#准备与启动) · [健康检查](reference/server.md#确认服务可用) |
@@ -76,7 +78,8 @@
 | 从哪个环节入手 | 实现、构建与验证 |
 |---|---|
 | 客户端和可选服务端 | [主脚本](../device/native_first_client.sh) · [协议模块与内嵌校验](reference/native-protocol.md) · [服务端接口](reference/server.md#常用接口) |
-| LX06 原厂分流 | [搜索与会话实测](testing/2026-12-13-lx06-parity.md) · [构建与校验](../tools/lx06-route/README.md) · [双机回归](testing/2026-12-11-lx06-route-regression.md) |
+| LX06 豆包全双工 | [源码、构建与回归](../device/doubao/BUILD.md) · [duplex10 实机记录](../device/doubao/VALIDATION.md) |
+| LX06 原厂分流 | [构建与校验](../tools/lx06-route/README.md) · [双机回归](testing/2026-12-11-lx06-route-regression.md) |
 | S12A 原生语音 | [失败提示拦截](../device/aivs_guard/README.md) · [实时追问](../device/native_asr/README.md) · [首轮判停](../device/native_endpoint/README.md) · [离线预检](../device/native_endpoint/RELEASE.md) |
 | 合成与播放 | [ettsc](../device/ettsc/README.md) · [Dirac](../device/dirac/README.md) |
 | S12A 固件维护 | [boot0 SSH](runbooks/boot0-ssh.md) · [boot1 SSH](runbooks/boot1-ssh.md) · [切换与恢复](runbooks/operations.md#切换系统) |
@@ -97,7 +100,7 @@
 | 服务端端口 | `8080` | 配置默认值；启动器读取 `server.port`，自定义时同步调整客户端地址 |
 | Mac 串口设备 | `/dev/tty.usbserial-3120` | 用 `ls /dev/tty.*` 查实际名称 |
 
-**LX06** 沿用已有的地址、端口和认证方式，见[分流包说明](../tools/lx06-route/README.md#临时启动与恢复)。
+**LX06** 沿用已有的地址、端口和认证方式，见[首次接入](getting-started/bringup.md#lx06)和[试用包说明](getting-started/quickstart.md#lx06-部署)。
 
 **S12A** 教程使用 `ssh xiaomi`。在电脑的 `~/.ssh/config` 中添加下面的配置。首次连接时核对音箱身份。
 

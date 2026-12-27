@@ -2,7 +2,7 @@
 
 [简体中文](faq.md) · [Project README](../README_en.md)
 
-[Models](#models) · [SSH](#hardware) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Alternatives](#compare) · [Cost](#cost) · [Risks and license](#license)
+[Models](#models) · [SSH](#hardware) · [LX06 trial](#lx06-trial) · [Doubao](#doubao) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Alternatives](#compare) · [Cost](#cost) · [Risks and license](#license)
 
 [Watch a demo](../README_en.md#video-series) · Troubleshooting in Chinese for [S12A](runbooks/troubleshooting.md#s12a) and [LX06](runbooks/troubleshooting.md#lx06-排障)
 
@@ -23,7 +23,25 @@ Check the model and firmware before choosing the installation path. [Hardware an
 
 S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. [S12A bring-up](getting-started/bringup.md)
 
-The LX06 package requires working SSH, recovery access and [four verified local files](../tools/lx06-route/README.md#构建). The repository alone cannot build the package. The trial package goes in `/tmp`. Its private API key stays in `/data/lx06-full/api_key`. The persistent package uses the speaker's existing maintenance entry. [LX06 setup](getting-started/quickstart.md#lx06-部署)
+The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening the case to reach the internal Micro-USB port. The trial does not enable SSH or flash firmware.
+
+<a id="lx06-trial"></a>
+
+## I have SSH on LX06. Do I need the four build files?
+
+No. On `1.94.14`, board `3`, `boot0`, [download the trial ZIP](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1) and [check your speaker](getting-started/quickstart.md#lx06-部署). Maintainers use `verified-result.json` and `target-probe.log` to verify the build. The ZIP includes `ettsc` and `xzdec`.
+
+**On `1.94.13`, keep your current firmware.** This trial does not support it. If you have SSH, you can share a [read-only comparison](getting-started/bringup.md#lx06-compare). Please keep firmware and private logs on your device.
+
+<a id="doubao"></a>
+
+## Can I talk to Doubao on the LX06 Pro like a phone call?
+
+On an LX06 running `duplex10`, say “小爱同学，打开豆包” or “小爱同学，呼叫豆包”. Start speaking at the double chime. You can interrupt a reply. Say “退出豆包” to end the call. DeepSeek routing remains available.
+
+Get everyone’s consent first. During a session the speaker streams audio directly to Doubao, including while waiting for a question or playing a regular reply. Press mute to stop capture immediately.
+
+[Doubao source](../device/doubao/README.md) requires a matching persistent runtime and a separate Doubao Voice API key. The downloadable DeepSeek trial does not include Doubao. [Deployment requirements](../device/doubao/DEPLOY.md) · [Device tests](../device/doubao/VALIDATION.md)
 
 <a id="offline"></a>
 
@@ -39,7 +57,7 @@ The speaker runs the client that routes questions and plays audio. **Speech reco
 
 ## Does a computer or NAS have to stay on?
 
-The verified LX06 package calls DeepSeek and EdgeTTS from the speaker and uses Xiaomi for follow-up recognition. A computer is used for building, uploading, and maintenance. The settings below apply to S12A.
+The verified LX06 package calls DeepSeek and EdgeTTS from the speaker and uses Xiaomi for follow-up recognition. A computer is used for installation and maintenance. The settings below apply to S12A.
 
 You need a computer to deploy, copy files, and change configuration. You do not necessarily need one for everyday conversation.
 
@@ -60,17 +78,17 @@ In [`device/native_first.env.example`](../device/native_first.env.example), `TTS
 
 XiaoAI keeps time announcements, lights, and common smart-home commands. Both LX06 and S12A can hand matching open questions to the model after the usual wake word.
 
-- LX06 checks the final recognition text. It checks common native commands before matching open-question patterns. You can also name the configured model. For other eligible questions, the first explicit failure in the same dialog can trigger a handoff.
+- LX06 checks the final recognition text. It checks common native commands before matching open-question patterns. Unmatched utterances stay with XiaoAI.
 - S12A boot0 uses fields and failure text in the native result.
 - S12A boot1 can hand off automatically on a matching native failure message. Naming DeepSeek also gives a direct route.
 
-In tests, both speakers handled a light command during playback. The Pro [took a follow-up about West Lake](testing/2026-12-13-lx06-parity.md#播报期间开灯) after the answer finished. Saying the wake word again during follow-up listening also let XiaoAI announce the time. [How routing works](concepts/native-first.md) · [On-device results](status.md)
+S12A has an on-device test for native control during LLM playback. On LX06, a new wake word during follow-up listening returned control to XiaoAI and played a time announcement. [How routing works](concepts/native-first.md) · [On-device results](status.md)
 
 <a id="llm"></a>
 
 ## Which LLMs are supported, how do I switch, and is there web search?
 
-LX06 defaults to DeepSeek. Add `--web-search auto` at build time for search and page reading. GLM, Kimi and MiniMax need separate builds and keys. Their cloud responses have not been verified on this speaker. [Configuration](reference/configuration.md)
+The LX06 trial uses DeepSeek with automatic web search turned off. On `duplex10`, DeepSeek searches on demand and waits for a question if you say only the model name. For custom builds, [choose the backend and search mode at build time](../tools/lx06-route/README.md#搜索追问与模型选择). The settings below apply to S12A. [Configuration](reference/configuration.md)
 
 On the direct-from-speaker path, set `BACKEND` in `/data/native_first.env` on the device and restart the client when it is idle. Defaults in the current script:
 
@@ -93,7 +111,7 @@ On S12A with direct DeepSeek access, `LLM_WEB_SEARCH=auto` adds a decision reque
 
 ## How do I know the LLM is answering, and when it has finished?
 
-On LX06 with audio cues and live follow-up enabled, two tones and a green light signal handoff. The green light moves around the ring during playback. After the final tone, **steady green** means you can ask a follow-up without the wake word. The light turns off if you stay silent. If you say “小爱同学” again, the blue light means XiaoAI is listening. [On-device results](testing/2026-12-13-lx06-parity.md#等待追问时的绿灯)
+On LX06 with DeepSeek cues enabled, two sounds and a green light signal handoff. The light becomes a green chase during playback. After the complete answer, the native light effect returns and a single sound plays before follow-up listening starts. [On-device results](status.md#已有验证证据)
 
 On S12A with on-device streaming and [audio cues](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17) enabled, “dong-dong” and the green takeover light signal routing to the LLM. Web search first says “搜索中，请稍等。” (Searching, please wait). The green light rotates when the first filler or answer audio starts playing.
 
@@ -105,7 +123,7 @@ See [configuration](reference/configuration.md) for supported paths and controls
 
 ## Can I ask follow-ups without the wake word, and how does that end?
 
-LX06 boot0 uses live Xiaomi recognition with the matching package and follow-up enabled. Wait until the end cue finishes before speaking. On LX06, say “换个话题” to start a new conversation after the confirmation prompt. The deployed profile also enables spoken exit phrases. The S12A example leaves them off. That exit behavior is still pending a dedicated on-device test. [Follow-up setup](getting-started/conversation.md)
+In a [Doubao session](#doubao) you can interrupt a reply without waiting for a cue. DeepSeek on LX06 boot0 uses live Xiaomi recognition with the matching package and follow-up enabled. Wait until the end cue finishes before speaking. The deployed LX06 profile enables spoken exit phrases. The S12A example leaves them off. That exit behavior is still pending a dedicated on-device test. [Follow-up setup](getting-started/conversation.md)
 
 With the matching component installed and enabled, S12A boot1 can listen again after the answer and keep the same context. The words still come from Xiaomi's cloud. A steady green light means it is ready for the next utterance. Native VAD decides when speech has stopped. After the end cue, real-time follow-up uses `FOLLOWUP_TIMEOUT` (8 seconds by default) as the listening turn’s timeout limit. Native VAD or a session-end event may stop listening earlier; it is not a guaranteed full 8-second wait. Without the end-cue path, `NATIVE_ASR_LISTEN_TIMEOUT` (20 seconds by default) is the whole-turn safety timeout. Staying quiet ends the session.
 
@@ -123,7 +141,7 @@ Saying “小爱同学” again during follow-up hands the turn back to XiaoAI. 
 
 ## How is this different from mi-gpt and open-xiaoai?
 
-The client keeps Xiaomi’s wake word, recognition and home controls. Direct mode calls the model and speech services from the speaker. There is no extra relay to run at home. Installation requires SSH and matching firmware. LX06 also requires four verified local files.
+The client keeps Xiaomi’s wake word, recognition and home controls. Direct mode calls the model and speech services from the speaker. There is no extra relay to run at home. Installation requires SSH and matching firmware. The LX06 trial includes its speech client and decoder.
 
 The [XiaoGPT](https://github.com/yihong0618/xiaogpt) and [MiGPT](https://github.com/idootop/mi-gpt) guides start with a Xiaomi account. They use Python and Node.js respectively, and both offer Docker. [Open-XiaoAI](https://github.com/idootop/open-xiaoai) pairs an on-speaker client with a server for custom voice interactions such as wake words. [Comparison and sources in Chinese](concepts/comparison.md#四个项目怎么选) · [Check hardware](reference/hardware.md)
 

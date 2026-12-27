@@ -8,22 +8,28 @@
 
 | 机型 | 设备配置入口 |
 |---|---|
-| LX06 | 构建时选择模型和搜索。密钥按模型单独存放在 `/data/lx06-full/` |
+| LX06 · DeepSeek | 分流包自带经过清单校验的配置。DeepSeek 密钥单独存放在 `/data/lx06-full/api_key` |
+| LX06 · 豆包实时语音 | [duplex10 持久版](../../device/doubao/DEPLOY.md)另读 `/data/lx06-doubao/voice.key`。文件只写一行豆包语音 API Key，属主为 root，权限为 `0600`。保留原 DeepSeek 密钥 |
 | S12A | 使用 `/data/native_first.env` 配置模型、语音合成和可选组件 |
 
 ### LX06 分流包
+
+下表说明 DeepSeek 试用包。豆包版另有[会话与灯效规则](../../device/doubao/README.md)。
 
 LX06 分流包从[设备配置模板](../../device/profiles/lx06-1.94.14-full.env)生成。以构建器最终生成的配置为准。修改包内配置时，通过开发机重新构建并校验清单；设备上的密钥文件可以单独更换。
 
 | 项 | 已验证包的配置 |
 |---|---|
 | 模型与语音合成 | 音箱直连 `deepseek-flash`，以设备端 `ettsc` 调用 EdgeTTS |
-| 开放问答 | 可以点名当前模型，也能自动接管开放问题和部分原厂未答出的问题 |
-| 搜索与网页读取 | DeepSeek 包默认关闭。加 `--web-search auto` 后按需联网。先判断再回答，`LLM_WEB_SPECULATIVE=0` |
+| 开放问答 | 启用原厂最终结果事件。自动联网搜索设为 `off` |
 | 续听与提示音 | 构建时使用 `--native-followup --voice-cues`，启用原厂实时追问和双声接管、单声收尾 |
 | 首轮判停 | `NATIVE_ENDPOINT_ENABLED=0`，使用原厂判停 |
 
-一个包使用一个模型。点名只会请求包内配置的模型。换模型时，先准备对应密钥，再[重新构建并试用](../../tools/lx06-route/README.md#构建)。[构建器](../../tools/lx06-route/build_package.py)会覆盖模板中的部分值，始终保留原厂判停。
+### LX06 自建分流包
+
+`duplex10` 的 DeepSeek 路径启用按需搜索，保留原厂判停。自行构建独立分流包时，搜索默认关闭。要启用搜索和网页读取，请使用 `--backend deepseek --web-search auto`。这会增加模型判断和按需检索的用量。[构建参数](../../tools/lx06-route/README.md#搜索追问与模型选择)
+
+独立分流包只配置一个问答模型。点名只会请求包内配置的模型。换模型时，先准备对应密钥，再[重新构建并试用](../../tools/lx06-route/README.md#构建)。[构建器](../../tools/lx06-route/build_package.py)会覆盖模板中的部分值，始终保留原厂判停。
 
 | 构建参数 | 包内模型 | 设备密钥文件 | 验证范围 |
 |---|---|---|---|
@@ -74,8 +80,6 @@ DeepSeek 默认 `LLM_THINKING=disabled`，GLM 使用 `LLM_REASONING_EFFORT=low`�
 服务端另支持 Claude/OpenAI 等配置，地址和模型见 `config.yaml`，密钥放 `.env`。音箱发送的显式 `BACKEND` 优先于服务端默认后端，两边需要保持一致。
 
 ## 联网搜索
-
-LX06 的开关见[分流包参数](#lx06-分流包)。本节默认值对应 S12A。
 
 `LLM_PIPELINE=native`、`BACKEND=deepseek` 时默认 `LLM_WEB_SEARCH=auto`：进入 LLM 的问题先结合当前会话做语义判断，明确搜索、实时信息及需要新事实的追问调用 DeepSeek 官方 Search API；指定网页调用 Fetch API。稳定知识、创作、翻译和整理上一回答直接回答。小爱原生已处理的家控、天气和报时保持原路由。
 

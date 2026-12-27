@@ -54,6 +54,10 @@ node --check docs/find.js
 | 会话与协议 | 精确换题与新 session、确认失败清理、受管缓存预算和完整问答对；共享 JSON/SSE 入口、合法编码与流式完成、模块嵌入一致性 |
 | 进程与发布 | 未回收退出进程不占用会话、未知所有权保护；候选包摘要/归档/元数据边界、非空输出保护、证据不足不允许部署 |
 
+### LX06 豆包实时语音
+
+改动 `device/doubao/` 时，另按[构建说明](device/doubao/BUILD.md#本地回归测试)执行 `sh device/doubao/build.sh --check` 和长句回环测试。两项检查都在本机运行，无需密钥、音箱或私人构建材料。联网验证和[实机验收](device/doubao/VALIDATION.md)单独进行。
+
 ## 2. 匹配固件的独立验证
 
 原生组件修改还需在匹配设备的独立进程验证 JsonCpp/回调 ABI、提示音隔离、重复 `Dialog.Finish` 的正常消费，以及交接后旧指令的拒绝。构建和用例入口见 [native_asr 说明](device/native_asr/README.md)。

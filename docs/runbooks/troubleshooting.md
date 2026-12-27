@@ -26,6 +26,12 @@ LX06 看[当前运行包](operations.md#lx06-日常操作)。S12A 可先做[只�
 
 先用[实际运行包的管理器](operations.md#lx06-日常操作)查状态，用同一时间段的日志核对语音动作。
 
+使用[免编译试用包](../getting-started/quickstart.md#lx06-部署)时，在电脑的 `lx06-trial` 目录运行 `bash install.sh check` 做安装前检查。安装后运行 `bash install.sh status`。
+
+- **固件不匹配。** `1.94.13` 暂不支持。请保留原固件，只做[只读比对](../getting-started/bringup.md#lx06-compare)。
+- **已有服务或未确认恢复。** 先找出当前运行包并用它自己的管理器查看状态。不要直接删除、覆盖或移动运行目录。已有常驻服务的机主无需安装临时包。
+- **原厂文件校验失败。** 请保留现状，核对是否在正常系统、有无服务临时挂载文件。不要用其他音箱的文件替换。只反馈只读比对结果。
+
 | 现象 | 检查 |
 |---|---|
 | 等不到 `FULL_READY` | 核对型号、ROM、板号、根分区、`sha256sum -c install.sha256`、密钥文件权限和 `MemAvailable`。可看 `/tmp/lx06-full/run/client-launch.log`。若有 `resource-first-failure`，查看其中的内存与空间记录 |

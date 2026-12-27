@@ -10,6 +10,10 @@
 
 ## LX06 日常操作
 
+**通过 ZIP 安装的机主**，请在电脑的 `lx06-trial` 目录运行 `bash install.sh status`。结束时，先运行 `bash install.sh stop`，确认小爱能报时，再运行 `bash install.sh clean`。请在重启前清理，助手只会删除本次新建且未变更的密钥。[试用包说明](../../tools/lx06-route/trial/README.md)
+
+### 手动部署与常驻版
+
 在**音箱**的同一个 SSH 窗口执行。先按实际启动方式选择一行，设置 `PACKAGE`。两个目录可能同时存在，应使用启动本轮服务的那个包。
 
 | 启动方式 | 先执行 |

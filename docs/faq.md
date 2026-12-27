@@ -2,7 +2,7 @@
 
 [English](faq_en.md) · [项目首页](../README.md)
 
-[机型](#models) · [拆机与 SSH](#hardware) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [接入路线](#compare) · [费用](#cost) · [风险与许可](#license)
+[机型](#models) · [拆机与 SSH](#hardware) · [LX06 试用包](#lx06-trial) · [豆包](#doubao) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [接入路线](#compare) · [费用](#cost) · [风险与许可](#license)
 
 [观看实机视频](../README.md#视频系列) · [S12A 排障](runbooks/troubleshooting.md#s12a) · [LX06 排障](runbooks/troubleshooting.md#lx06-排障)
 
@@ -23,7 +23,25 @@
 
 S12A 主板有现成的 JST 串口插座。首次建立 SSH 时，按接线图使用 USB-TTL 和 SH1.0 转 2.54 mm 杜邦 3P 线，串口参数为 115200 8N1。按实际启动分区使用对应的 SSH 手册。涉及写入时，先确认备份和恢复入口。[S12A 从零接入](getting-started/bringup.md)
 
-LX06 需要已有 SSH、恢复入口和[四份已验证的本机材料](../tools/lx06-route/README.md#构建)。仅有源码和 API 密钥还不能构建。临时包放在 `/tmp`，设备密钥单独保存在 `/data/lx06-full/api_key`。持久包由原有的开机维护入口启动。[接入前检查](getting-started/bringup.md#lx06)
+LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。试用包不会开通 SSH 或刷写固件。
+
+<a id="lx06-trial"></a>
+
+## LX06 已有 SSH，还需要找四份构建材料吗？
+
+不用。固件为 `1.94.14`、板号为 `3`、从 `boot0` 启动的机主，请[下载免编译试用包](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)，按[安装步骤](getting-started/quickstart.md#lx06-部署)核对设备。维护者在打包时使用 `verified-result.json` 和 `target-probe.log`。运行所需的 `ettsc` 和 `xzdec` 已包含在包内。
+
+**固件为 `1.94.13` 时请保留现有版本。** 这个包不支持该版本。已能登录的机主可以参与[只读比对](getting-started/bringup.md#lx06-compare)，无需上传固件或私有日志。
+
+<a id="doubao"></a>
+
+## 小爱音箱 Pro 能像打电话一样和豆包聊天吗？
+
+在装有 `duplex10` 的 LX06 上，说“小爱同学，打开豆包”或“小爱同学，呼叫豆包”。听到双音就能提问，回答时可以插话。说“退出豆包”结束。原有的 DeepSeek 分流仍可用。
+
+会话期间，音箱直接向豆包发送声音，等待提问和播放普通回答时也会收音。请先征得在场人员同意。要立即停止收音，按静音键。
+
+[豆包版](../device/doubao/README.md)提供源码，需要匹配的持久版运行环境和独立的豆包语音 API Key。DeepSeek 免编译试用包不含豆包。[部署条件](../device/doubao/DEPLOY.md) · [实机记录](../device/doubao/VALIDATION.md)
 
 <a id="offline"></a>
 
@@ -41,7 +59,7 @@ LX06 需要已有 SSH、恢复入口和[四份已验证的本机材料](../tools
 
 部署、拷贝文件和改配置时需要一台电脑。每天对话，不一定需要。
 
-LX06 验证包由音箱直连 DeepSeek 和 EdgeTTS，追问复用小米的实时识别。电脑用于构建、上传与维护。
+LX06 验证包由音箱直连 DeepSeek 和 EdgeTTS，追问复用小米的实时识别。电脑用于安装与维护。
 
 S12A 满足以下条件时也可脱离常驻电脑。
 
@@ -60,17 +78,17 @@ S12A 满足以下条件时也可脱离常驻电脑。
 
 开灯、报时和常见设备控制由小爱处理。LX06 和 S12A 都能在符合条件时自动转给模型，首轮只需用“小爱同学”唤醒。两款机型在不同阶段判断是否接管。
 
-- LX06 从原厂最终识别文本判断。报时和常见控制交给小爱。可点名当前模型，也可直接问开放问题。其他问题先由小爱回答，识别到同一轮明确的失败提示时再尝试接管。
+- LX06 从原厂最终识别文本判断。先排除报时和常见控制句式，再匹配开放问题，未匹配的表达继续交给小爱。
 - S12A boot0 结合原厂结果的能力类别和失败文本判断。
 - S12A boot1 可从原厂失败播报自动接管，也可以点名 DeepSeek 直接触发。
 
-初代和 Pro 都实测过播报期间喊小爱开灯。Pro 还完成了[开灯后接着问西湖](testing/2026-12-13-lx06-parity.md#播报期间开灯)。在续听时重新喊小爱，也能让它报时。[对话原理](concepts/native-first.md#4-识别之后交给谁回答) · [当前状态](status.md)
+播放期间并行使用小爱有 S12A 的实测记录。LX06 已实测在续听阶段再次唤醒小爱并完成原厂报时。查看行为差异和验收范围。[对话原理](concepts/native-first.md#4-识别之后交给谁回答) · [当前状态](status.md)
 
 <a id="llm"></a>
 
 ## 支持哪些大模型？怎么切换？能联网搜索吗？
 
-LX06 默认用 DeepSeek。构建时加 `--web-search auto` 开启搜索和网页读取，省略则关闭。也可用 `--backend` 选择 GLM、Kimi 或 MiniMax。三者各用自己的密钥，尚未实测云端回答。[配置参考](reference/configuration.md)
+LX06 免编译试用包使用 DeepSeek，自动联网搜索设为关闭。`duplex10` 的 DeepSeek 分流启用按需搜索，支持[点名后补问一次](getting-started/conversation.md#lx06-上分两句问-deepseek)。自建分流包可在[构建时选择模型和搜索模式](../tools/lx06-route/README.md#搜索追问与模型选择)。以下设置用于 S12A。[配置参考](reference/configuration.md)
 
 S12A 音箱直连时，修改 `/data/native_first.env` 的 `BACKEND`，空闲时重启客户端。各后端的默认模型如下。
 
@@ -97,7 +115,7 @@ S12A 使用设备端流式播放并开启提示音时，转给大模型会响“
 
 回答完整播完后，“咚”一声表示本轮回答结束。S12A 已安装并启用 boot1 实时追问组件时，结束音播完再进入绿灯常亮的收听窗口，可以不用唤醒词直接追问。播放失败或被新唤醒打断时不应把结束音当作保证；固件自行收音的 `native_multirounds` 模式会跳过结束音。
 
-LX06 启用提示音和实时追问后，接管时响两声并亮绿灯，播报时绿色跑马灯转动。听到收尾单声、看到**绿灯常亮**，就可以直接追问。保持安静，超时后灯环熄灭。再次喊“小爱同学”时，蓝灯表示小爱正在听。[LX06 灯效实测](testing/2026-12-13-lx06-parity.md#等待追问时的绿灯)
+LX06 的 DeepSeek 分流启用提示音后，接管时双声和绿灯，正文播放时是绿色跑马灯。回答播完后恢复原厂灯效，单声提示排空后开启续听。[LX06 实测](status.md#已有验证证据)
 
 开关和适用路径见[配置参考](reference/configuration.md)。`LLM_ROUTE_BEEP` 控制接管提示音，`LLM_END_BEEP` 控制结束音，`LLM_WEB_FILLER` 控制搜索垫话（空值关闭）。原生追问的“欸”声隔离是另一项机制，不是这里的“咚咚”。
 
@@ -107,9 +125,9 @@ LX06 启用提示音和实时追问后，接管时响两声并亮绿灯，播报
 
 安装并启用相应组件后可以免唤醒追问。S12A boot1 在大模型回答播完后开启一段原厂续听，使用小米云识别，沿用同一段上下文。绿灯常亮时可以接着说。这段由原生 VAD 判断说完没有。结束音后的实时追问使用 `FOLLOWUP_TIMEOUT`（默认 8 秒）作为本轮收音超时上限；原生 VAD 或会话结束事件可以提前结束收听，并非保证等满 8 秒。未走结束音路径时使用 `NATIVE_ASR_LISTEN_TIMEOUT`（默认 20 秒）作为整轮保护超时。不说话就会结束。
 
-LX06 boot0 使用分流包内的原厂实时追问。单独说“换个话题”或“重新开始”，等确认语播完再说新问题。S12A boot0 使用本机录音，再走小米文件识别。[逐步完善对话](getting-started/conversation.md)
+LX06 的[豆包会话](#doubao)可直接插话，不用等提示音。LX06 的 DeepSeek 会话使用分流包内的原厂实时追问。S12A boot0 使用本机录音，再走小米文件识别。[逐步完善对话](getting-started/conversation.md)
 
-S12A 示例配置默认关闭口头结束语，LX06 分流包的配置开启。启用 `FOLLOWUP_EXIT_ENABLED=1` 后，在追问窗口单独说出下面五句之一即可结束。该结束语功能的专门真机验证仍待补充。
+S12A 示例配置默认关闭口头结束语，LX06 的 DeepSeek 分流包开启该选项。启用 `FOLLOWUP_EXIT_ENABLED=1` 后，在追问窗口单独说出下面五句之一即可结束。该结束语功能的专门真机验证仍待补充。
 
 **结束对话、退出对话、停止对话、不聊了、退下**
 
@@ -121,7 +139,7 @@ S12A 示例配置默认关闭口头结束语，LX06 分流包的配置开启。�
 
 ## 和 mi-gpt、open-xiaoai 有什么不同？
 
-本项目保留原厂唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务，家里无需额外的常驻主机。安装需要 SSH 和匹配固件。LX06 还要准备四份已验证的构建材料。
+本项目保留原厂唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务，家里无需额外的常驻主机。安装需要 SSH 和匹配固件。LX06 的试用包包含所需的语音合成程序和解码器。
 
 [XiaoGPT](https://github.com/yihong0618/xiaogpt) 和 [MiGPT](https://github.com/idootop/mi-gpt) 的入门方式都从小米账号开始，分别用 Python 或 Node.js 运行，也都提供 Docker 方案。[Open-XiaoAI](https://github.com/idootop/open-xiaoai) 使用音箱客户端配合服务端，适合定制唤醒词和语音交互。[四个项目怎么选](concepts/comparison.md#四个项目怎么选) · [检查机型](reference/hardware.md)
 
@@ -129,7 +147,7 @@ S12A 示例配置默认关闭口头结束语，LX06 分流包的配置开启。�
 
 ## 费用怎么算？
 
-大模型 API 由服务商计费。两款音箱开启自动搜索后还会发起判断、搜索或网页读取请求，可能增加用量。计费规则以服务商为准。[关闭搜索](reference/native-web-search.md#关闭与维护)
+大模型 API 由服务商计费。S12A 自动联网还会发起判断、搜索或网页读取请求，可能增加用量。计费规则以服务商为准。[关闭搜索](reference/native-web-search.md#关闭与维护)
 
 音箱端 EdgeTTS 客户端无需单独配置语音合成密钥。小爱识别和家电控制继续使用设备原有的小米服务。
 
