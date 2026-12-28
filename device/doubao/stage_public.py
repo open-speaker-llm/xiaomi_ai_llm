@@ -1,0 +1,146 @@
+"""校验 LX06 公开持久版。仅 --stage 在首次安装时向空目录上传程序，不启动服务。"""
+import argparse
+import hashlib
+import io
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import tarfile
+
+ROOT = Path(__file__).resolve().parents[2]
+RELEASE = ROOT / "device/doubao/releases"
+BOOT = {
+    "boot.sh": "d48819220a72da55369f2ebcc1fb1072bd49c5a7a44d2ebf3286becb2053120d",
+    "voice-start.sh": "0a0072bf8b73f6664d88ce691ecbaa87487ba1c7fcbfa75abca928c3876fbd6f",
+}
+ROUTE = {"manager.sh", "doubao-voice", "core.tar.xz", "payload.sha256", "install.sha256", "shared.sha256"}
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def verified(path, digest):
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"缺少常规文件 {path.name}")
+    data = path.read_bytes()
+    if sha(data) != digest:
+        raise ValueError(f"摘要不符 {path.name}")
+    return data
+
+
+def bundle(inputs, out):
+    files = {}
+    manifest = (RELEASE / "duplex10-public.sha256").read_bytes()
+    verified(out / "SHA256SUMS", sha(manifest))
+    for line in manifest.decode().splitlines():
+        digest, name = line.split("  ")
+        if name == "adapter.sha256":
+            verified(out / name, digest)
+            continue
+        if name not in {"persistent/" + f for f in ROUTE}:
+            raise ValueError("豆包清单有未知文件")
+        files["lx06-route/" + Path(name).name] = verified(out / name, digest)
+    if len(files) != len(ROUTE):
+        raise ValueError("豆包程序不完整")
+    for line in files["lx06-route/shared.sha256"].decode().splitlines():
+        digest, name = line.split("  ")
+        if name not in ("core.tar.xz", "xzdec"):
+            raise ValueError("共享清单有未知文件")
+        files["lx06-full/" + name] = verified(inputs / "shared" / name, digest)
+    for name, digest in BOOT.items():
+        files["lx06-voice/" + name] = verified(RELEASE / name, digest)
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+        for name, content in sorted(files.items()):
+            item = tarfile.TarInfo(name)
+            item.size = len(content)
+            item.mode = 0o600 if name.endswith((".xz", ".sha256")) else 0o700
+            archive.addfile(item, io.BytesIO(content))
+    return buf.getvalue()
+
+
+def command(data):
+    # 强制沿用公开试用包同一组原厂文件比对。拒绝不明的机型、分区或覆盖挂载。
+    compare = (ROOT / "tools/lx06-route/lx06-compare.sh").read_text()
+    names = re.findall(r"^compare_file (/[a-zA-Z0-9_./-]+) [a-f0-9]{64}$", compare, re.M)
+    if len(set(names)) != 8:
+        raise ValueError("原厂文件校验列表不完整")
+    expected = "\n".join(["LX06_COMPARE_V1", "model=LX06 rom=1.94.14 board=3 boot=boot0 root=mtdblock4-ro",
+                          *(name + "=same" for name in names), "END_LX06_COMPARE"])
+    return r"""
+set -eu
+umask 077
+export PATH=/bin:/usr/bin:/sbin:/usr/sbin
+[ "$(id -u)" = 0 ] || exit 11
+compare_stock() {
+@COMPARE@
+}
+result=$(compare_stock) || exit 12
+[ "$result" = '@EXPECTED@' ] || exit 12
+cd /data
+exec 8<.
+flock -n 8 || exit 13
+absent() { [ ! -e "$1" ] && [ ! -L "$1" ]; }
+empty_target() {
+    for d in lx06-route lx06-full lx06-voice lx06-muse lx06-muse-voice-v7 lx06-doubao \
+        /tmp/lx06-route-package /tmp/lx06-full /tmp/native_first_busy /tmp/native_followup/duplex.lease; do
+        absent "$d" || return 1
+    done
+}
+empty_target || exit 14
+[ "$(df -k /data | awk 'END{print $4}')" -gt @SPACE@ ] || exit 15
+w=$(mktemp -d /data/.voice-new.XXXXXX)
+trap 'rm -rf "$w"' EXIT
+trap 'exit 16' HUP TERM INT
+cat > "$w/files.tar"
+[ "$(sha256sum "$w/files.tar" | cut -d' ' -f1)" = @SHA@ ] || exit 17
+(
+    cd "$w" &&
+    mkdir -m 700 lx06-full lx06-route lx06-voice lx06-doubao &&
+    tar -xf files.tar &&
+    (cd lx06-route && sha256sum -c install.sha256 >/dev/null) &&
+    (cd lx06-full && sha256sum -c ../lx06-route/shared.sha256 >/dev/null) &&
+    test -x lx06-full/xzdec && test -x lx06-route/doubao-voice && test -x lx06-route/manager.sh &&
+    test -x lx06-voice/boot.sh && test -x lx06-voice/voice-start.sh &&
+    sh -n lx06-voice/boot.sh && sh -n lx06-voice/voice-start.sh
+) || exit 18
+empty_target || exit 19
+# 先完成校验。最后才放置入口。发生故障只清理本次创建的临时目录。
+for dir in lx06-full lx06-doubao lx06-route lx06-voice; do
+    absent "$dir" && mv "$w/$dir" "$dir" || exit 20
+done
+sync
+echo PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART
+""".replace("@COMPARE@", compare).replace("@EXPECTED@", expected).replace(
+        "@SPACE@", str(2 * (len(data) // 1024 + 1) + 512)).replace("@SHA@", sha(data))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("inputs", type=Path)
+    parser.add_argument("out", type=Path)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--check", action="store_true")
+    group.add_argument("--stage", metavar="SSH_ALIAS")
+    args = parser.parse_args()
+    data = bundle(args.inputs, args.out)
+    script = command(data)
+    subprocess.run(["sh", "-n"], input=script.encode(), check=True)
+    if args.check:
+        print("PUBLIC_STAGE_CHECK_OK")
+        return
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.stage):
+        parser.error("请使用已固定主机密钥的 SSH 主机别名")
+    cmd = ["ssh", "-T", "-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes",
+           "-o", "ControlPath=none", "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
+           "-l", "root", args.stage, shlex.join(["/bin/sh", "-c", script])]
+    result = subprocess.run(cmd, input=data, timeout=120, capture_output=True)
+    if result.returncode or result.stdout.strip() != b"PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART":
+        raise SystemExit(f"未确认上传成功。请先检查设备状态。代码 {result.returncode}")
+    print("PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART")
+
+
+if __name__ == "__main__":
+    main()

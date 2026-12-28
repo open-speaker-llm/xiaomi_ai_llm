@@ -27,6 +27,28 @@ radio_free() {
     links=$(hcitool con) && [ "$links" = "Connections:" ] &&
       btmgmt -i hci0 advinfo | grep -q 'Instances list with 0 items'
 }
+# 进程缺失本身不能证明网关关闭。只接受原厂接口的明确状态。
+gateway_state() {
+    local reply info field supported enabled running state
+    reply=$(ubus -t 3 call mibt_mesh mesh_status 2>/dev/null) || return 1
+    [ "$(printf '%s\n' "$reply" | jsonfilter -e '@.code')" = 0 ] || return 1
+    info=$(printf '%s\n' "$reply" | jsonfilter -e '@.info') || return 1
+    for field in mesh_is_support mesh_is_enable mesh_is_running; do
+        [ "$(printf '%s\n' "$info" | grep -oE "\"$field\"[[:space:]]*:[[:space:]]*(true|false)" | wc -l)" -eq 1 ] || return 1
+    done
+    supported=$(printf '%s\n' "$info" | jsonfilter -e '@.mesh_is_support') || return 1
+    enabled=$(printf '%s\n' "$info" | jsonfilter -e '@.mesh_is_enable') || return 1
+    running=$(printf '%s\n' "$info" | jsonfilter -e '@.mesh_is_running') || return 1
+    state=$(printf '%s\n' "$info" | jsonfilter -e '@.mesh_status') || return 1
+    case "$supported:$enabled:$running:$state" in
+        true:true:true:BTMESH_IDLE)
+            [ -x "$G" ] && pidof mibt_mesh_rtl >/dev/null || return 1
+            echo active ;;
+        true:false:false:BTMESH_IDLE|true:false:false:BTMESH_DISABLED|true:false:false:BTMESH_STOPPED)
+            echo disabled ;;
+        *) return 1 ;;
+    esac
+}
 [ "$(id -u)" = 0 ] && [ "$(micocfg_model)" = LX06 ] &&
   [ "$(fw_env -g board_id)" = 3 ] && [ "$(fw_env -g boot_part)" = boot0 ] &&
   [ "$(uci -c /usr/share/mico get version.version.ROM)" = 1.94.14 ] &&
@@ -35,13 +57,16 @@ radio_free() {
 private "$D" && private "$M" && private "$O" && secret "$D/sdk_token" &&
   { absent "$D/identity.json" || secret "$D/identity.json"; } && idle || exit 11
 [ ! -L "$M/ssh-start.sh" ] &&
-  [ "$(sha256sum "$M/ssh-start.sh"|cut -d' ' -f1)" = 93368589222f79e346fea1cf7d1100ff677e1ee61d0e58d1ba3587c5f349b67d ] &&
-  [ "$(sha256sum "$O/install.sha256"|cut -d' ' -f1)" = 6e4c5578576105b71dfa03ebff38ed564af4b5bd95168ddec96edd571c3bd8a8 ] &&
+  [ "$(sha256sum "$M/ssh-start.sh"|cut -d' ' -f1)" = @BOOT@ ] &&
+  [ "$(sha256sum "$O/install.sha256"|cut -d' ' -f1)" = @ROUTE@ ] &&
   (cd "$O" && sha256sum -c install.sha256 >/dev/null) &&
   sh "$O/manager.sh" status | grep -qx FULL_READY || exit 12
+@LAUNCHER@
 exec 8<"$M"
 flock -n 8 && idle || exit 13
-[ -x "$G" ] && pidof mibt_mesh_rtl >/dev/null && radio_free || exit 14
+gateway=$(gateway_state) || { echo GATEWAY_UNKNOWN; exit 14; }
+[ "$gateway" = disabled ] || [ "@ALLOW_PAUSE@" = yes ] || { echo GATEWAY_ACTIVE; exit 14; }
+radio_free || exit 14
 [ "$(df -k /tmp|awk 'END{print $4}')" -gt 23000 ] &&
   [ "$(awk '/MemAvailable:/{print $2}' /proc/meminfo)" -gt 34500 ] || exit 15
 w=$(mktemp -d /tmp/muse-pair.XXXXXX)
@@ -54,7 +79,7 @@ restore() {
         timeout -t 4 btmgmt -i hci0 rm-adv 1 >/dev/null 2>&1 || :
         rm -f advertising
     fi
-    if [ -f restart ]; then
+    if [ "$gateway" = active ] && [ -f restart ]; then
         if ! pidof mibt_mesh_rtl >/dev/null; then
             timeout -t 8 "$G" start </dev/null >/dev/null 2>&1 8<&- || :
         fi
@@ -79,7 +104,10 @@ finish() {
     if private "$w"; then rm -rf "$w/bundle"; fi
     if restore; then
         rm -f watch
-        if pidof mibt_mesh_rtl >/dev/null; then echo GATEWAY_PROCESS_OK; fi
+        if [ "$gateway" = disabled ]; then
+            if [ "$(gateway_state)" = disabled ]; then echo GATEWAY_UNCHANGED_OFF
+            else echo CHECK_GATEWAY; code=30; fi
+        elif pidof mibt_mesh_rtl >/dev/null; then echo GATEWAY_PROCESS_OK; fi
         cd /
         if private "$w"; then rm -rf "$w"; fi
     else
@@ -113,7 +141,7 @@ until grep -Eq '^WAIT_RADIO name=MuseGadget[A-F0-9]{6}$' events; do
     kill -0 "$child" && [ "$i" -lt 18 ] || exit 19
     sleep 1
 done
-idle && radio_free && pidof mibt_mesh_rtl >/dev/null || exit 20
+idle && radio_free && [ "$(gateway_state)" = "$gateway" ] || exit 20
 # 保留一个闪断后的清理路径。若主进程正常退出，工作目录和标记已消失。
 : >watch
 (
@@ -126,9 +154,14 @@ idle && radio_free && pidof mibt_mesh_rtl >/dev/null || exit 20
         private "$w" && rm -rf "$w"
     fi
 ) </dev/null >/dev/null 2>&1 8<&- &
-: >restart
-timeout -t 6 "$G" stop </dev/null >/dev/null 2>&1 8<&- || exit 21
-! pidof mibt_mesh_rtl >/dev/null && idle && radio_free || exit 22
+if [ "$gateway" = active ]; then
+    : >restart
+    timeout -t 6 "$G" stop </dev/null >/dev/null 2>&1 8<&- || exit 21
+    ! pidof mibt_mesh_rtl >/dev/null || exit 22
+else
+    [ "$(gateway_state)" = disabled ] || exit 22
+fi
+idle && radio_free || exit 22
 : >mesh-stopped
 : >begin
 i=0

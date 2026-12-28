@@ -6,15 +6,19 @@ from pathlib import Path
 import shlex
 import subprocess
 import tarfile
+import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from speaker_layout import PUBLIC, installed_kit, launcher_guard
+
 PINS = {
     "radio": "f488ee04e89455155587ef7320016f4aeb13b52ba047a816526f288c619fbcbc",
     "probe.tgz": "2b8acee4f11c725732e80cbdb05f6a1a20fdd23e91582f16a21128e9ebb38cf9",
 }
 
 
-def prepare(folder):
+def prepare(folder, allow_pause=False, layout=PUBLIC):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as archive:
         for name, digest in PINS.items():
@@ -32,7 +36,10 @@ def prepare(folder):
     template = (HERE / "session.sh").read_text()
     if template.count("@ARCHIVE@") != 1:
         raise ValueError("配对校验字段异常")
-    script = template.replace("@ARCHIVE@", hashlib.sha256(payload).hexdigest())
+    script = layout.render(template).replace("@ARCHIVE@", hashlib.sha256(payload).hexdigest())
+    script = script.replace("@BOOT@", layout.boot).replace("@ROUTE@", layout.route)
+    script = script.replace("@LAUNCHER@", launcher_guard(layout))
+    script = script.replace("@ALLOW_PAUSE@", "yes" if allow_pause else "no")
     subprocess.run(["/bin/sh", "-n"], input=script.encode(), check=True)
     return script, payload
 
@@ -42,14 +49,17 @@ def main():
     p.add_argument("folder", type=Path)
     choice = p.add_mutually_exclusive_group(required=True)
     choice.add_argument("--check", action="store_true", help="仅离线校验")
+    choice.add_argument("--gateway-off", action="store_true", help="仅在网关已关闭时配对，禁止启停网关")
     choice.add_argument("--pause-gateway-once", action="store_true",
                         help="授权本次配对临时暂停米家网关，可能中断相关自动化")
     args = p.parse_args()
-    script, data = prepare(args.folder)
+    layout = PUBLIC if args.check else installed_kit(HERE.parent)
+    script, data = prepare(args.folder, args.pause_gateway_once, layout)
     if args.check:
         print("PAIR_PACKAGE_OK")
         return
-    print("本次仅允许暂停一次米家网关。等终端显示设备名，再在手机上确认。", flush=True)
+    print("仅允许已停用的网关，保持关闭。" if args.gateway_off else "网关开启时只临时暂停一次。")
+    print("等终端显示设备名，再在手机上确认。", flush=True)
     result = subprocess.run([str(HERE.parent / "connect.sh"), shlex.join(["/bin/sh", "-c", script])],
                             input=data, timeout=210)
     if result.returncode:

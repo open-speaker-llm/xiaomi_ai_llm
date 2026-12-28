@@ -17,6 +17,8 @@ import install
 import provision_mail
 import provision_sdk
 import standby
+from speaker_layout import (PUBLIC, LEGACY, PUBLIC_KEYS, PUBLIC_VOICE,
+                            installed_kit, launcher_guard, select)
 
 manage = deploy.manage
 sha = manage.sha
@@ -24,7 +26,7 @@ CONNECT = HERE / "connect.sh"
 KEY_PIN = "a8890b0c14af46707089ea725c893c2e948846badb8e2917e7b2ec24d4d5bcac"
 KEY_NAME = "lx06-muse-keys"
 TOOLS = (
-    "kit.py", "connect.sh", "standby.sh", "standby.py", "install.py",
+    "speaker_layout.py", "kit.py", "connect.sh", "standby.sh", "standby.py", "install.py",
     "provision_mail.py", "provision_sdk.py", "pairing/pair.py", "pairing/session.sh",
     "dialogue/permanent/deploy.py", "dialogue/permanent/voice.sh",
     "dialogue/trial/manage.py", "dialogue/trial/guard.sh",
@@ -41,20 +43,25 @@ def read(path, pin=None):
 
 
 def verify(package):
-    manifest = read(package / "install.sha256", deploy.PIN)
+    manifest = read(package / "install.sha256")
+    layout = select(sha(manifest))
     expected = "".join(f"{sha(read(package / name))}  {name}\n"
                        for name in sorted(manage.FILES) if name != "install.sha256")
     if expected.encode() != manifest:
         raise ValueError("语音程序和第七版清单不匹配")
-    return manage.prepare(package)[2]
+    v = manage.prepare(package)[2]
+    v.update(OLD_INSTALL=layout.route, OLD_PAYLOAD=layout.payload)
+    return v
 
 
 def pack(work, pair, dest):
     from pairing.pair import PINS, prepare
     package = work / "dialogue/out/persistent"
-    verify(package)
-    prepare(pair)
+    layout = select(verify(package)["NEW_INSTALL"])
+    prepare(pair, layout=layout)
     entries = {name: read(HERE / name) for name in TOOLS}
+    if layout is PUBLIC:
+        entries["voice-start.sh"] = read(HERE.parent / "doubao/releases/voice-start.sh", PUBLIC.boot)
     entries.update({"voice/" + name: read(package / name) for name in manage.FILES})
     entries[KEY_NAME] = read(work / KEY_NAME, KEY_PIN)
     for name, pin in PINS.items():
@@ -76,20 +83,34 @@ def check_kit(folder):
     from pairing.pair import PINS, prepare
     names = [*TOOLS, KEY_NAME, *("voice/" + k for k in manage.FILES),
              *("pairing/" + k for k in PINS)]
+    layout = installed_kit(folder)
+    if layout is PUBLIC:
+        read(folder / "voice-start.sh", layout.boot)
+        names.append("voice-start.sh")
     expected = "".join(f"{sha(read(folder / k))}  {k}\n" for k in sorted(names))
     if expected.encode() != read(folder / "SHA256SUMS"):
         raise ValueError("本地工具包有变动")
     read(folder / KEY_NAME, KEY_PIN)
-    prepare(folder / "pairing")
+    prepare(folder / "pairing", layout=layout)
     verify(folder / "voice")
+    if layout is PUBLIC:
+        assemble(folder, read(folder / "voice-start.sh", layout.boot))
 
 
 def assemble(folder, base, legacy=False):
-    if sha(base) != standby.ORIGINAL or not base.endswith(b"\nexit 0\n"):
+    layout = installed_kit(folder)
+    if legacy and layout is PUBLIC:
+        raise ValueError("旧版四键程序不能与公开入口混装")
+    expected = PUBLIC.boot if layout is PUBLIC else standby.ORIGINAL
+    if sha(base) != expected or not base.endswith(b"\nexit 0\n"):
         raise ValueError("duplex10 启动脚本不匹配")
     v = verify(folder / "voice")
     key = read(folder / KEY_NAME, KEY_PIN)
     script = read(folder / "standby.sh", manage.KEYS)
+    if layout is PUBLIC:
+        if script.count(LEGACY.manager.encode()) != 1:
+            raise ValueError("待机脚本缺少管理器校验")
+        script = script.replace(LEGACY.manager.encode(), PUBLIC.manager.encode())
     if not legacy:
         match = f"CLIENT={manage.ORIGINAL}\n".encode()
         if script.count(match) != 1:
@@ -101,6 +122,8 @@ def assemble(folder, base, legacy=False):
     if not legacy:
         v.update(KEYS=sha(script), ORIGINAL=sha(key), BOOT=sha(boot))
     files, v = deploy.assemble(folder / "voice", boot, v)
+    if layout is PUBLIC and (v["BOOT"], v["AFTER"]) != (PUBLIC_KEYS, PUBLIC_VOICE):
+        raise ValueError("生成的语音入口与公开启动器清单不一致")
     return files, v, script
 
 
@@ -145,7 +168,8 @@ idle() {
         END{exit !(n==1 && ok)}' /proc/mounts || exit 10
 private "$M" && private "$O" && [ "$(digest "$O/install.sha256")" = @OLD_INSTALL@ ] &&
     (cd "$O" && sha256sum -c install.sha256 >/dev/null) || exit 11
-""".replace("@OLD_INSTALL@", manage.OLD_INSTALL)
+@LAUNCHER@
+"""
 INSPECT = BASE + r"""
 s=$(digest "$S")
 if [ "$s" = @BASE@ ]; then b="$S"
@@ -161,18 +185,25 @@ fi
 if absent "$V"; then staged=no; elif private "$V"; then staged=yes; else exit 14; fi
 printf '%s %s %s\n' "$s" "$key" "$staged"
 cat "$b"
-""".replace("@BASE@", standby.ORIGINAL)
+"""
+
+
+def entry_script(script, layout):
+    return (layout.render(script).replace("@LAUNCHER@", launcher_guard(layout))
+            .replace("@OLD_INSTALL@", layout.route)
+            .replace("@BASE@", layout.boot))
 
 
 def inspect():
-    header, _, base = remote(INSPECT).partition(b"\n")
+    layout = installed_kit(HERE)
+    header, _, base = remote(entry_script(INSPECT, layout)).partition(b"\n")
     if not re.fullmatch(rb"[a-f0-9]{64} (none|[a-f0-9]{64}) (yes|no)", header):
         raise ValueError("音箱状态响应格式异常")
     boot, key, staged = header.decode().split()
     if key not in ("none", manage.ORIGINAL, KEY_PIN):
         raise ValueError("不支持这台音箱的四键客户端")
     files, v, script = assemble(HERE, base, key == manage.ORIGINAL)
-    state = {standby.ORIGINAL: "BASE", v["BOOT"]: "KEYS", v["AFTER"]: "VOICE"}.get(boot)
+    state = {layout.boot: "BASE", v["BOOT"]: "KEYS", v["AFTER"]: "VOICE"}.get(boot)
     if not state or (state != "BASE" and key == "none"):
         raise ValueError("未知启动入口，停止操作")
     return state, key, staged == "yes", files, v, base, script
@@ -273,7 +304,8 @@ def sender_file(path):
 
 
 def mail_remove(v):
-    cmd = provision_mail.CHECK.replace("@BOOT@", v["AFTER"]).replace("@BINARY@", provision_mail.BINARY)
+    layout = select(v["NEW_INSTALL"])
+    cmd = layout.render(provision_mail.CHECK).replace("@BOOT@", v["AFTER"]).replace("@BINARY@", layout.client)
     cmd += r"""
 exec 9<"$D"
 flock -n 9 || exit 15
@@ -288,7 +320,40 @@ sync
     print("请在 Google 账号中撤销此应用专用密码。")
 
 
+# 清理前只取文件类型、链接数和权限，绝不读出授权内容。
+MAIL_GUARD = r"""
+mail=$D/wake-mail.json
+safe_mail() {
+    absent "$mail" || {
+        [ ! -L "$mail" ] && [ -f "$mail" ] &&
+        [ "$(ls -ln "$mail" | awk '{print $1,$2,$3,$4}')" = '-rw------- 1 0 0' ]
+    }
+}
+"""
+MAIL_CLEANUP = r"""
+safe_mail || exit 39
+if ! absent "$mail"; then
+    rm "$mail"
+    sync
+    absent "$mail" || exit 39
+    echo MAIL_REMOVED
+fi
+"""
+
+
 def uninstall(state, key, staged, files, v, base, script):
+    layout = select(v["NEW_INSTALL"])
+    check = BASE + MAIL_GUARD + r"""
+if absent "$D"; then echo NO_DIRECTORY
+elif private "$D" && idle && safe_mail; then echo SAFE_TO_REMOVE
+else echo CHECK_MAIL_OR_BUSY; fi
+"""
+    marker = remote(entry_script(check, layout)).strip()
+    if marker == b"NO_DIRECTORY" and key == "none" and not staged and state == "BASE":
+        print("NO_PROGRAM")
+        return
+    if marker != b"SAFE_TO_REMOVE":
+        raise SystemExit("音箱忙或邮件授权文件不安全。请先核对文件和权限，未开始卸载。")
     if state == "VOICE":
         change("rollback", files, v)
         state = "KEYS"
@@ -296,10 +361,7 @@ def uninstall(state, key, staged, files, v, base, script):
         if staged:
             expect(voice("status", files, v), b"ORIGINAL_BOOT")
         expect(keys("remove", base, script), b"ORIGINAL_BOOT_RESTORED")
-    if key == "none" and not staged:
-        print("NO_PROGRAM")
-        return
-    cmd = BASE + r"""
+    cmd = BASE + MAIL_GUARD + r"""
 private "$D" && idle && [ "$(digest "$S")" = @BASE@ ] &&
     absent "$D/enabled" && absent "$D/standby.sh" && absent "$D/boot.before-muse" &&
     absent /tmp/lx06-route-package && ! pidof lx06-muse >/dev/null &&
@@ -316,16 +378,20 @@ if ! absent "$V"; then
 """
     for name, data in files.items():
         cmd += f'    [ "$(digest "$V/{name}")" = {sha(data)} ] || exit 38\n'
-    cmd += r"""
+    cmd += "fi\n" + MAIL_CLEANUP + r"""
+if ! absent "$V"; then
     rm "$V/voice.sh" "$V/voice.tar.xz" "$V/boot.before" "$V/boot.voice"
     rmdir "$V"
 fi
 if ! absent "$D/lx06-muse"; then rm "$D/lx06-muse"; fi
 sync
-echo PROGRAM_REMOVED_CREDENTIALS_RETAINED
+absent "$mail" || exit 39
+echo PROGRAM_REMOVED_PAIRING_RETAINED
 """
-    expect(remote(cmd.replace("@BASE@", standby.ORIGINAL).replace("@KEY@", KEY_PIN)),
-           b"PROGRAM_REMOVED_CREDENTIALS_RETAINED")
+    result = remote(entry_script(cmd, layout).replace("@KEY@", KEY_PIN))
+    expect(result, b"PROGRAM_REMOVED_PAIRING_RETAINED")
+    if b"MAIL_REMOVED" in result.splitlines():
+        print("音箱已清除邮件授权。请在 Google 账号中撤销该应用专用密码。")
 
 
 def main():
@@ -364,7 +430,7 @@ def main():
         elif state == "VOICE":
             raise ValueError("开机入口缺少语音包")
         else:
-            expect(remote(BASE + 'sh "$O/manager.sh" status | grep -x FULL_READY\n'), b"FULL_READY")
+            expect(remote(entry_script(BASE, select(v["NEW_INSTALL"])) + 'sh "$O/manager.sh" status | grep -x FULL_READY\n'), b"FULL_READY")
         return
     if key == manage.ORIGINAL:
         raise ValueError("早期安装仅支持查询，保留原有维护和回退方式")
@@ -381,7 +447,10 @@ def main():
         uninstall(*info)
     elif action == "mail" and state == "VOICE":
         provision_mail.CONNECT = CONNECT
+        layout = select(v["NEW_INSTALL"])
         provision_mail.BOOT = v["AFTER"]
+        provision_mail.BINARY = layout.client
+        provision_mail.CHECK = layout.render(provision_mail.CHECK)
         provision_mail.SENDER = args.sender_file
         provision_mail.main([])
     elif action == "mail-disable" and state == "VOICE":

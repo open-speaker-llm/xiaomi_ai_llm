@@ -21,6 +21,14 @@ exit 0
 """
 
 
+# Mac 的 ls 可能附加扩展属性标记，临时目录的组也可能与当前用户不同。
+# 在隔离的测试目录里把机主身份映射为音箱上的 root，保留真实类型、权限和链接数。
+SIMULATE_OWNER = """
+sha256sum() { shasum -a 256 "$@"; }
+ls() { command ls "$@" | awk '{sub(/[@+]$/, "", $1); $3=0; $4=0; print}'; }
+"""
+
+
 class Kit(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -28,10 +36,15 @@ class Kit(unittest.TestCase):
             raise unittest.SkipTest("需传入独立构建包")
         kit.check_kit(FOLDER)
         # 仅在测试中替换模拟基线的摘要。安装代码仍使用固定的真实摘要。
-        cls.enterClassContext(patch.object(kit.standby, "ORIGINAL", kit.sha(BASE)))
+        cls.base = BASE
+        cls.public = kit.installed_kit(FOLDER) is kit.PUBLIC
+        if cls.public:
+            cls.base = (FOLDER / "voice-start.sh").read_bytes()
+        else:
+            cls.enterClassContext(patch.object(kit.standby, "ORIGINAL", kit.sha(BASE)))
         cls.enterClassContext(patch.object(kit, "HERE", FOLDER))
-        cls.files, cls.v, cls.script = kit.assemble(FOLDER, BASE)
-        cls.info = ("BASE", "none", False, cls.files, cls.v, BASE, cls.script)
+        cls.files, cls.v, cls.script = kit.assemble(FOLDER, cls.base)
+        cls.info = ("BASE", "none", False, cls.files, cls.v, cls.base, cls.script)
 
     def setUp(self):
         self.remote_patch = patch.object(kit, "remote", side_effect=AssertionError("禁止联网"))
@@ -40,16 +53,121 @@ class Kit(unittest.TestCase):
 
     def test_syntax_and_preservation(self):
         self.assertEqual(kit.sha(self.files["boot.voice"]), self.v["AFTER"])
-        self.assertIn(b'/bin/sh "$core"\n', self.files["boot.voice"])
+        if self.public:
+            self.assertIn(b'/bin/sh "$route/manager.sh" boot', self.files["boot.voice"])
+            self.assertNotIn(b"ssh-start.sh", self.files["voice.sh"])
+            self.assertIn(kit.PUBLIC.manager.encode(), self.script)
+        else:
+            self.assertIn(b'/bin/sh "$core"\n', self.files["boot.voice"])
         for action in kit.standby.ACTIONS:
-            _, digest = kit.standby.compose(action, BASE, self.script)
+            _, digest = kit.standby.compose(action, self.base, self.script)
             self.assertEqual(self.v["BOOT"], digest)
         for action in ("stage", "verify", "install", "rollback", "recover", "status"):
             kit.deploy.command(action, self.files, self.v)
 
+    def test_install_and_restore_entry_on_disk(self):
+        # 运行安装器实际生成的脚本。硬件检查和 ARM 子进程留给实机验收。
+        layout = kit.installed_kit(FOLDER)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            entry = root / "entry"
+            entry.mkdir(0o700)
+            start = entry / Path(layout.entry).name
+            start.write_bytes(self.base)
+            start.chmod(0o700)
+            account = root / "account"
+            account.mkdir(0o700)
+            for action, target in (("check", self.base), ("install", self.files["boot.before"]),
+                                   ("remove", self.base)):
+                code = kit.standby.compose(action, self.base, self.script)[0].decode()
+                code = code.replace("D=/data/lx06-muse\n", 'D="$PWD/account"\n', 1)
+                code = code.replace("M=" + layout.directory + "\n", 'M="$PWD/entry"\n', 1)
+                before = code.index('[ "$(id -u)"')
+                end = code.index('safe_dir "$D" && safe_dir "$M"')
+                code = code[:before] + SIMULATE_OWNER + """
+flock() { :; }
+sync() { :; }
+pidof() { return 1; }
+df() { echo disk 10000 0 10000; }
+""" + code[end:]
+                code = code.replace('(cd /data/lx06-route && sha256sum -c install.sha256 >/dev/null)', ':', 1)
+                code = code.replace('/bin/sh "$temp/script" check </dev/null', ':', 1)
+                code = code.replace('/bin/sh "$A" disable 8<&-', ':', 1)
+                result = subprocess.run(["sh", "-c", code], cwd=root, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, 0, (action, result.stderr))
+                self.assertEqual(start.read_bytes(), target)
+                self.assertEqual(start.stat().st_mode & 0o777, 0o700)
+                if action == "install":
+                    self.assertEqual((account / "standby.sh").read_bytes(), self.script)
+                else:
+                    self.assertEqual(list(account.iterdir()), [])
+
+    def test_entry_selection(self):
+        from pairing.pair import prepare
+        from speaker_layout import PUBLIC_LAUNCHER
+        layout = kit.installed_kit(FOLDER)
+        opposite = kit.LEGACY if self.public else kit.PUBLIC
+        inspect = kit.entry_script(kit.INSPECT, layout)
+        pair, _ = prepare(FOLDER / "pairing", layout=layout)
+        for command in (inspect, pair):
+            self.assertIn(layout.directory, command)
+            self.assertIn(layout.route, command)
+            self.assertIn(layout.boot, command)
+            self.assertEqual(PUBLIC_LAUNCHER in command, self.public)
+            self.assertNotIn(opposite.directory, command)
+            self.assertNotIn("@LAUNCHER@", command)
+        if not self.public:
+            return
+        launcher = (Path(__file__).resolve().parent.parent / "doubao/releases/boot.sh").read_bytes()
+        self.assertEqual(kit.sha(launcher), PUBLIC_LAUNCHER)
+        # 仅在副本中映射临时目录和机主身份，绝不执行设备服务。
+        script = launcher.decode().replace('root=/data/lx06-voice', 'root=./voice')
+        script = script.replace('exec /bin/sh "$entry"', 'echo ACCEPTED')
+        script = SIMULATE_OWNER + script.replace('$(id -u)', '0')
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp, "voice")
+            folder.mkdir(0o700)
+            entry = folder / "voice-start.sh"
+            for value in (self.base, self.files["boot.before"], self.files["boot.voice"], b"bad"):
+                entry.write_bytes(value)
+                entry.chmod(0o700)
+                result = subprocess.run(["sh", "-c", script], cwd=tmp, capture_output=True)
+                self.assertEqual(result.returncode == 0, value != b"bad", result.stderr)
+                self.assertEqual(result.stdout == b"ACCEPTED\n", value != b"bad")
+
+    def test_mail_cleanup_files(self):
+        guard = SIMULATE_OWNER + kit.MAIL_GUARD
+        script = ('set -eu; D=.; absent() { [ ! -e "$1" ] && [ ! -L "$1" ]; }; '
+                  'sync() { :; }; ' + guard + kit.MAIL_CLEANUP)
+        for kind in ("absent", "regular", "permissive", "symlink", "hardlink"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                paired = Path(tmp, "pairing.json")
+                paired.write_bytes(b"retained")
+                paired.chmod(0o600)
+                mail = Path(tmp, "wake-mail.json")
+                if kind == "symlink":
+                    mail.symlink_to(paired)
+                elif kind == "hardlink":
+                    mail.hardlink_to(paired)
+                elif kind != "absent":
+                    mail.write_bytes(b"fixture")
+                    mail.chmod(0o600 if kind == "regular" else 0o644)
+                result = subprocess.run(["sh", "-c", script], cwd=tmp, capture_output=True)
+                unsafe = kind not in ("absent", "regular")
+                self.assertEqual(result.returncode, 39 if unsafe else 0, result.stderr)
+                self.assertEqual(mail.exists(), unsafe)
+                self.assertEqual(result.stdout, b"MAIL_REMOVED\n" if kind == "regular" else b"")
+                self.assertEqual(paired.read_bytes(), b"retained")
+
+    def test_unsafe_prevents_rollback(self):
+        with patch.object(kit, "remote", return_value=b"CHECK_MAIL_OR_BUSY") as invoke:
+            with self.assertRaises(SystemExit):
+                kit.uninstall("VOICE", kit.KEY_PIN, True, *self.info[3:])
+            invoke.assert_called_once()
+
     def test_mismatch(self):
         with self.assertRaises(ValueError):
-            kit.assemble(FOLDER, BASE + b"\n")
+            kit.assemble(FOLDER, self.base + b"\n")
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp, "install.sha256")
             path.write_bytes(b"extra")
@@ -104,10 +222,13 @@ class Kit(unittest.TestCase):
                 if "job-rollback" in calls:
                     return b"ORIGINAL_BOOT\nFULL_READY\n"
                 return b"VOICE_AUTO_ENABLED\n9 VOICE_STANDBY_READY\n"
-            if "PROGRAM_REMOVED_CREDENTIALS_RETAINED" in cmd:
+            if "SAFE_TO_REMOVE" in cmd:
+                return b"SAFE_TO_REMOVE"
+            if "PROGRAM_REMOVED_PAIRING_RETAINED" in cmd:
                 self.assertNotIn("pairing.json", cmd)
-                self.assertNotIn("wake-mail.json", cmd)
-                return b"PROGRAM_REMOVED_CREDENTIALS_RETAINED"
+                self.assertIn("wake-mail.json", cmd)
+                self.assertLess(cmd.index("flock -n 9"), cmd.index('rm "$mail"'))
+                return b"MAIL_REMOVED\nPROGRAM_REMOVED_PAIRING_RETAINED"
             self.fail("未知操作")
 
         with patch.object(kit, "remote", side_effect=simulate):

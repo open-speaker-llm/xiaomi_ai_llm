@@ -73,8 +73,11 @@ class Deployment(unittest.TestCase):
         from test_kit import BASE
         from unittest.mock import patch
         kit.check_kit(KIT)
-        with patch.object(kit.standby, "ORIGINAL", kit.sha(BASE)):
-            cls.files, cls.values, _ = kit.assemble(KIT, BASE)
+        if kit.installed_kit(KIT) is kit.PUBLIC:
+            cls.files, cls.values, _ = kit.assemble(KIT, (KIT / "voice-start.sh").read_bytes())
+        else:
+            with patch.object(kit.standby, "ORIGINAL", kit.sha(BASE)):
+                cls.files, cls.values, _ = kit.assemble(KIT, BASE)
 
     def setUp(self):
         d = tempfile.TemporaryDirectory()
@@ -302,7 +305,11 @@ class Deployment(unittest.TestCase):
         injected = deploy.template(deploy.HOOK, self.values).encode()
         self.assertEqual(after.replace(injected, b""), before)
         self.assertEqual(after.count(injected), 1)
-        self.assertGreater(after.index(injected), after.index(b'/bin/sh "$core"'))
+        if self.values["NEW_INSTALL"] == deploy.speaker_layout.PUBLIC.voice:
+            self.assertNotIn(b"ssh-start.sh", after)
+            self.assertLess(after.index(injected), after.index(b'route=/data/lx06-route'))
+        else:
+            self.assertGreater(after.index(injected), after.index(b'/bin/sh "$core"'))
         actions = ["stage", "install", "verify", "rollback", "status", "recover", "boot-test",
                    "verify-upgrade", "upgrade", "resume-upgrade"]
         # 只有原维护机具有四、六版归档。公开工具包不提供这两种原地替换操作。

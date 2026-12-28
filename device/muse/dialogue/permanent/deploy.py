@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "trial"), str(HERE.parents[1])]
 import manage
 import standby
+import speaker_layout
 
 sha = manage.sha
 CACHE = manage.ROOT / "backups/lx06-muse-dialogue-offline-20261227"
@@ -107,7 +108,8 @@ def assemble(package, boot, v):
     prefix = "#!/bin/sh\n" + common[common.index("set -u\n"):common.index("base() {")]
     prefix += common[common.index("preview() {"):common.index("preflight() {")]
     prefix += common[common.index("disarm() {"):common.index("restore() {")]
-    loader = template(prefix + (HERE / "voice.sh").read_text(), v).encode()
+    layout = speaker_layout.select(v["NEW_INSTALL"])
+    loader = template(layout.render(prefix + (HERE / "voice.sh").read_text()), v).encode()
     v["LOADER"] = sha(loader)
     anchor = b"route=/data/lx06-route\n"
     if boot.count(anchor) != 1:
@@ -276,7 +278,7 @@ def command(action, files, values):
         first = header.index('[ "$(fw_env -g board_id)"')
         last = header.index('[ "$(uci -c /usr/share/mico')
         header = header[:first] + header[last:]
-    script = header + PREFIX
+    script = header + speaker_layout.select(values["NEW_INSTALL"]).render(PREFIX)
     if action in running:
         script += r"""
 private "$N" && { hash_is "$N/install.sha256" @LIVE_INSTALL@ ||

@@ -16,8 +16,9 @@ package=ram-package
 out=
 check_only=0
 stable_manifest=
+public_route=
 usage() {
-    echo 'build.sh [--check | VERIFIED_INPUTS NEW_OUTPUT [--voice-route | --stable]]' >&2
+    echo 'build.sh [--check | VERIFIED_INPUTS NEW_OUTPUT [--voice-route | --stable | --public | --public-muse]]' >&2
     exit 2
 }
 case "$#" in
@@ -26,6 +27,8 @@ case "$#" in
     3) package=persistent
        case "$3" in
            --voice-route) ;;
+           --public) public_route=duplex10; stable_manifest="$PWD/releases/duplex10-public.sha256" ;;
+           --public-muse) public_route=muse-v7 ;;
            --stable) stable_manifest="$PWD/releases/duplex10.sha256" ;;
            *) usage ;;
        esac ;;
@@ -114,14 +117,19 @@ if [ "$#" -gt 0 ]; then
     fi
     sh "$stage/tools/lx06-route/build_components.sh" "$stage/components"
     set --
-    if [ "$package" = persistent ]; then
-        set -- --web-search auto --shared-runtime "$inputs/package-v27"
+    if [ -n "$public_route" ]; then
+        set -- --web-search auto --public-route "$public_route" --shared-runtime "$inputs/shared" \
+            --ettsc "$inputs/ettsc" --decoder "$inputs/shared/xzdec"
+    else
+        if [ "$package" = persistent ]; then
+            set -- --web-search auto --shared-runtime "$inputs/package-v27"
+        fi
+        set -- "$@" --abi-receipt "$inputs/diagnostics-v1/verified-result.json" \
+            --abi-log "$inputs/diagnostics-v1/target-probe.log" \
+            --ettsc "$inputs/ettsc-aarch64-v1/ettsc" --decoder "$inputs/decoder-minimal-v2/xzdec"
     fi
     python3 "$stage/tools/lx06-route/build_package.py" "$out/$package" "$@" \
-        --components "$stage/components" --native-followup --voice-cues \
-        --abi-receipt "$inputs/diagnostics-v1/verified-result.json" \
-        --abi-log "$inputs/diagnostics-v1/target-probe.log" \
-        --ettsc "$inputs/ettsc-aarch64-v1/ettsc" --decoder "$inputs/decoder-minimal-v2/xzdec"
+        --components "$stage/components" --native-followup --voice-cues
     LX06_ADAPTER_SHA=$(shasum -a 256 "$stage/components/native_asr.so" | cut -d ' ' -f1)
     LX06_CTL_SHA=$(shasum -a 256 "$stage/components/native_asr_ctl" | cut -d ' ' -f1)
     LX06_PAYLOAD_SHA=$(shasum -a 256 "$out/$package/payload.sha256" | cut -d ' ' -f1)

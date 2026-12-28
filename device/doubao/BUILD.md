@@ -50,6 +50,8 @@ cargo test --manifest-path device/doubao/Cargo.toml --locked fourteen_seconds --
 
 ## 重建稳定版
 
+新装请按[公开持久版](PUBLIC.md)构建。下文的 `--stable` 用于复现已有设备的旧包，只适用于保留了原验证材料和共享文件的维护者。
+
 实测环境为 Apple Silicon、Rust 1.96.0、Zig 0.16.0、cargo-zigbuild 0.22.3 和 Python 3.14.4。交叉编译需要 Rust 目标 `aarch64-unknown-linux-musl`。`Cargo.lock` 固定 Rust 依赖。其他工具链的输出可能不同。
 
 此外需要与目标设备匹配的构建材料。下表列出 `INPUTS` 下的相对路径。仓库不分发设备诊断记录或共享运行文件。缺少这些输入时，仍可完成上面的本地测试。

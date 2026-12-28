@@ -12,7 +12,7 @@
 | --- | --- |
 | 还是原厂系统 | 从[核对机型和维护入口](../../docs/getting-started/bringup.md#lx06)开始 |
 | 下载了 `lx06-1.94.14-trial.zip` | 这是 [DeepSeek 临时试用包](../../docs/getting-started/quickstart.md#lx06-部署)。它不含豆包客户端，单独填入语音密钥也无法开启豆包 |
-| 想从源码构建 | [本地测试](BUILD.md#本地回归测试)无需密钥或音箱。设备部署还需匹配的共享运行文件、固件验证材料和原有维护入口，详见[部署条件](DEPLOY.md) |
+| 想从源码构建 | [本地测试](BUILD.md#本地回归测试)无需密钥或音箱。新装按[公开持久版](PUBLIC.md)生成共享文件，旧设备沿用[原有部署条件](DEPLOY.md) |
 | 已装 `duplex10` | 按下面的口令使用。音箱通过 Wi-Fi 直连豆包，无需电脑常驻或自建中转服务器 |
 
 ## 开始对话
@@ -73,7 +73,8 @@ grep '^DOUBAO_USAGE ' /tmp/lx06-full/run/client.log | tail -10
 | 音箱路径 | 用途 |
 | --- | --- |
 | `/data/lx06-route/` | 分流助手、豆包客户端和版本清单 |
-| `/data/lx06-maintenance/ssh-start.sh` | 实测设备的开机入口，校验并启动管理器。其他设备沿用自己的维护入口 |
+| `/data/lx06-voice/boot.sh` | [公开持久版](PUBLIC.md)的固定开机入口，豆包和 Muse 共用 |
+| `/data/lx06-maintenance/ssh-start.sh` | 早期实测设备的开机入口，只由原工具维护 |
 | `/data/lx06-full/` | 共享运行文件及原助手配置 |
 | `/data/lx06-doubao/voice.key` | 豆包语音密钥。目录权限 700，文件权限 600，归 root 所有 |
 | `/tmp/lx06-full/run/client.log` | 运行日志，重启后清空 |

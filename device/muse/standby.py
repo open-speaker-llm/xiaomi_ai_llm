@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import subprocess
 import tarfile
+from speaker_layout import LEGACY, PUBLIC
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -139,7 +140,9 @@ def compose(action, original=None, script=None):
     if original is None:
         with tarfile.open(BASE, "r") as archive:
             original = archive.extractfile("lx06-maintenance/ssh-start.sh").read()
-    if digest(original) != ORIGINAL or not original.endswith(b"\nexit 0\n"):
+    layout = PUBLIC if digest(original) == PUBLIC.boot else LEGACY
+    pin = PUBLIC.boot if layout is PUBLIC else ORIGINAL
+    if digest(original) != pin or not original.endswith(b"\nexit 0\n"):
         raise ValueError("原启动入口不匹配")
     if script is None:
         script = (HERE / "standby.sh").read_bytes()
@@ -149,14 +152,14 @@ def compose(action, original=None, script=None):
     hook = HOOK.replace("@SCRIPT@", sha)
     checks = original[
         original.index(b"valid_file() {") : original.index(
-            b"valid_dir /data/lx06-maintenance"
+            f"valid_dir {layout.directory}".encode()
         )
     ].decode()
     proposed = original.removesuffix(b"exit 0\n") + hook.encode() + b"exit 0\n"
     remote = (
-        REMOTE.replace("@ACTION@", action)
+        layout.render(REMOTE).replace("@ACTION@", action)
         .replace("@HOOK@", hook)
-        .replace("@BASE@", ORIGINAL)
+        .replace("@BASE@", pin)
         .replace("@NEW@", digest(proposed))
         .replace("@CHECKS@", checks)
         .replace("@SCRIPT@", sha)

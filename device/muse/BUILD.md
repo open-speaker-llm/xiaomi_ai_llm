@@ -2,6 +2,8 @@
 
 [使用方法](README.md) · [安装和回退](INSTALL.md) · [第七版实测](../../docs/testing/2026-12-28-lx06-muse-v7.md)
 
+新装请先构建公开豆包持久版和 Muse 工具包。旧设备使用原包和原维护命令。两套程序清单不可互换。
+
 需要仓库内的 `device/muse`、`device/doubao` 及[分流源码清单](../doubao/releases/duplex10-route.sha256)指向的文件。请保留完整仓库目录结构。从仓库根目录执行下列命令。构建和打包不连接音箱，不需要个人密钥、令牌、邮件授权或作者的 `backups/`。
 
 ## 准备工具和依赖
@@ -12,6 +14,7 @@
 export WORK="$HOME/lx06-muse"
 umask 077
 mkdir -p "$WORK"
+export PATH="$(dirname "$(rustup which cargo)"):$HOME/.cargo/bin:$PATH"
 export CARGO_HOME="$WORK/cargo"
 export MUSE_TEST_PYTHON="$WORK/py/bin/python3"
 export MUSE_SDK_DIR="$WORK/pair/sdk"
@@ -38,7 +41,7 @@ python3 device/muse/pairing/test_session.py
 
 - `radio` 是 AArch64 的蓝牙服务和私有文件写入程序。配对逻辑在限制权限的子进程中运行。为降低内存占用，使用 ARMv7 的 32 位运行库生成 `probe.tgz`，其中包括 Python 运行库、证书和 SDK 模块。
 - 回放程序只使用官方测试数据，覆盖 4 种 MTU 和网络不可用场景。正式配对使用 SDK 生成的本机随机身份和手机确认。测试数据不进入正式配对包。
-- 看到 `PAIR_PACKAGE_OK` 表示两个文件均与预期摘要一致。会话测试使用临时目录模拟授权成功、取消、已有配对、广播失败和网关恢复。测试不会操作蓝牙设备。
+- 看到 `PAIR_PACKAGE_OK` 表示两个文件均与预期摘要一致。会话测试覆盖授权成功、取消、已有配对、广播失败、网关恢复、原本关闭以及状态不明时拒绝配对。测试不会操作蓝牙设备。
 
 若下载超时，可复用上次的 APK 缓存。使用新目录重建并同步更新 SDK 路径。每个 APK 都会重新校验。
 
@@ -48,22 +51,18 @@ MUSE_APK_CACHE="$WORK/pair/arm" PATH="$WORK/py/bin:$PATH" \
 export MUSE_SDK_DIR="$WORK/pair-retry/sdk"
 ```
 
+## 构建共享文件和豆包
+
+在同一终端按[公开持久版的电脑构建步骤](../doubao/PUBLIC.md#在电脑上构建)下载 XZ 源码，获取 `device/ettsc` 的 Rust 依赖，构建共享文件和豆包。运行到 `test_public.py` 即可，先不要上传。已经构建过的机主直接复用工作目录。公开流程不读取 `diagnostics-v1` 或 `package-v27`。具体替代方法和适用范围见[原有材料说明](../doubao/PUBLIC.md#公开构建怎样替代原有材料)。
+
 ## 构建全双工和四键回退程序
-
-要求机主已准备好 [duplex10 的 6 个输入文件](../doubao/BUILD.md#重建稳定版)。它们必须与目标音箱的持久版运行环境一致。默认示例放在 `$HOME/lx06-build-inputs`。
-
-| 子目录 | 文件 |
-|---|---|
-| `diagnostics-v1/` | `verified-result.json`、`target-probe.log` |
-| `ettsc-aarch64-v1/` | `ettsc` |
-| `decoder-minimal-v2/` | `xzdec` |
-| `package-v27/` | `core.tar.xz`、`xzdec` |
 
 下列步骤只使用本机文件和回环地址。输出目录必须是新目录。始终使用同一终端或重新设置上面的环境变量。
 
 ```sh
+export INPUTS="$WORK/runtime/inputs"
 export CARGO_NET_OFFLINE=true UV_OFFLINE=1 PIP_NO_INDEX=1
-python3 device/muse/build_release.py "$WORK/build" --inputs "$HOME/lx06-build-inputs"
+python3 device/muse/build_release.py "$WORK/build" --public-inputs "$INPUTS"
 python3 device/muse/test_provision_mail.py
 python3 device/muse/dialogue/trial/test_guard.py
 python3 device/muse/dialogue/trial/test_sleep_probe.py
@@ -83,12 +82,16 @@ python3 -I device/muse/dialogue/permanent/test_deploy.py --kit "$WORK/kit"
 )
 ```
 
-`kit.py pack` 只复制列入清单的管理源码、2 个配对文件、四键客户端和 7 个运行文件。不会复制整个构建目录。核对代码来源后再运行工具。包内的 `SHA256SUMS` 可检测意外变化，不能替代可信分发渠道。
+`kit.py pack` 只复制列入清单的管理源码、公开启动脚本基线、2 个配对文件、四键客户端和 7 个运行文件。不会复制整个构建目录。核对代码来源后再运行工具。包内的 `SHA256SUMS` 可检测意外变化，不能替代可信分发渠道。
 
-| 第七版校验项 | SHA-256 |
+| 公开第七版校验项 | SHA-256 |
 |---|---|
-| `voice/install.sha256` | `6b05860d8ab863e924a73a550b36eafe4f211ea8131deb19e5ef11cd934bfabd` |
-| `voice/lx06-muse-dialogue` | `cc9eae2fa87d97c20b73a30769674e154c47e20142fd6c284c27654708328e93` |
+| `voice/install.sha256` | `af99757fa5e2e525d75edc76e2c876d481115a803c89368a432ab92a091cffad` |
+| `voice/lx06-muse-dialogue` | `1021423cb2e1191dfd11e9300a15a23608de98d04f82ddba8e031fb2c1641578` |
 | 新编译的 `lx06-muse-keys` | `a8890b0c14af46707089ea725c893c2e948846badb8e2917e7b2ec24d4d5bcac` |
 
-`KIT_OK` 表示本地检查通过。新四键回退程序的摘要与早期实机版本不同，因此新安装使用独立的待机脚本和开机摘要。已有早期维护归档的机主可以继续使用[旧版管理工具](dialogue/permanent/README.md)。下一步参见[安装与回退](INSTALL.md)。
+`KIT_OK` 表示本地包及由它生成的启动入口均通过校验。下一步先[上传豆包、配置密钥并验证开机](../doubao/PUBLIC.md#首次上传)，再做 [Muse 安装与回退](INSTALL.md)。不要向其他人发送工具包或个人配置。
+
+## 保留旧设备的维护方式
+
+原维护者仍可用[原 6 个输入](../doubao/BUILD.md#重建稳定版)和 `python3 device/muse/build_release.py "$WORK/legacy" --inputs "$HOME/lx06-build-inputs"` 复现旧运行包。旧包的 `voice/install.sha256` 摘要为 `6b05860d8ab863e924a73a550b36eafe4f211ea8131deb19e5ef11cd934bfabd`。工具按程序清单选择维护路径。早期实机使用的四键程序有独立摘要，变更和回退请继续使用[旧版管理工具](dialogue/permanent/README.md)。无需迁移或重新绑定。
