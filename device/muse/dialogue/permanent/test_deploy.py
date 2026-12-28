@@ -1,0 +1,205 @@
+"""在隔离临时目录回放启动、切换及失败恢复。没有设备访问和网络访问。"""
+import io
+import lzma
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import unittest
+
+import deploy
+
+
+MOCK = r"""
+T=./tmp/sw; R=./tmp/current; N=./tmp/voice; V=./data/voice
+PREV=./data/prev
+M=./data/maintenance; S=$M/boot; A=./tmp/native; O=./data/old
+D=./data/muse; OFF=$V/boot.before; ON=$V/boot.voice; FLAG=$N/dialogue.enabled
+MODE=$3
+private() { test -d "$1" && test ! -L "$1"; }
+hash_is() { test -f "$1" && test ! -L "$1" && test "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$2"; }
+flock() { :; }
+now() { echo 123; }
+sync() { :; }
+idle() { test ! -f ./busy; }
+native_audio() { :; }
+stock_ready() { :; }
+account() { :; }
+installation() { hash_is "$OFF" @BOOT@ && hash_is "$V/voice.tar.xz" @PACK@; }
+preview() { hash_is "$1/install.sha256" @NEW_INSTALL@; }
+package() { hash_is "$1/install.sha256" "$2"; }
+unpack() { mkdir "$1" && cp -R ./seed/. "$1"; }
+pause_keys() { rm ./keys; }
+launch_keys() { touch ./keys; }
+pidof() { return 1; }
+env_alloc_failed() { return 1; }
+wait_ready() { ready "$1" "$2"; }
+timeout() { test "$MODE" != failed_inspect; }
+remove_stopped() { grep -qx RESTORED "$1/stopped" && rm -rf "$1"; }
+sh() {
+    case "$1 $2" in
+        "./data/muse/standby.sh status") if test -e ./keys; then echo STANDBY_RUNNING; echo WAITING_FOR_KEYS; fi ;;
+        *"manager.sh status") test -s "$R/run/ready" && echo FULL_READY ;;
+        *"manager.sh stop") rm "$R/run/ready" && echo RESTORED >"$R/stopped" ;;
+        "./tmp/voice/manager.sh start")
+            test "$MODE" != failed_start || return 1
+            if [ "$MODE" = failed_update ] && preview "$N"; then return 1; fi
+            rm -f "$R/stopped"
+            mkdir -p "$R/run" "$R/runtime" && echo "$TRIAL" >"$R/package.id" &&
+            echo '@NEW_PAYLOAD@' >"$R/run/ready" && echo demo >"$R/runtime/test" &&
+            (cd "$R/runtime" && shasum -a 256 test >manifest.sha256) ;;
+        "./data/old/manager.sh start")
+            mkdir -p "$R/run"; rm -f "$R/stopped"; echo "$STABLE" >"$R/package.id"; echo old >"$R/run/ready" ;;
+        "-n "*) /bin/sh "$@" ;;
+        *) return 99 ;;
+    esac
+}
+sha256sum() { shasum -a 256 "$@"; }
+"""
+
+
+class Deployment(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.files, cls.values = deploy.build()
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name)
+        self.boot = self.root / "data/maintenance/boot"
+        for name in ["tmp", "data/voice", "data/old", "data/maintenance", "data/muse", "seed"]:
+            (self.root / name).mkdir(parents=True)
+        for name, data in self.files.items():
+            (self.root / "data/voice" / name).write_bytes(data)
+        with tarfile.open(fileobj=io.BytesIO(lzma.decompress(self.files["voice.tar.xz"]))) as arch:
+            self.assertEqual(set(arch.getnames()), set(deploy.manage.FILES))
+            arch.extractall(self.root / "seed", filter="data")
+        self.keys = self.root / "keys"
+        self.flag = self.root / "tmp/voice/dialogue.enabled"
+        self.boot.write_bytes(self.files["boot.before"])
+        self.shell = self.files["voice.sh"].decode().replace("/tmp/", "./tmp/").replace(
+            "export PATH=/bin:/usr/bin:/sbin:/usr/sbin", "").replace(
+            'ACTION=$1', deploy.template(MOCK, self.values) + '\nACTION=$1')
+
+    def invoke(self, action, mode="ok", code=0):
+        ret = subprocess.run(["/bin/sh", "-c", self.shell, "voice", action, self.values["AFTER"], mode],
+                             cwd=self.root, text=True, capture_output=True, timeout=12)
+        self.assertEqual(ret.returncode, code, (ret.stdout, ret.stderr))
+        return ret.stdout
+
+    def start_old(self):
+        self.keys.touch()
+        runtime = self.root / "tmp/current"
+        (runtime / "run").mkdir(parents=True)
+        (runtime / "package.id").write_text("LX06_ROUTE_PERSISTENT_V1 " + self.values["OLD_PAYLOAD"] + "\n")
+        (runtime / "run/ready").write_text("old")
+
+    def check_previous(self):
+        self.assertEqual(self.boot.read_bytes(), self.files["boot.before"])
+        self.assertTrue(self.keys.exists())
+        self.assertFalse(self.flag.exists())
+        self.assertTrue((self.root / "tmp/current/run/ready").exists())
+
+    def test_swap_and_rollback(self):
+        self.start_old()
+        self.invoke("verify")
+        self.check_previous()
+        self.assertIn("VOICE_COMMITTED", self.invoke("install"))
+        self.assertEqual(self.boot.read_bytes(), self.files["boot.voice"])
+        self.assertFalse(self.keys.exists())
+        self.assertEqual(self.flag.read_bytes(), b"LX06_MUSE_DIALOGUE_V1\n")
+        self.assertIn("VOICE_STANDBY_READY", self.invoke("boot"))
+        self.assertIn("ORIGINAL_READY", self.invoke("rollback"))
+        self.check_previous()
+
+    def test_clean_boot_and_duplicate(self):
+        self.boot.write_bytes(self.files["boot.voice"])
+        self.assertIn("VOICE_COMMITTED", self.invoke("boot"))
+        self.assertNotIn("VOICE_COMMITTED", self.invoke("boot"))
+        self.assertTrue(self.flag.exists())
+
+    def test_start_failure(self):
+        self.start_old()
+        self.assertIn("ORIGINAL_READY", self.invoke("install", "failed_start", 27))
+        self.check_previous()
+
+    def test_inspection_failure(self):
+        self.start_old()
+        self.assertIn("ORIGINAL_READY", self.invoke("install", "failed_inspect", 27))
+        self.check_previous()
+
+    def test_modified_boot(self):
+        self.start_old()
+        self.boot.write_bytes(b"other")
+        self.invoke("install", code=21)
+        self.assertTrue(self.keys.exists())
+        self.assertEqual(self.boot.read_bytes(), b"other")
+
+    def test_busy(self):
+        self.start_old()
+        (self.root / "busy").touch()
+        self.invoke("install", code=21)
+        self.check_previous()
+
+    def start_installed_voice(self):
+        prev = self.root / "data/prev"
+        prev.mkdir()
+        paths = {"boot.voice": "PREVIOUS_BOOT", "voice.sh": "PREVIOUS_LOADER",
+                 "voice.tar.xz": "PREVIOUS_PACK"}
+        for name, key in paths.items():
+            data = ("test file " + name).encode()
+            (prev/name).write_bytes(data)
+            self.shell = self.shell.replace(self.values[key], deploy.sha(data))
+        self.boot.write_bytes((prev/"boot.voice").read_bytes())
+        shutil.copytree(self.root/"seed", self.flag.parent)
+        self.flag.write_bytes(b"LX06_MUSE_DIALOGUE_V1\n")
+        (self.flag.parent/"install.sha256").write_bytes(b"old")
+        self.shell = self.shell.replace(self.values["PREVIOUS_INSTALL"], deploy.sha(b"old"))
+        run = self.root/"tmp/current/run"
+        run.mkdir(parents=True)
+        (run/"ready").write_text(self.values["NEW_PAYLOAD"]+"\n")
+        (run.parent/"package.id").write_text("LX06_ROUTE_PACKAGE_V1 "+self.values["NEW_PAYLOAD"]+"\n")
+
+    def check_installed_voice(self):
+        self.assertEqual(self.boot.read_bytes(), (self.root/"data/prev/boot.voice").read_bytes())
+        self.assertEqual((self.flag.parent/"install.sha256").read_bytes(), b"old")
+        self.assertTrue(self.flag.exists())
+        self.assertTrue((self.root/"tmp/current/run/ready").exists())
+        self.assertFalse((self.root/"tmp/sw").exists())
+
+    def test_upgrade(self):
+        self.start_installed_voice()
+        self.invoke("verify-upgrade")
+        self.check_installed_voice()
+        self.assertIn("VOICE_COMMITTED", self.invoke("upgrade"))
+        self.assertIn("VOICE_STANDBY_READY", self.invoke("status"))
+        self.assertEqual(self.boot.read_bytes(), self.files["boot.voice"])
+        self.assertFalse((self.root/"tmp/sw").exists())
+        self.invoke("rollback")
+        self.check_previous()
+
+    def test_upgrade_failures(self):
+        self.start_installed_voice()
+        (self.root/"busy").touch()
+        self.invoke("upgrade", code=70)
+        self.check_installed_voice()
+        (self.root/"busy").unlink()
+        for mode in ("failed_update", "failed_inspect"):
+            self.assertIn("VOICE_PREVIOUS_RESTORED", self.invoke("upgrade", mode, 76))
+            self.check_installed_voice()
+
+    def test_boot_preserves_maintenance(self):
+        before, after = self.files["boot.before"], self.files["boot.voice"]
+        injected = deploy.template(deploy.HOOK, self.values).encode()
+        self.assertEqual(after.replace(injected, b""), before)
+        self.assertEqual(after.count(injected), 1)
+        self.assertGreater(after.index(injected), after.index(b'/bin/sh "$core"'))
+        for action in ("stage", "install", "verify", "rollback", "status", "recover", "boot-test",
+                       "verify-upgrade", "upgrade"):
+            deploy.command(action, self.files, self.values)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
