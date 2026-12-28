@@ -4,11 +4,15 @@ import lzma
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy
+
+KIT = None
 
 
 MOCK = r"""
@@ -62,7 +66,15 @@ sha256sum() { shasum -a 256 "$@"; }
 class Deployment(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.files, cls.values = deploy.build()
+        if KIT is None:
+            cls.files, cls.values = deploy.build()
+            return
+        import kit
+        from test_kit import BASE
+        from unittest.mock import patch
+        kit.check_kit(KIT)
+        with patch.object(kit.standby, "ORIGINAL", kit.sha(BASE)):
+            cls.files, cls.values, _ = kit.assemble(KIT, BASE)
 
     def setUp(self):
         d = tempfile.TemporaryDirectory()
@@ -291,10 +303,17 @@ class Deployment(unittest.TestCase):
         self.assertEqual(after.replace(injected, b""), before)
         self.assertEqual(after.count(injected), 1)
         self.assertGreater(after.index(injected), after.index(b'/bin/sh "$core"'))
-        for action in ("stage", "install", "verify", "rollback", "status", "recover", "boot-test",
-                       "verify-upgrade", "upgrade", "resume-upgrade", "check-live", "replace-live"):
+        actions = ["stage", "install", "verify", "rollback", "status", "recover", "boot-test",
+                   "verify-upgrade", "upgrade", "resume-upgrade"]
+        # 只有原维护机具有四、六版归档。公开工具包不提供这两种原地替换操作。
+        if KIT is None:
+            actions.extend(["check-live", "replace-live"])
+        for action in actions:
             deploy.command(action, self.files, self.values)
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--kit":
+        KIT = Path(sys.argv[2]).resolve()
+        del sys.argv[1:]
     unittest.main(verbosity=2)

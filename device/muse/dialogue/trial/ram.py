@@ -18,7 +18,7 @@ def edit(path, before, after, count=1):
     path.write_text(text.replace(before, after))
 
 
-def build(work, native=False):
+def stage_sources(work, native):
     copy = work / "source/device/muse"
     copy.mkdir(mode=0o700, parents=True)
     for name in ["Cargo.toml", "Cargo.lock", "build.sh", "testwire.py"]:
@@ -42,6 +42,11 @@ def extend_doubao(stage):
     edit(d/"voice_stage.py",'    files = sorted(f for f in p.iterdir()',f'''    change(manager, "PACKAGE=/data/lx06-route\\n", "PACKAGE={RAM}\\n")
     change(manager, "RUNTIME_FILES=$PACKAGE\\n", "RUNTIME_FILES=$DATA\\n")
     files = sorted(f for f in p.iterdir()''')
+    return d
+
+
+def build(work, native=True):
+    d = stage_sources(work, native)
     edit(d/"replay.sh",'root=$(cd "$here/../../.." && pwd)','root=$RAM_ROOT')
     edit(d/"replay.sh",'work=$(mktemp -d /private/tmp/lx06-muse-replay.XXXXXXXX)','work=$RAM_WORK')
     import os
@@ -52,6 +57,8 @@ if __name__ == "__main__":
     import argparse
     parser=argparse.ArgumentParser()
     parser.add_argument("work", type=Path)
-    parser.add_argument("--native-duplex", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--native-duplex", action="store_true", default=True)
+    mode.add_argument("--half-duplex", action="store_false", dest="native_duplex")
     args=parser.parse_args()
     build(args.work.resolve(), args.native_duplex)

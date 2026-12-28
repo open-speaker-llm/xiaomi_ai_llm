@@ -108,8 +108,10 @@ def configure(sender, target, key):
     raise SystemExit("未确认配置成功。请清空剪贴板，只反馈这条提示。")
 
 
-def main():
-    if len(sys.argv) != 1 or not sys.stdin.isatty() or not sys.stdout.isatty():
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv or not sys.stdin.isatty() or not sys.stdout.isatty():
         raise SystemExit("请在 Mac 双击 LX06-Muse-Mail.command，不能从命令行传入密码。")
     sender = pinned_sender()
     print("正在核对音箱。不会开启语音或发送邮件。")

@@ -89,8 +89,14 @@ def build():
     _, _, v = manage.prepare(PACKAGE)
     if v["NEW_INSTALL"] != PIN:
         raise ValueError("全双工包与预期摘要不符")
-    boot = boot_before()
-    data = archive({f: (PACKAGE / f).read_bytes() for f in manage.FILES})
+    return assemble(PACKAGE, boot_before(), v)
+
+
+def assemble(package, boot, v):
+    """只接受与清单一致的程序和与待机脚本一致的启动入口。"""
+    if sha(boot) != v["BOOT"]:
+        raise ValueError("启动入口和待机校验值不符")
+    data = archive({f: (package / f).read_bytes() for f in manage.FILES})
     packed = lzma.compress(data, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32,
                            filters=[{"id": lzma.FILTER_ARM},
                                     {"id": lzma.FILTER_LZMA2, "preset": 6, "dict_size": 1048576}])

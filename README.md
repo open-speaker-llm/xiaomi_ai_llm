@@ -6,6 +6,8 @@
 
 [豆包实时语音 · LX06](device/doubao/README.md) 已提供 `duplex10` 源码和[实机记录](device/doubao/VALIDATION.md)。部署需要匹配的持久版运行环境。现有的 [DeepSeek 免编译试用包](docs/getting-started/quickstart.md#lx06-部署)不含豆包。
 
+**“小爱同学，打开 Muse。”** 已安装匹配版 duplex10 的 LX06 可选用 [Muse 全双工语音](device/muse/README.md)。首次绑定需要手机。日常通话由音箱直连，休眠时可选邮件唤醒。先看[安装条件](device/muse/INSTALL.md)和[第七版实测](docs/testing/2026-12-28-lx06-muse-v7.md)。
+
 **新闻还在播，灯已经亮了。** 让初代小爱音箱查查最近三天的 AI 新闻。听到一半，再喊“小爱同学，开灯”。小爱照常管灯，DeepSeek 的回答接着播。
 
 初代和 Pro 都能自动把符合规则的问题交给大模型。**配置好设备直连后，电脑可以关机，无需额外的中转服务。** 识别、模型和语音合成仍需联网。

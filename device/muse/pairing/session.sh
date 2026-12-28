@@ -1,0 +1,172 @@
+#!/bin/sh
+# 由 pair.py 注入一次传输的摘要。禁止对已绑定的音箱执行。
+set -eu
+umask 077
+ulimit -c 0
+export PATH=/bin:/usr/bin:/sbin:/usr/sbin
+D=/data/lx06-muse
+M=/data/lx06-maintenance
+O=/data/lx06-route
+G=/etc/init.d/mibt_mesh
+absent() { [ ! -e "$1" ] && [ ! -L "$1" ]; }
+private() {
+    [ -d "$1" ] && [ ! -L "$1" ] &&
+      [ "$(ls -ldn "$1" | awk '{print $1,$3,$4}')" = 'drwx------ 0 0' ]
+}
+secret() {
+    [ -s "$1" ] && [ -f "$1" ] && [ ! -L "$1" ] &&
+      [ "$(ls -ln "$1" | awk '{print $1,$2,$3,$4}')" = '-rw------- 1 0 0' ]
+}
+idle() {
+    absent "$D/pairing.json" && absent "$D/rejected.json" && absent "$D/.refresh-in-progress" &&
+      absent /tmp/native_first_busy && absent /tmp/native_followup/duplex.lease &&
+      absent /tmp/native_followup/route.pending && absent /tmp/lx06-muse-switch &&
+      ! pidof lx06-muse-dialogue >/dev/null && ! pidof lx06-muse >/dev/null
+}
+radio_free() {
+    links=$(hcitool con) && [ "$links" = "Connections:" ] &&
+      btmgmt -i hci0 advinfo | grep -q 'Instances list with 0 items'
+}
+[ "$(id -u)" = 0 ] && [ "$(micocfg_model)" = LX06 ] &&
+  [ "$(fw_env -g board_id)" = 3 ] && [ "$(fw_env -g boot_part)" = boot0 ] &&
+  [ "$(uci -c /usr/share/mico get version.version.ROM)" = 1.94.14 ] &&
+  awk '$2=="/"{n++;ok=($1=="/dev/mtdblock4" && $3=="squashfs" && (","$4",")~/,ro,/)}
+       END{exit !(n==1 && ok)}' /proc/mounts || exit 10
+private "$D" && private "$M" && private "$O" && secret "$D/sdk_token" &&
+  { absent "$D/identity.json" || secret "$D/identity.json"; } && idle || exit 11
+[ ! -L "$M/ssh-start.sh" ] &&
+  [ "$(sha256sum "$M/ssh-start.sh"|cut -d' ' -f1)" = 93368589222f79e346fea1cf7d1100ff677e1ee61d0e58d1ba3587c5f349b67d ] &&
+  [ "$(sha256sum "$O/install.sha256"|cut -d' ' -f1)" = 6e4c5578576105b71dfa03ebff38ed564af4b5bd95168ddec96edd571c3bd8a8 ] &&
+  (cd "$O" && sha256sum -c install.sha256 >/dev/null) &&
+  sh "$O/manager.sh" status | grep -qx FULL_READY || exit 12
+exec 8<"$M"
+flock -n 8 && idle || exit 13
+[ -x "$G" ] && pidof mibt_mesh_rtl >/dev/null && radio_free || exit 14
+[ "$(df -k /tmp|awk 'END{print $4}')" -gt 23000 ] &&
+  [ "$(awk '/MemAvailable:/{print $2}' /proc/meminfo)" -gt 34500 ] || exit 15
+w=$(mktemp -d /tmp/muse-pair.XXXXXX)
+private "$w" || exit 16
+cd "$w"
+child=
+# 只有本次启动的广播及由本次暂停的网关需要恢复。两个路径均在私有工作目录内。
+restore() {
+    if [ -f advertising ]; then
+        timeout -t 4 btmgmt -i hci0 rm-adv 1 >/dev/null 2>&1 || :
+        rm -f advertising
+    fi
+    if [ -f restart ]; then
+        if ! pidof mibt_mesh_rtl >/dev/null; then
+            timeout -t 8 "$G" start </dev/null >/dev/null 2>&1 8<&- || :
+        fi
+        i=0
+        while ! pidof mibt_mesh_rtl >/dev/null; do
+            i=$((i+1))
+            [ "$i" -lt 10 ] || return 1
+            sleep 1
+        done
+        rm -f restart
+    fi
+}
+finish() {
+    code=$?
+    trap - EXIT
+    trap '' HUP INT TERM
+    if [ -n "$child" ]; then
+        kill "$child" 2>/dev/null || :
+        wait "$child" 2>/dev/null || :
+    fi
+    # 即使网关恢复失败，也不保留临时凭据和运行库。
+    if private "$w"; then rm -rf "$w/bundle"; fi
+    if restore; then
+        rm -f watch
+        if pidof mibt_mesh_rtl >/dev/null; then echo GATEWAY_PROCESS_OK; fi
+        cd /
+        if private "$w"; then rm -rf "$w"; fi
+    else
+        echo CHECK_GATEWAY
+        code=30
+    fi
+    exit "$code"
+}
+trap finish EXIT
+trap 'exit 17' HUP INT TERM
+cat >in.tar
+[ "$(sha256sum in.tar|cut -d' ' -f1)" = "@ARCHIVE@" ] || exit 18
+tar -xf in.tar
+rm -f in.tar
+mkdir bundle
+(umask 022; tar -xzf probe.tgz -C bundle)
+rm -f probe.tgz
+mkdir -p bundle/etc/empty bundle/state
+cp /etc/resolv.conf bundle/etc/resolv.conf
+cp "$D/sdk_token" bundle/state/
+if secret "$D/identity.json"; then cp "$D/identity.json" bundle/state/; fi
+chmod 755 bundle bundle/lib bundle/etc bundle/etc/empty
+chmod 644 bundle/etc/resolv.conf
+chown -R 32376:32376 bundle/state
+chmod 700 bundle/state
+./radio </dev/null >advertisement 2>events 8<&- &
+child=$!
+i=0
+until grep -Eq '^WAIT_RADIO name=MuseGadget[A-F0-9]{6}$' events; do
+    i=$((i+1))
+    kill -0 "$child" && [ "$i" -lt 18 ] || exit 19
+    sleep 1
+done
+idle && radio_free && pidof mibt_mesh_rtl >/dev/null || exit 20
+# 保留一个闪断后的清理路径。若主进程正常退出，工作目录和标记已消失。
+: >watch
+(
+    trap '' HUP INT TERM
+    sleep 113
+    if [ -f watch ] && private "$w"; then
+        rm -rf "$w/bundle"
+        restore || exit 1
+        cd /
+        private "$w" && rm -rf "$w"
+    fi
+) </dev/null >/dev/null 2>&1 8<&- &
+: >restart
+timeout -t 6 "$G" stop </dev/null >/dev/null 2>&1 8<&- || exit 21
+! pidof mibt_mesh_rtl >/dev/null && idle && radio_free || exit 22
+: >mesh-stopped
+: >begin
+i=0
+until grep -Eq '^MuseGadget[A-F0-9]{6} [0-9a-f]+ [0-9a-f]+$' advertisement; do
+    i=$((i+1))
+    kill -0 "$child" && [ "$i" -lt 5 ] || exit 23
+    sleep 1
+done
+read -r name ad scan <advertisement || exit 23
+echo "$name" | grep -Eq '^MuseGadget[A-F0-9]{6}$' &&
+  [ "$ad" = 02010611070c245fcf4e31468bcf46ea381c3ddd7f04ffffff00 ] &&
+  echo "$scan" | grep -Eq '^11094d757365476164676574[0-9a-f]{12}$' || exit 24
+# 先广播 SDK 设备名。没有连接时只刷新一次，兼容读取带连字符名称的手机。
+advertise() {
+    timeout -t 4 btmgmt -i hci0 add-adv -c -t "$1" -d "$2" -s "$3" 1 >/dev/null || return 1
+    : >advertising
+}
+advertise 85 "$ad" "$scan" || exit 25
+echo "PAIR_WINDOW $name"
+i=0
+while kill -0 "$child" 2>/dev/null; do
+    i=$((i+1))
+    [ "$i" -lt 90 ] || exit 26
+    if [ ! -f "$D/pairing.json" ]; then idle || exit 26; fi
+    if [ "$i" = 36 ] && ! grep -q '^PHONE_CONNECTED ' events &&
+       [ "$(hcitool con)" = "Connections:" ]; then
+        timeout -t 4 btmgmt -i hci0 rm-adv 1 >/dev/null || exit 27
+        rm -f advertising
+        radio_free || exit 27
+        advertise 48 02010604ffffff0011070c245fcf4e31468bcf46ea381c3ddd7f \
+          "12094d7573654761646765742d${scan#11094d757365476164676574}" || exit 27
+        echo "PAIR_REFRESH MuseGadget-${name#MuseGadget}"
+    fi
+    sleep 1
+done
+wait "$child" || :
+child=
+grep -qx DEVICE_RECORD_SAVED events && secret "$D/pairing.json" &&
+    secret "$D/identity.json" || exit 28
+echo PAIR_SAVED
+grep -qx AUTH_COMPLETED events || { echo CHECK_PHONE; exit 29; }

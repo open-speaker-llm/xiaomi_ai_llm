@@ -133,14 +133,16 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def compose(action):
+def compose(action, original=None, script=None):
     if action not in ACTIONS:
         raise ValueError("命令无效")
-    with tarfile.open(BASE, "r") as archive:
-        original = archive.extractfile("lx06-maintenance/ssh-start.sh").read()
+    if original is None:
+        with tarfile.open(BASE, "r") as archive:
+            original = archive.extractfile("lx06-maintenance/ssh-start.sh").read()
     if digest(original) != ORIGINAL or not original.endswith(b"\nexit 0\n"):
         raise ValueError("原启动入口不匹配")
-    script = (HERE / "standby.sh").read_bytes()
+    if script is None:
+        script = (HERE / "standby.sh").read_bytes()
     if not script.endswith(b"\n") or b"MUSE_STANDBY_FILE" in script:
         raise ValueError("待机脚本格式无效")
     sha = digest(script)

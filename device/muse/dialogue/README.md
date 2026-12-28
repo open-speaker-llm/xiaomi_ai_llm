@@ -1,6 +1,6 @@
 # LX06 用语音打开 Muse
 
-**第七版已安装，开机自动待机已启用。** 这台小爱音箱 Pro LX06 使用板号 3、固件 1.94.14 和项目的豆包 duplex10 基线。第七版在播放休眠提示时发送唤醒邮件，保留橙色跑马灯、接通问候、原厂回声消除和全双工通话。已核对开机入口，尚未重启整机。详见[待机管理和回退](permanent/README.md)。
+**第七版使用说明。** 这台小爱音箱 Pro LX06 使用板号 3、固件 1.94.14 和项目的豆包 duplex10 基线。第七版在播放休眠提示时发送唤醒邮件，保留橙色跑马灯、接通问候、原厂回声消除和全双工通话。开机恢复和实机记录见[第七版验证](../../../docs/testing/2026-12-28-lx06-muse-v7.md)。新安装请看[安装与回退](../INSTALL.md)。原维护机参见[旧版维护入口](permanent/README.md)。
 
 ## 使用方法
 
@@ -30,7 +30,7 @@ LX06 的 AW20054 灯环使用 `0xBBGGRR`。双色实测时，`0xc83c00` 显示�
 
 ## 原厂全双工
 
-当前安装包使用 `trial/ram.py --native-duplex` 构建，复用原厂语音处理输出和豆包的 16 kHz 转发通道。启动时检查原厂回声参考开关及采集状态。开关已启用不能保证所有环境下都没有回声。离线构建脚本未加该选项时，生成的半双工版会在播放期间及播放器退出后 560 毫秒内丢弃麦克风数据。
+第七版和公开构建工具默认使用原厂全双工，复用原厂语音处理输出和豆包的 16 kHz 转发通道。启动时检查原厂回声参考开关及采集状态。开关已启用不能保证所有环境下都没有回声。在旧版维护工具中显式选择 `trial/ram.py --half-duplex` 时，生成的半双工版会在播放期间及播放器退出后 560 毫秒内丢弃麦克风数据。
 
 播放器首次写入成功后，客户端为前置静音留 160 毫秒，再留 1 秒供原厂回声消除稳定。之后每 40 毫秒处理一帧。音箱在内存中保留最近约 3 秒已写入播放器的声音特征。在原厂处理后的麦克风信号中查找相似波形，允许声音延迟、衰减和反相。音量过低或与播放内容相似时，上行使用静音帧。轻声、距离远或与播放声音相似的插话可能被拦下。
 
@@ -48,10 +48,7 @@ LX06 的 AW20054 灯环使用 `0xBBGGRR`。双色实测时，`0xc83c00` 显示�
 
 ### 配置一次
 
-1. 使用曾经向自己的 Muse 发信成功的 Google 账号，在 [Google 账号](https://myaccount.google.com/apppasswords) 为 LX06 Muse 单独创建一个[应用专用密码](https://support.google.com/accounts/answer/185833?hl=zh-Hans)。不要使用日常登录密码。该授权可能允许读取邮箱。音箱的管理员可以读取凭据。
-2. 在本机 Mac 双击 [LX06-Muse-Mail.command](../LX06-Muse-Mail.command)。机主指定的发件地址已保存在非公开的 `backups/lx06-muse-dialogue-offline-20261227/mail-sender`，文件权限为 0600。该文件仅用于配置，不能放进安装包或 Git。
-3. 按提示粘贴两次同一个 Muse 收件地址，再粘贴应用专用密码。每次按回车。输入不会显示。配置工具先核对主机密钥、当前系统和语音客户端，再通过 SSH 标准输入传输。音箱直接连接 Gmail 并验证登录，配置过程不发送邮件。结束后清空剪贴板。
-4. 音箱把授权写入 `/data/lx06-muse/wake-mail.json`，仅 root 可读写。后续更新密码时必须保持相同的配对、发件人和收件人。更换密码可以重跑工具。在 Google 账号中撤销这一枚专用密码即可取消授权。撤销不会清除音箱上的配置文件。
+可选。请按[邮件唤醒步骤](../INSTALL.md#可选的邮件唤醒)验证发件人、配置授权和停用发信。未配置邮箱也可以连接运行中的 Muse。
 
 ### 每次口令的处理
 
@@ -70,9 +67,7 @@ LX06 的 AW20054 灯环使用 `0xBBGGRR`。双色实测时，`0xc83c00` 显示�
 
 `MAIL_WAKE_DISPATCH` 和 `MAIL_WAKE_READY` 的 `elapsed_ms` 从开始第二次查询时计时。后者表示已查到实例运行。能否通话还要看 `DIALOGUE_LINK_OK`、`DIALOGUE_READY` 和实际回答。
 
-### 第五版实机记录
-
-2026 年 12 月 28 日 10:55:13，音箱由语音口令进入 Muse。客户端连续两次确认休眠。Gmail 接受一封唤醒邮件。从本地等待提示开始到音箱查到云端运行用了 12.392 秒。从口令进入客户端到允许收音约 20 秒。该次没有收到可用的主动问候，客户端播放双音。完成一问一答后，10:56:02 静默退出。服务端确认挂断，音箱已恢复待机。现场确认听到了本地等待提示和双音，回答正常。第五版当时显示的是蓝色跑马灯。单次测试无法保证每次等待时间相同。
+见[第七版实测](../../../docs/testing/2026-12-28-lx06-muse-v7.md)和[早期版本对照](../HISTORY.md)。
 
 ## 离线验证范围
 
@@ -89,42 +84,4 @@ LX06 的 AW20054 灯环使用 `0xBBGGRR`。双色实测时，`0xc83c00` 显示�
 
 回环用 [Muse Gadget SDK 的 Linux 代码](https://github.com/meta/muse-gadget-sdk/tree/e09d853cb949c707c443a98f8463cd83226885dc/linux/src/musegadget) 处理测试端的握手和消息封装。脚本 `turns.py` 生成通话事件。测试服务只监听本机回环地址。录音、播放和灯环使用合成数据或本地替身。离线测试不使用账号，也不连接音箱或 Muse 服务。实机试用结果见[实测记录](../../../docs/testing/2026-12-27-lx06-muse-dialogue.md)。
 
-## 在本机复验
-
-只复验残余回声过滤时，在项目根目录执行以下命令。测试程序使用合成信号。查看每组 250 帧中的 `passed` 数量。两组纯回声应为 0，两组混合信号都应大于 0。混合信号是调频的谐波，放行比例不能换算成人声识别率。
-
-```sh
-work=$(mktemp -d /private/tmp/lx06-echo.XXXXXXXX)
-rustc --edition 2021 -O device/muse/dialogue/test_echo.rs -o "$work/test-echo"
-"$work/test-echo"
-```
-
-要验证完整的默认构建，请在项目根目录执行以下命令。无需准备手机或触碰音箱。
-
-```sh
-sh device/muse/dialogue/replay.sh
-```
-
-本机使用 Rust 1.96.0、aarch64-unknown-linux-musl 目标、cargo-zigbuild 0.22.3、Zig 0.16.0、Python 3.12 及以上、Git 和 C 编译器。脚本将公开的 Rust 包缓存复制到独立的临时目录。测试期间禁用依赖下载。复验需要本机已有的两个目录。
-
-- `backups/lx06-doubao-stable-duplex10-20261222` 提供稳定版路由和构建输入。只读取这些文件。
-- `backups/lx06-muse-dialogue-offline-20261227/deps` 存放公开的 Rust 依赖、固定版本的 SDK 和测试用 Python 3.12.13。该目录仅供这台 Mac 使用。
-
-输出含 `DIALOGUE_END turns=3 replies=3`、`reason=spoken_exit end_ack=1`、`LX06_MUSE_AUDIO_LOOP_OK` 和 `LX06_MUSE_DIALOGUE_OFFLINE_OK` 时，模拟对话、音频通路与构建校验均通过。脚本会显示新的临时目录。该目录保留编译过程文件，复验后可清理。29 秒测试和按键待机脚本测试独立于默认命令。
-
-## 版本与启用条件
-
-`prepare.py` 校验归档并导出临时副本。`extend.py` 只向副本加入独立的 Muse 事件、分流和音频授权。`voice_stage.py` 生成客户端并绑定本次构建的音频组件摘要。只有完整口令、本次有效的物理唤醒记录和有效的本机启用标记同时满足时，才会发起连接。构建过程不会创建实机启用标记。
-
-早期的 `dialogue-offline.zip` 在实机出现了回声。当前构建默认半双工。原厂全双工试用包可用下面的命令单独构建和校验。这些命令不会连接音箱。
-
-```sh
-work=$(mktemp -d /private/tmp/lx06-muse-native.XXXXXXXX)
-python3 device/muse/dialogue/trial/ram.py "$work" --native-duplex
-python3 device/muse/dialogue/trial/test_guard.py
-python3 device/muse/dialogue/trial/test_sleep_probe.py
-python3 device/muse/dialogue/trial/manage.py offline "$work/dialogue/out/persistent"
-python3 device/muse/dialogue/test_wait_led.py "$work/dialogue/out/persistent"
-```
-
-上述命令只构建和校验临时包。正式版由 `permanent/deploy.py` 管理，音箱从持久化压缩包加载全套音频组件。**不要用按键版安装器安装这个程序，也不要只替换单个文件。** 原按键待机会独占客户端锁。两种入口必须协调切换。
+公开构建和离线验证见[构建说明](../BUILD.md)。

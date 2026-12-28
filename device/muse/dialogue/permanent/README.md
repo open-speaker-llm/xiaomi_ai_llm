@@ -1,4 +1,6 @@
-# LX06 全双工待机管理
+# LX06 已有维护归档的待机管理
+
+本页只适用于保留历史安装归档的维护机。使用新工具包请看[安装、恢复和回退](../../INSTALL.md)。
 
 这台 LX06 已安装第七版。日常使用无需 Mac 开窗。说“小爱同学，打开 Muse”。配好邮件唤醒后，音箱可以尝试唤醒休眠中的 Muse。橙色跑马灯亮起时请等待。等绿灯亮起并听完 Muse 的问候或双音后再提问。可以在长回答中插话。静默约 15 秒后自动退出。立即结束请按静音键。更多说明见[语音版用法](../README.md)。
 
@@ -16,7 +18,7 @@ python3 device/muse/dialogue/permanent/deploy.py status
 | `VOICE_STANDBY_READY` | 本地语音服务和 Muse 入口已就绪。云端实例仍可能休眠。 |
 | `STANDBY_STOPPED` | 旧四键程序已停止。保留原启用文件供回退时使用。 |
 | `MUSE_IDLE_NO_LEASE` | 当前没有 Muse 通话进程、收音授权或待处理的语音请求。 |
-| `MAIL_NOT_SET` | 尚未保存发信授权。见[配置一次](../README.md#配置一次)。 |
+| `MAIL_NOT_SET` | 尚未保存发信授权。旧维护机使用 [LX06-Muse-Mail.command](../../LX06-Muse-Mail.command)，需要原来指定的发件人文件。 |
 | `MAIL_PRIVATE_OK` | 配置文件存在且仅 root 可读写。状态检查不登录 Gmail，不能确定授权是否过期或已撤销。 |
 | `MAIL_FILE_UNSAFE` | 文件类型、权限或大小异常。先核对文件，切勿把内容粘贴到聊天里。 |
 
@@ -39,3 +41,45 @@ python3 device/muse/dialogue/permanent/deploy.py status
 仅在启动失败后，旧版运行目录已经放回、服务处于 `RESTORED`、开机入口仍指向第四版、切换目录保留旧启用标记时，才可用 `resume-upgrade`。若新包的内存副本已清理，工具先核对旧运行文件和清单，再从已校验的闪存包重新解压。正常待机时不执行此操作。
 
 早期实测结果和限制见[部署及休眠对照](../../../../docs/testing/2026-12-27-lx06-muse-dialogue.md)。
+
+## 在维护机上复验旧版流程
+
+新环境使用[公开构建流程](../../BUILD.md)。以下命令只适用于保留了历史归档的维护机。
+
+只复验残余回声过滤时，在项目根目录执行以下命令。测试程序使用合成信号。查看每组 250 帧中的 `passed` 数量。两组纯回声应为 0，两组混合信号都应大于 0。混合信号是调频的谐波，放行比例不能换算成人声识别率。
+
+```sh
+work=$(mktemp -d /private/tmp/lx06-echo.XXXXXXXX)
+rustc --edition 2021 -O device/muse/dialogue/test_echo.rs -o "$work/test-echo"
+"$work/test-echo"
+```
+
+要验证完整的默认构建，请在项目根目录执行以下命令。无需准备手机或触碰音箱。
+
+```sh
+sh device/muse/dialogue/replay.sh
+```
+
+本机使用 Rust 1.96.0、aarch64-unknown-linux-musl 目标、cargo-zigbuild 0.22.3、Zig 0.16.0、Python 3.12 及以上、Git 和 C 编译器。脚本将公开的 Rust 包缓存复制到独立的临时目录。测试期间禁用依赖下载。复验需要本机已有的两个目录。
+
+- `backups/lx06-doubao-stable-duplex10-20261222` 提供稳定版路由和构建输入。只读取这些文件。
+- `backups/lx06-muse-dialogue-offline-20261227/deps` 存放公开的 Rust 依赖、固定版本的 SDK 和测试用 Python 3.12.13。该目录仅供这台 Mac 使用。
+
+输出含 `DIALOGUE_END turns=3 replies=3`、`reason=spoken_exit end_ack=1`、`LX06_MUSE_AUDIO_LOOP_OK` 和 `LX06_MUSE_DIALOGUE_OFFLINE_OK` 时，模拟对话、音频通路与构建校验均通过。脚本会显示新的临时目录。该目录保留编译过程文件，复验后可清理。29 秒测试和按键待机脚本测试独立于默认命令。
+
+## 版本与启用条件
+
+`prepare.py` 校验归档并导出临时副本。`extend.py` 只向副本加入独立的 Muse 事件、分流和音频授权。`voice_stage.py` 生成客户端并绑定本次构建的音频组件摘要。只有完整口令、本次有效的物理唤醒记录和有效的本机启用标记同时满足时，才会发起连接。构建过程不会创建实机启用标记。
+
+早期的 `dialogue-offline.zip` 在实机出现了回声。旧版 replay.sh 使用半双工。第七版正式构建和 ram.py 默认使用原厂全双工。使用下列命令可复验旧归档。这些命令不会连接音箱。
+
+```sh
+work=$(mktemp -d /private/tmp/lx06-muse-native.XXXXXXXX)
+python3 device/muse/dialogue/trial/ram.py "$work" --native-duplex
+python3 device/muse/dialogue/trial/test_guard.py
+python3 device/muse/dialogue/trial/test_sleep_probe.py
+python3 device/muse/dialogue/trial/manage.py offline "$work/dialogue/out/persistent"
+python3 device/muse/dialogue/test_wait_led.py "$work/dialogue/out/persistent"
+```
+
+上述命令只构建和校验临时包。正式版由 `permanent/deploy.py` 管理，音箱从持久化压缩包加载全套音频组件。**不要用按键版安装器安装这个程序，也不要只替换单个文件。** 原按键待机会独占客户端锁。两种入口必须协调切换。

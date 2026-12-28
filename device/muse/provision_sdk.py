@@ -51,8 +51,10 @@ def remote(body, payload=b""):
     )
 
 
-def main():
-    if len(sys.argv) != 1 or not sys.stdin.isatty() or not sys.stdout.isatty():
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv or not sys.stdin.isatty() or not sys.stdout.isatty():
         raise SystemExit("请双击 LX06-Muse.command，在本机终端单独输入。")
     if not CONNECT.is_file():
         raise SystemExit("找不到本项目的音箱连接脚本。请保留文件原有位置。")

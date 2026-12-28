@@ -4,3 +4,11 @@ mail-sender
 wake-mail.json
 wake-mail.json.*
 .mail-after
+sdk_token
+identity.json
+pairing.json
+rejected.json
+/kit/
+/pairing/arm/
+/pairing/radio
+/pairing/*.tgz
