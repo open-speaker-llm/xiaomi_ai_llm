@@ -32,7 +32,7 @@ struct context {
     struct bt_gatt_server *server;
     char name[30];
     uint16_t tx_handle;
-    bool subscribed, armed, stop;
+    bool subscribed, armed, stop, closing;
     unsigned rx, tx;
     uint64_t deadline, next_notify;
     uint8_t value[160];
@@ -74,17 +74,9 @@ static int run_child(void)
     for (int i = 5; i < 256; i++)
         close(i);
     alarm(165);
-    char *env[] = {"PYTHONHOME=/","SSL_CERT_FILE=/etc/ca.pem","SSL_CERT_DIR=/etc/empty","MUSEGADGET_STATE_DIR=/state",
-                   "PYTHONPATH=/lib:/lib/python312.zip",
-                   "PYTHONUTF8=1",
-                   "PYTHONDONTWRITEBYTECODE=1",
-                   "LC_ALL=C",
-                   "OPENSSL_CONF=/no-config",
-                   "CRYPTOGRAPHY_OPENSSL_NO_LEGACY=1",
-                   "HOME=/nonexistent",
-                   NULL};
-    char *args[] = {"/loader", "--library-path", "/lib", "/python", "-B", "-S", "-P",
-                    "-u",      "/lib/probe.py",  NULL};
+    /* 静态 ARM64 子进程只继承本地通道，不从环境接受服务地址或凭据。 */
+    char *env[] = {"LC_ALL=C", NULL};
+    char *args[] = {"/pair-worker", NULL};
     execve(args[0], args, env);
     return 55;
 }
@@ -104,7 +96,7 @@ static bool tick(void *p)
         mainloop_quit();
         return false;
     }
-    if (now < s->next_notify)
+    if (s->closing || now < s->next_notify)
         return true;
     uint8_t msg[165];
     ssize_t n = recv(s->ipc, msg, sizeof msg, MSG_DONTWAIT);
@@ -137,11 +129,19 @@ static bool tick(void *p)
         fprintf(stderr, "LINK_CLIENT_HELLO\n");
         s->armed = true;
         break;
+    case 'K':
+        /* HTTPS 返回后重新确认连接。未订阅、已断开或握手未开始时拒绝提交。 */
+        if (n != 1 || !s->armed || !s->subscribed ||
+            send(s->ipc, "k", 1, MSG_DONTWAIT | MSG_NOSIGNAL) != 1)
+            s->stop = true;
+        break;
     case 'F':
+        s->closing = true;
         fprintf(stderr, "AUTH_COMPLETED\n");
         s->deadline=now+1500;
         break;
     case 'X':
+        s->closing = true;
         s->deadline=now+600;
         break;
     case 'E':
@@ -305,70 +305,6 @@ static void print_hex(const uint8_t *v, size_t n)
         printf("%02x", v[i]);
 }
 
-/* 测试版本只连接本进程内的虚拟中央设备。 */
-#ifdef LOCAL_CHECK
-#include "fixture.h"
-static int expect_ack(int fd, const void *buf, size_t n, unsigned code)
-{
-    uint8_t b[520];
-    if (send(fd, buf, n, MSG_NOSIGNAL) != (ssize_t)n)
-        return 1;
-    return recv(fd, b, sizeof b, 0) < 1 || b[0] != code;
-}
-static int inquiry(int fd, const char *input, const char *label)
-{
-    uint8_t msg[520] = {0x12, 6, 0, 0xfe, 0, 1}, reply[2050] = {0};
-    size_t len = strlen(input), got = 0;
-    if (len > 500)
-        return 1;
-    memcpy(msg + 6, input, len);
-    if (expect_ack(fd, msg, len + 6, 0x13))
-        return 2;
-    for (int i = 0; i < 20; i++) {
-        ssize_t n = recv(fd, msg, sizeof msg, 0);
-        if (n <= 6 || msg[0] != 0x1b || msg[1] != 8 || msg[2] || msg[3] != 0xfe || msg[4] != i ||
-            got + n - 6 >= sizeof reply)
-            return 3;
-        memcpy(reply + got, msg + 6, n - 6);
-        got += n - 6;
-        if (i + 1 == msg[5])
-            return strstr((char *)reply, label) ? 0 : 4;
-    }
-    return 5;
-}
-static int central(int fd)
-{
-    alarm(9);
-    if (expect_ack(fd, "\x02\x05\x02", 3, 3) || expect_ack(fd, "\x12\x09\x00\x01\x00", 5, 0x13))
-        return 71;
-    if (inquiry(fd, "{\"action\":\"get_device_info\"}", "\"pairing_policy\":\"confirm_app\""))
-        return 72;
-    if (inquiry(fd, TEST_HELLO, "\"type\":\"pairing_ready\""))
-        return 73;
-    fprintf(stderr, "GATT_LINUX_LOOPBACK_OK\n");
-    return 0;
-}
-static int run(struct context *s)
-{
-    int pair[2];
-    if (drop_privileges() || socketpair(AF_UNIX, SOCK_SEQPACKET, 0, pair))
-        return 40;
-    pid_t pid = fork();
-    if (pid < 0)
-        return 41;
-    if (!pid) {
-        close(pair[0]);
-        close(s->ipc);
-        _exit(central(pair[1]));
-    }
-    close(pair[1]);
-    s->deadline = now_ms() + 6500;
-    int rc = serve(pair[0], s), status = 0;
-    if (waitpid(pid, &status, 0) != pid || !WIFEXITED(status))
-        return 42;
-    return WEXITSTATUS(status) ? WEXITSTATUS(status) : rc;
-}
-#else
 /* 只订阅本机 HCI Command Complete 事件。仅报告设置广播的四种标准命令的状态。 */
 static int adv_status_fd(void) {
     int fd=socket(AF_BLUETOOTH,SOCK_RAW|SOCK_CLOEXEC|SOCK_NONBLOCK,BTPROTO_HCI);
@@ -454,7 +390,6 @@ static int run(struct context *s)
     close(fd);
     return 0;
 }
-#endif
 #include "vault.h"
 int main(void)
 {
@@ -482,7 +417,7 @@ int main(void)
         if (n != 17 || memcmp(first, "RMuseGadget", 11))
             break;
         memcpy(s.name, first + 1, 16);
-        fprintf(stderr, "LINUX_SDK_READY\n");
+        fprintf(stderr, "NATIVE_PAIR_READY\n");
         rc = run(&s);
         break;
     }

@@ -160,7 +160,7 @@ base_setup() {
     echo "请在你已有的开机机制中仅配置一次下列命令，等 /data 挂载后由 root 执行。"
     echo "    sh /data/lx06-voice/boot.sh"
     echo "保留原 SSH 维护方式，勿并行启动 manager.sh。没有可用开机机制请在此退出。"
-    confirm "请先验证小爱、豆包和开机恢复。已验证才继续。需重启测试时请先退出，重上电后重新预检并选择对应菜单。" READY
+    confirm "请先验证小爱、豆包和开机恢复。已验证才继续。断电测试前先退出。重新通电后，/data 暂存的完整包可复核后继续，/tmp 安装请重新预检。" READY
 }
 bind() {
     if [ "$account" != BOUND ]; then check_space "$pair_limit" 蓝牙配对; fi
@@ -259,7 +259,11 @@ uninstall() {
 
 echo "LX06 多模型语音助手 · 持久安装版 V7 ($profile) · 实机首装待验证"
 case "$profile" in
-    full|voice) echo "选 2 安装成功后自动清理当前标准安装包和同版预检脚本。失败或取消时保留。" ;;
+    full|voice)
+        case "$run" in
+            /data/*) echo "选 2 安装成功后只清理当前完整包。失败或取消时保留。" ;;
+            *) echo "选 2 安装成功后自动清理当前标准安装包和同版预检脚本。失败或取消时保留。" ;;
+        esac ;;
     base|pair) echo "选 2 完成本阶段后自动清理当前标准安装包，保留预检脚本。失败或取消时保留。" ;;
 esac
 echo "1  检查状态                 2  首次安装或继续安装"

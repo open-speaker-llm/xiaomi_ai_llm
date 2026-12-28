@@ -1,9 +1,16 @@
 # 由 .run 入口在私有工作目录中加载。只处理本次运行的标准文件名。
+. ./resources.sh
+flash_setup=/data/lx06-setup
 setup=/tmp/lx06-setup
 probe=$setup/lx06-memory-check.sh
 
 private_setup() {
-    [ ! -L /tmp ] && [ -d "$setup" ] && [ ! -L "$setup" ] &&
+    if [ "$setup" = "$flash_setup" ]; then
+        flash_mount || return 1
+    else
+        [ ! -L /tmp ] || return 1
+    fi
+    [ -d "$setup" ] && [ ! -L "$setup" ] &&
         [ "$(ls -ldn "$setup" | awk '{print $1,$3}')" = 'drwx------ 0' ]
 }
 # 持有原安装包的文件锁直至删除。复查 inode、权限、链接数、大小和完整内容。
@@ -17,6 +24,18 @@ snapshot() {
     echo "$meta $hash"
 }
 remember_upload() {
+    case "$run" in
+        "$flash_setup/$1"|"$flash_setup/./$1")
+            setup=$flash_setup
+            if [ "$2" != full ] || ! private_setup; then
+                echo "仅可在独立可写的 /data 卷、root 所有且权限 700 的 lx06-setup 目录运行标准完整包。" >&2
+                exit 5
+            fi
+            echo "完整包暂存在 /data，取消或失败时保留。重启后请先核对文件再继续。" ;;
+        /data/*)
+            echo "请按预检结果选择目录，保留安装包原名。" >&2
+            exit 5 ;;
+    esac
     case "$2" in full|base|pair|voice) ;; *) return 0 ;; esac
     package=$setup/$1
     initial=
@@ -24,6 +43,7 @@ remember_upload() {
     case "$run" in "$package"|"$setup/./$1") ;; *) return 0 ;; esac
     private_setup || return 0
     initial=$(snapshot "$package") || return 0
+    [ "$setup" != "$flash_setup" ] || return 0
     case "$2" in full|voice)
         if info=$(snapshot "$probe") && [ "${info##* }" = "$3" ]; then initial_probe=$info; fi ;;
     esac
@@ -45,7 +65,7 @@ cleanup_upload() {
         return 0
     fi
     case "$1" in full|voice)
-        if [ -e "$probe" ] || [ -L "$probe" ]; then
+        if [ "$setup" != "$flash_setup" ] && { [ -e "$probe" ] || [ -L "$probe" ]; }; then
             remove_unchanged "$probe" "$initial_probe" ||
                 echo "预检脚本未通过复查或无法删除，已保留。" >&2
         fi ;;

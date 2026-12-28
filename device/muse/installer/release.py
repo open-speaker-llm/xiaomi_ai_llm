@@ -1,15 +1,12 @@
 """在构建端制作多模型语音助手的持久安装版预览 ZIP。只收录明确列出的文件，不发布到网络。"""
 import argparse
 import hashlib
-import io
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -56,10 +53,11 @@ def notices(pairing, xz):
         zig / "LICENSE", "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177")
     yield "licenses/musl/COPYRIGHT", verified(
         lib / "libc/musl/COPYRIGHT", "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af")
-    for project in ("muse", "doubao"):
+    for project, crate in (("muse", "muse"), ("doubao", "doubao"),
+                           ("muse-pair", "muse/pairing/native")):
         meta = json.loads(subprocess.check_output(
             ["cargo", "metadata", "--format-version", "1", "--locked", "--offline",
-             "--filter-platform", bundle_trial.TARGET], cwd=ROOT / "device" / project))
+             "--filter-platform", bundle_trial.TARGET], cwd=ROOT / "device" / crate))
         rows = []
         for dep in sorted(meta["packages"], key=lambda item: item["id"]):
             if not dep["source"]:
@@ -78,33 +76,20 @@ def notices(pairing, xz):
     modules = ("__init__", "ble_framing", "ble_setup", "config", "identity", "pairing", "server_hosts")
     yield from git_source(pairing / "sdk", SDK, [
         "LICENSE", "xplat/mg_link_setup/include", "protocols/mgcommands.h",
+        "linux/tests/test_pairing.py", "linux/tests/test_ble_setup.py",
         "linux/tests/vectors/link_pairing_v5.json",
         *("linux/src/musegadget/" + n + ".py" for n in modules)])
     stage = HERE.parent / "pairing/stage"
-    for name in ("apk.sha256", "build.sh", "deps.py", "fetch.py", "fixtures.py", "pack.py",
-                 "probe.c", "probe.py", "replay.py", "vault.h", "watch.c"):
+    for name in ("build.sh", "fixtures.py", "pack.py", "probe.c", "replay.py", "vault.h"):
         yield "source/stage/" + name, read(stage / name)
     for name in ("assistant.sh", "header.sh", "cleanup.sh", "device.sh", "resources.sh", "preflight.sh",
                  "input.c", "stream.zig", "receive.sh", "build.py", "release.py"):
         yield "source/installer/" + name, read(HERE / name)
-    for name in ("build.sh", "pair.py", "session.sh"):
+    for name in ("build.sh", "pair.py", "session.sh", "README.md", "native/Cargo.toml",
+                 "native/Cargo.lock", "native/src/main.rs", "native/src/network.rs",
+                 "native/src/session.rs", "tests/test_worker.py", "tests/fixtures_tls.py"):
         yield "source/pairing/" + name, read(stage.parent / name)
     yield "source/build_public_runtime.sh", read(ROOT / "tools/lx06-route/build_public_runtime.sh")
-    rows = []
-    for line in (stage / "apk.sha256").read_text().splitlines():
-        checksum, name = line.split()
-        if not re.fullmatch(r"[a-z0-9+_.-]+\.apk", name):
-            raise ValueError("未知的依赖路径")
-        raw = verified(pairing / "arm" / name, checksum)
-        with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz", ignore_zeros=True) as apk:
-            info = dict(s.split(" = ", 1) for s in apk.extractfile(".PKGINFO").read().decode().splitlines()
-                        if " = " in s)
-            rows.append(f"{name}  {info['license']}\nhttps://gitlab.alpinelinux.org/alpine/aports/-/tree/"
-                        f"{info['commit']}/main/{info['origin']}\n")
-            for f in apk:
-                if f.isfile() and Path(f.name).name.startswith(("LICENSE", "COPYING")):
-                    yield "licenses/alpine/" + name + "/" + Path(f.name).name, apk.extractfile(f).read()
-    yield "licenses/alpine/packages.txt", "".join(rows).encode()
     python = os.environ["MUSE_TEST_PYTHON"]
     cmd = ("from importlib.metadata import distribution; d=distribution('certifi');"
            "assert d.version=='2026.11.20';"

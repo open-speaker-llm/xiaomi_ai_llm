@@ -46,21 +46,27 @@ df() {
 
 
 def mock_resources(data):
-    return DISK + data.decode().replace("/proc/meminfo", "./meminfo")
+    return (DISK + data.decode().replace("/proc/meminfo", "./meminfo")
+            .replace("/proc/mounts", '"${sandbox:-.}/mounts"')
+            .replace("[ ! -L /data ]", '[ ! -L "${sandbox:-.}/data" ]')
+            .replace("[ ! -L /data/lx06-setup ]", '[ ! -L "${sandbox:-.}/data/lx06-setup" ]'))
 
 
 class Preflight(unittest.TestCase):
-    def probe(self, mem, tmp=50000, data=10000, stage=None, code=0):
+    def probe(self, mem, tmp=50000, data=10000, stage=None, code=0, mounts=""):
         with tempfile.TemporaryDirectory() as d:
+            volume = Path(d, "mounts")
+            volume.write_text(mounts)
             info = Path(d, "meminfo")
             info.write_text(f"MemAvailable: {mem} kB\n")
-            command = ["sh", "-c", mock_resources((OUTPUT / build.PROBE).read_bytes()), "probe"]
+            script = mock_resources((OUTPUT / build.PROBE).read_bytes())
+            command = ["sh", "-s", "--"]
             if stage:
                 command.append(stage)
-            result = subprocess.run(command, cwd=d, capture_output=True, text=True, timeout=5,
+            result = subprocess.run(command, cwd=d, input=script, capture_output=True, text=True, timeout=5,
                                     env={"test_tmp": str(tmp), "test_data": str(data)})
             self.assertEqual(result.returncode, code, result.stdout + result.stderr)
-            self.assertEqual(list(Path(d).iterdir()), [info])
+            self.assertCountEqual(Path(d).iterdir(), [info, volume])
             return result.stdout + result.stderr
 
     def test_upload_boundaries(self):
@@ -71,25 +77,49 @@ class Preflight(unittest.TestCase):
         self.assertIn(build.NAME, self.probe(35000 + full, tmp=23001 + full))
         self.assertIn("建议分步", self.probe(35000 + full - 1))
         self.assertIn("建议分步", self.probe(50000, tmp=23000 + full))
-        self.assertIn("建议分步", self.probe(34501 + pair, tmp=23001 + pair))
+        base = 35000 + cost("lx06-base.run")
+        ready = 34501 + pair
+        self.assertIn("建议分步", self.probe(max(base, ready), tmp=23001 + pair))
         manage = cost("lx06-manage.run")
-        self.assertIn("选 8 直传", self.probe(34500 + pair))
+        direct = 35525 + manage
+        self.assertIn("暂缓", self.probe(max(base, min(direct, ready)) - 1, code=1))
+        self.assertIn("建议分步", self.probe(max(base, min(direct, ready))))
         self.assertIn("选 8 直传", self.probe(50000, tmp=23000 + pair))
         self.assertIn("暂缓", self.probe(35000 + cost("lx06-base.run") - 1, code=1))
         for stage in ("pair", "direct"):
             self.assertIn("可上传 lx06-manage.run",
                           self.probe(35525 + manage, tmp=23001 + manage, stage=stage))
-            self.assertIn("暂缓", self.probe(35524 + manage, stage=stage, code=1))
+            self.assertIn("暂缓", self.probe(35524 + manage, tmp=23001 + manage, stage=stage, code=1))
             self.assertIn("暂缓", self.probe(50000, tmp=23000 + manage, stage=stage, code=1))
             self.assertIn("暂缓", self.probe(50000, data=1023, stage=stage, code=1))
         self.assertIn("暂缓", self.probe(50000, data=1023, code=1))
         for stage, minimum in (("base", 35000), ("pair", 34501), ("voice", 26001)):
             name = f"lx06-{stage}.run"
             self.assertIn("可上传 " + name, self.probe(minimum + cost(name), stage=stage))
-            if stage == "pair":
+            if stage == "pair" and direct < ready:
                 self.assertIn("选 8 直传", self.probe(minimum + cost(name) - 1, stage=stage))
             else:
                 self.probe(minimum + cost(name) - 1, stage=stage, code=1)
+
+    def test_persistent_full_upload(self):
+        mounted = "ubi0:data /data ubifs rw,noatime 0 0\n"
+        normal = self.probe(50000, data=50000, mounts=mounted)
+        self.assertIn("到 /tmp/lx06-setup/", normal)
+        self.assertIn("到 /data/lx06-setup/", self.probe(50000, data=50000, stage="single", mounts=mounted))
+        self.assertIn("省略 single", self.probe(50000, data=50000, stage="single", code=1))
+        required = int(re.search(r"/data (\d+)\n建议上传", normal)[1])
+        storage = required + ((OUTPUT / build.NAME).stat().st_size + 4095) // 4096 * 4
+        self.assertIn("到 /data/lx06-setup/", self.probe(36024, 24025, storage, mounts=mounted))
+        for mem, tmp, data in ((36023, 24025, storage), (36024, 24024, storage),
+                               (36024, 24025, storage - 1)):
+            self.assertIn("暂缓", self.probe(mem, tmp, data, mounts=mounted, code=1))
+        for mem in (39438, 39774):
+            self.assertIn("到 /data/lx06-setup/", self.probe(mem, data=storage, mounts=mounted))
+            self.assertIn("建议分步", self.probe(mem, data=storage - 1, mounts=mounted))
+        for volume in ("", mounted * 2, mounted.replace("rw", "ro"),
+                       mounted + "extra /data/lx06-setup tmpfs rw 0 0\n",
+                       mounted.replace("ubifs", "tmpfs"), mounted.replace("ubifs", "unknown")):
+            self.assertIn("建议分步", self.probe(39438, data=50000, mounts=volume))
 
     def test_unknown_resources(self):
         for value in ("", "-1", "50000x", "50000 kB\nMemAvailable: 60000"):
@@ -104,7 +134,7 @@ class Archive(unittest.TestCase):
         path, size, parts = package("full")
         self.assertEqual(set(parts), {"base.tar", "keys", "voice.tar", "pair.tar", "tasks.tar"})
         self.assertEqual(path.read_bytes(), build.wrap(parts, probe_sha=build.sha((OUTPUT / build.PROBE).read_bytes())))
-        self.assertLess(size, 13 * 1024 * 1024)
+        self.assertLess(size, 7 * 1024 * 1024)
         self.assertLess(len(parts["tasks.tar"]), 384 * 1024)
         tasks = unpack(parts["tasks.tar"])
         self.assertTrue({"input", "stream"}.issubset(tasks))
@@ -129,6 +159,24 @@ class Archive(unittest.TestCase):
                       if profile == "manage" else "")
             self.assertEqual(small.read_bytes(), build.wrap(
                 subset, profile, probe_sha=build.sha((OUTPUT / build.PROBE).read_bytes()), direct=direct))
+
+    def test_native_payload_only(self):
+        path, _, parts = package("pair")
+        self.assertLess(path.stat().st_size, 1280 * 1024)
+        payload = unpack(parts["pair.tar"])
+        with tarfile.open(mode="r:gz", fileobj=io.BytesIO(payload["probe.tgz"])) as archive:
+            self.assertEqual(archive.getnames(), ["pair-worker"])
+            info = archive.getmember("pair-worker")
+            self.assertTrue(info.isfile())
+            self.assertEqual(info.mode, 0o755)
+            worker = archive.extractfile(info).read()
+        for binary in (worker, payload["radio"]):
+            self.assertEqual(binary[:6], b"\x7fELF\x02\x01")
+            self.assertEqual(binary[18:20], b"\xb7\x00")
+        self.assertEqual(build.sha(worker), build.pair.WORKER)
+        self.assertNotIn(b"pairing.test", worker)
+        for name in ("pair-off.sh", "pair-pause.sh"):
+            self.assertIn(build.pair.WORKER.encode(), unpack(parts["tasks.tar"])[name])
 
     def test_device_inventory_and_key_writes(self):
         # 回放打包后的检查与写入逻辑。重映射持久目录，原厂程序和服务均由替身应答。
@@ -246,7 +294,7 @@ class Stream(unittest.TestCase):
         build.build_stream(cls.tools, cls.payload, native=True)
         session = unpack(package("manage")[2]["tasks.tar"])["pair-off.sh"].decode()
         start = session.index("# 接收器内置")
-        end = session.index("mkdir -p bundle/etc/empty")
+        end = session.index("mkdir -p bundle/etc bundle/state")
         cls.script = session[start:end]
         if not end < session.index('cp "$D/sdk_token"') < session.index('"$G" stop'):
             raise AssertionError("传输及网关操作顺序异常")
@@ -402,7 +450,8 @@ class DeviceFixture(unittest.TestCase):
             elif name == "resources.sh":
                 f.write_text(mock_resources(data).replace("./meminfo", '"${sandbox:-.}/meminfo"'))
             elif name == "cleanup.sh":
-                f.write_text(data.decode().replace("/tmp", '"$sandbox"'))
+                f.write_text(data.decode().replace("/tmp", '"$sandbox"')
+                             .replace("/data/", '"$sandbox"/data/'))
             else:
                 f.write_text("#!/bin/sh\n" + MOCK)
             f.chmod(0o700)
@@ -547,8 +596,11 @@ class Cleanup(DeviceFixture):
         self.probe.chmod(0o600)
         self.other = self.setup / "other.run"
         self.other.write_bytes(b"untouched")
+        self.flash = self.d / "data/lx06-setup"
+        self.flash.mkdir(mode=0o700, parents=True)
+        (self.d / "mounts").write_text("ubi0:data /data ubifs rw,noatime 0 0\n")
 
-    def install(self, profile, answers, *, success=True, removed=False, fail="", name=None):
+    def install(self, profile, answers, *, success=True, removed=False, fail="", name=None, flash=False):
         src, size, _ = package(profile)
         raw = src.read_bytes()
         header = raw[:-size].decode()
@@ -576,12 +628,15 @@ case "$fail" in
 esac
 cleanup_upload """)
         header = header.replace(f"{len(raw):12d}", f"{len(header.encode())+size:12d}")
-        path = self.setup / (name or src.name)
-        path.write_bytes(header.encode() + raw[-size:])
+        path = (self.flash if flash else self.setup) / (name or src.name)
+        if flash and path.exists():
+            self.assertEqual(path.read_bytes(), header.encode() + raw[-size:])
+        else:
+            path.write_bytes(header.encode() + raw[-size:])
         self.upload_bytes = path.stat().st_size
         path.chmod(0o600)
         (self.d / "meminfo").write_text("MemAvailable: 50000 kB\n")
-        result = subprocess.run(["sh", "./" + path.name], cwd=self.setup,
+        result = subprocess.run(["sh", "./" + path.name], cwd=path.parent,
                                 env=dict(self.sizes, sandbox=str(self.d), test_tmp="50000",
                                          test_data="10000", gateway="disabled", fail=fail),
                                 input=answers + "\n", capture_output=True, text=True, timeout=18)
@@ -614,6 +669,25 @@ cleanup_upload """)
         self.assertFalse(self.probe.exists())
         self.assertIn("当前余量", out.split("已自动清理")[-1])
         self.assertIn(f"共 {self.upload_bytes + amount} 字节", out)
+
+    def test_flash_resume_and_cleanup(self):
+        # 只上传一次。模拟验证开机后重进菜单，首次退出时原包不变。
+        start = self.install("full", "2\nBASE\nKEY\nKEY\nSTART\n", flash=True)
+        self.assertIn("完整包暂存在", start)
+        self.assertIn("BASE", self.state.read_text())
+        result = self.install("full", "2\nREADY\nSDK\nPAIR\nINSTALL", flash=True, removed=True)
+        self.assertIn(f"共 {self.upload_bytes} 字节", result)
+        self.assertTrue(self.probe.exists())
+
+    def test_flash_refusal(self):
+        for profile, name in (("base", None), ("full", "renamed.run")):
+            self.install(profile, "1", name=name, flash=True, success=False)
+        self.flash.chmod(0o755)
+        self.install("full", "1", flash=True, success=False)
+        self.flash.chmod(0o700)
+        (self.d / "mounts").write_text("fake /data tmpfs rw 0 0\n")
+        self.install("full", "1", flash=True, success=False)
+        self.assertFalse(self.calls.exists())
 
     def test_each_step_only(self):
         self.install("base", "2\nBASE\nKEY\nKEY\nSTART", removed=True)

@@ -12,6 +12,13 @@ free_kib() {
         print $(NF-2)
     }'
 }
+# 只对 LX06 已知的独立可写 UBIFS 数据卷提供单文件暂存。未知布局用原流程。
+flash_mount() {
+    [ ! -L /data ] && [ ! -L /data/lx06-setup ] &&
+        awk '$2=="/data" {n++; ok=($3=="ubifs" && (","$4",")~/,rw,/)}
+             $2=="/data/lx06-setup" {nested=1}
+             END{exit !(n==1 && ok && !nested)}' /proc/mounts
+}
 resources() {
     ram=$(available_kib) && tmp_free=$(free_kib /tmp) && data_free=$(free_kib /data) ||
         { echo "无法确认内存或磁盘余量，请检查 /proc/meminfo 和 df -k 的结果。" >&2; return 1; }

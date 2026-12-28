@@ -10,10 +10,10 @@ LX06 多模型语音助手 · 持久安装版 V7（预览）
 
 随包文件
 
-  lx06-memory-check.sh                  上传安装文件前，先用这个小脚本估算容量。
-  lx06-multimodel-persistent-v7.run      完整包，约 12.2 MiB。
+  lx06-memory-check.sh                  只读预检。可用 SSH 标准输入执行，无需另存到音箱。
+  lx06-multimodel-persistent-v7.run      完整包，约 6.46 MiB。
   lx06-base.run                         分步 1，约 2.3 MiB。安装豆包和共享文件。
-  lx06-pair.run                         分步 2，约 6.8 MiB。常规上传或电脑直传，只选一种。
+  lx06-pair.run                         分步 2，约 1.11 MiB。常规上传或电脑直传，只选一种。
   lx06-voice.run                        分步 3，约 3.6 MiB。安装四键回退和全双工语音。
   lx06-manage.run                       维护包，约 0.3 MiB。接收直传、查状态、邮件设置、回退、恢复、卸载。
 
@@ -22,33 +22,32 @@ LX06 多模型语音助手 · 持久安装版 V7（预览）
 1. 从可信渠道核对 lx06-multimodel-persistent-v7-preview.zip 的 SHA-256，解压。在电脑上进入含有本说明的文件夹。
    下文 lx06-test 代表已核对过主机指纹的 SSH 别名。请换成自己的别名，确认指向测试音箱。若用图形传输工具，请用二进制模式并保留原文件名。
 
-2. 在音箱的 SSH 终端创建私有临时目录。目录已存在时先检查来源和权限，勿覆盖陌生文件。
+2. 首次安装建议先检查能否跨断电验证只上传一个文件。在电脑终端执行下面这行。先核对解压目录中预检脚本的 SHA-256。脚本通过标准输入交给音箱执行，音箱不保存脚本。不接受未知主机的指纹。
+
+   ssh -T -o StrictHostKeyChecking=yes root@lx06-test 'sh -s -- single' < lx06-memory-check.sh
+
+   看到“建议上传”且目标是 /data/lx06-setup/ 时，先在音箱的 SSH 终端建目录。已有目录请先确认归属、权限和来源。不要覆盖陌生文件。
+
+   mkdir -m 700 /data/lx06-setup
+
+   直接到第 5 步，只上传完整包。第 5、6 步都选 /data/lx06-setup/。首次安装到 READY 提示时如需断电验收，按回车退出，等助手退出后再操作。重新通电后不用重传，直接从第 6 步复核同一文件，选 1 检查，再运行选 2 继续。安装成功后文件自动删除。取消或失败时文件会一直保留，直到继续安装成功或自行移走。
+
+3. 若第 2 步提示省略 single 参数，在电脑终端改用下面这行，按建议选包。看到“暂缓”或读数异常就停止。不要停用原厂服务或删除已有程序。
+
+   ssh -T -o StrictHostKeyChecking=yes root@lx06-test 'sh -s' < lx06-memory-check.sh
+
+   预检核对可用内存、/tmp 和 /data 余量。只有独立可写的 UBIFS 数据卷可暂存完整包。若建议 /data/lx06-setup/，按第 2 步操作。若建议 /tmp 或分步安装，在音箱的 SSH 终端创建下列私有目录。/tmp 的文件会在断电后消失。
 
    mkdir -m 700 /tmp/lx06-setup
 
-3. 在电脑上只上传预检脚本。示例使用支持旧版 SCP 协议的 OpenSSH。
+4. 完整包直接到第 5 步。分步安装时，每步只存一个安装包。豆包启动后先确认基础包已清理，再预检配对。可在电脑终端执行下列命令。到语音阶段时把 pair 换成 voice。若音箱重启，按需重建 /tmp/lx06-setup 目录。
 
-   scp -O -o StrictHostKeyChecking=yes lx06-memory-check.sh root@lx06-test:/tmp/lx06-setup/
+   ssh -T -o StrictHostKeyChecking=yes root@lx06-test 'sh -s -- pair' < lx06-memory-check.sh
 
-4. 在音箱终端设置权限，查看文件摘要。
-
-   cd /tmp/lx06-setup
-   chmod 600 lx06-memory-check.sh
-   sha256sum lx06-memory-check.sh
-
-   与电脑上 SHA256SUMS 中同名文件的摘要逐字核对。一致后才执行下一条命令。
-
-   sh ./lx06-memory-check.sh
-
-   脚本只读取可用内存、/tmp 和 /data 的余量。它按本版文件大小估算上传和展开所需空间，不运行安装程序。
-   按结果选择完整包或分步包。若提示暂缓或读数不明，先停止。不要停用原厂服务或删除 /data 下的目录。
-   预检结果随系统负载变化。豆包启动后，请在上传配对包前重新检查。分步安装时，确认助手已经清理上一步的 .run，再上传下一个包。
-
-   sh ./lx06-memory-check.sh pair
-
+   也可将 lx06-memory-check.sh 上传到 /tmp/lx06-setup/，进入该目录，设为 600 并核对摘要，再在音箱终端执行 sh ./lx06-memory-check.sh pair。
    若提示可上传 lx06-pair.run，按常规分步安装。若提示“选 8 直传”，只上传 lx06-manage.run。把 lx06-pair.run 留在电脑上，两者必须来自同一份 ZIP。
    也可以用 sh ./lx06-memory-check.sh direct 单独检查直传所需余量。预检已为第二个 SSH 连接额外估留 1 MiB。实际占用要在实机上验证。
-   到语音安装阶段时改用 sh ./lx06-memory-check.sh voice。设备重启后 /tmp 会清空，需重新创建目录并上传、核对预检脚本。
+   分步安装后需要维护时，使用 /tmp/lx06-setup/。
 
 上传和运行
 
@@ -57,11 +56,13 @@ LX06 多模型语音助手 · 持久安装版 V7（预览）
    常规分步依次用 lx06-base.run、lx06-pair.run、lx06-voice.run，每步选 2。
    直传分步依次用 lx06-base.run、lx06-manage.run、lx06-voice.run，分别选 2、8、2。
 
-   scp -O -o StrictHostKeyChecking=yes lx06-multimodel-persistent-v7.run root@lx06-test:/tmp/lx06-setup/
+   以下为单文件跨重启安装。预检建议 /tmp 或分步安装时，只把命令末尾的 /data/lx06-setup/ 改成 /tmp/lx06-setup/。两处不要同时上传。
 
-6. 在音箱的交互式 SSH 终端执行以下命令。
+   scp -O -o StrictHostKeyChecking=yes lx06-multimodel-persistent-v7.run root@lx06-test:/data/lx06-setup/
 
-   cd /tmp/lx06-setup
+6. 在音箱的交互式 SSH 终端执行以下命令。按第 5 步的实际目录和文件名执行。
+
+   cd /data/lx06-setup
    chmod 600 lx06-multimodel-persistent-v7.run
    sha256sum lx06-multimodel-persistent-v7.run
 
@@ -79,7 +80,7 @@ LX06 多模型语音助手 · 持久安装版 V7（预览）
    音箱显示以 ssh -T 开头的本次上传命令。核对末尾为 < lx06-pair.run。只把 lx06-test 换成同一台音箱的 SSH 别名。在电脑的第二个终端执行这一行。临时路径每次都变，请勿复用旧命令。
    在 120 秒内完成发送。第二条连接的写入限时 90 秒。电脑端传完后，看第一个终端。只有出现 PAIR_WINDOW 才在手机上选对应设备。确认配对和网关恢复后退出。
    若出现超时、校验失败或网关状态变化，先检查手机与网关，再选 1 查状态。不要直接重绑。已保存的令牌会保留。
-   维护包保留供下次使用。确认助手退出后可移走自己上传的 lx06-manage.run。再运行 sh ./lx06-memory-check.sh voice，按结果上传 lx06-voice.run，选 2。
+   维护包保留供下次使用。确认助手退出后可移走自己上传的 lx06-manage.run。再按第 4 步预检 voice，按结果上传 lx06-voice.run，选 2。
 
 使用菜单
 
@@ -88,7 +89,7 @@ LX06 多模型语音助手 · 持久安装版 V7（预览）
      只在提示后输入对应确认词。直接回车退出，已完成的步骤保留。
      新装需要机主自己的 DeepSeek API Key 和豆包实时语音 API Key。只在显示隐藏输入提示后粘贴一行。用完清空剪贴板。密钥保存在音箱私有目录，设备管理员可读取。不要开启录屏、键盘记录或终端日志。
      在自己的开机机制中只配置一次 sh /data/lx06-voice/boot.sh 。不要另行启动 manager.sh。助手不会代改现有 SSH 脚本。
-     先试用小爱报时和豆包。验证开机恢复时退出助手，待空闲并执行 sync。电源中断可能影响小爱、米家网关、门锁远程控制和自动化。只有能够中断时才做断电测试。重新供电后 /tmp 会清空，需重新上传预检脚本并按结果选包。已验证后才确认 READY。
+     先试用小爱报时和豆包。验证开机恢复时退出助手，待空闲并执行 sync。电源中断可能影响小爱、米家网关、门锁远程控制和自动化。只有能够中断时才做断电测试。重新供电后，/data 的完整包从第 6 步继续。/tmp 会清空，重新预检后按建议上传。已验证后才确认 READY。
      用手机 Muse 的同一账号在 https://gadgets.muse.ai/settings/sdk-tokens 创建本机专用 SDK 令牌。在音箱终端隐藏输入。首次绑定还需在手机允许社区设备，确认蓝牙权限，点设备页的“＋”，只选择 PAIR_WINDOW 对应名称。核对尾号后在手机授权，网络选 Use current connection。遇换绑、付费或换网提示请停止。
      网关原先关闭时选 PAIR。网关运行时，只有确认可以短暂中断相关设备和自动化才输入 PAUSE。状态不明时停止。超时、取消或 SSH 中断后先等待约两分钟，再核对手机绑定和米家状态。不要盲目重试。
      确认 PAIR_SAVED 和 GATEWAY_UNCHANGED_OFF 或 GATEWAY_PROCESS_OK。关闭允许社区设备。确认 INSTALL 后短暂停止语音服务，请勿断电。等待 VOICE_AUTO_ENABLED 和 VOICE_STANDBY_READY。
@@ -106,8 +107,8 @@ LX06 多模型语音助手 · 持久安装版 V7（预览）
 让在场人员知情。附近的人说出完整口令就可能使用个人账号。通话会上传周围声音并可能消耗服务额度。说“小爱同学，打开 Muse”。听完问候或双音再提问。接通后可插话。绿灯常亮后安静约 15 秒应自动退出。异常时按静音键。
 菜单 2 会在确认本次安装成功后自动清理。请等到显示清理的文件大小和当前余量。
   基础包启动豆包成功后，助手删除 lx06-base.run。配对完成且网关恢复原状后，助手删除 lx06-pair.run。这两步保留预检脚本。
-  完整包或语音包确认全双工待机后，助手删除当前 .run 和同版的 lx06-memory-check.sh。其他临时包、账号、邮件授权和回退文件都会保留。
+  确认全双工待机后，/data 只清理本次完整包。/tmp 安装则清理当前完整包或语音包，以及同目录的同版 lx06-memory-check.sh。其他临时包、账号、邮件授权和回退文件都会保留。
   菜单 2 取消、失败、仅查状态或已经安装时，保留当前文件。文件被改名、替换、链接或权限不符时，助手会跳过清理。遇到中断先检查状态，不要盲目重试。
-  日后维护时，按第 5～7 步上传、校验并运行 lx06-manage.run。维护包可重复使用。确认后台任务已结束后，可移走自己上传的维护包或其他保留的临时文件。
+  日后维护时，使用 /tmp/lx06-setup/，按第 5～7 步上传、校验并运行 lx06-manage.run。维护包可重复使用。确认后台任务已结束后，可移走自己上传的维护包或其他保留的临时文件。
 请勿上传日志、密钥、配对资料或安装备份。
 完整说明及未验证项目见 https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/39

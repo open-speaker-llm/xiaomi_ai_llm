@@ -6,16 +6,29 @@ direct_fit() {
     limits direct @MANAGE@
     fits "直传配对（lx06-manage.run）"
 }
+single_fit() {
+    # 单文件跨重启安装。只给控制文件留 1 MiB 内存，把 .run 计入持久空间。
+    flash_mount || return 1
+    limits new 1024
+    min_data=$((min_data+@FULL@-1024))
+    fits "完整包暂存 /data" || return 1
+    echo "建议上传 @NAME@ 到 /data/lx06-setup/。此文件会保留到安装成功，断电后可继续。"
+}
 case "${1:-new}" in
+    single)
+        if single_fit; then exit 0; fi
+        echo "无法确认单文件跨重启安装条件。请省略 single 参数重新预检。" >&2
+        exit 1 ;;
     new)
         limits new @FULL@
         if fits 完整包; then
-            echo "建议上传 @NAME@。"
+            echo "建议上传 @NAME@ 到 /tmp/lx06-setup/。"
             exit 0
         fi
         # 对每个分步文件分别预算。只在第一步预留整套持久文件的总空间。
         enough=yes
         new_data=$min_data
+        if single_fit; then exit 0; fi
         limits base @BASE@
         min_data=$new_data
         fits 基础包 || enough=no
@@ -40,7 +53,7 @@ case "${1:-new}" in
         esac
         if fits "lx06-$1.run"; then echo "可上传 lx06-$1.run。"; exit 0; fi ;;
     direct) ;;
-    *) echo "参数可选 base、pair、direct 或 voice。全新安装请省略参数。" >&2; exit 2 ;;
+    *) echo "参数可选 single、base、pair、direct 或 voice。全新安装请省略参数。" >&2; exit 2 ;;
 esac
 case "${1:-new}" in
     pair|direct)

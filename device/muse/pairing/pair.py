@@ -12,9 +12,10 @@ sys.path.insert(0, str(HERE.parent))
 from ssh_stream import frame
 from speaker_layout import PUBLIC, installed_kit, launcher_guard
 
+WORKER = "d31491e530f844cf17e356c174fb5f63e6da0e650d932cf5516806f3348deef7"
 PINS = {
-    "radio": "f488ee04e89455155587ef7320016f4aeb13b52ba047a816526f288c619fbcbc",
-    "probe.tgz": "2b8acee4f11c725732e80cbdb05f6a1a20fdd23e91582f16a21128e9ebb38cf9",
+    "radio": "c6770512be637caad361730afc7f67c8d3312b0bbcf627c13cd522b5f0d0a8aa",
+    "probe.tgz": "3c93dbc6973131f1422dac29dab64ba96d36dae5057de52f83214044b7f49aa7",
 }
 
 
@@ -26,7 +27,7 @@ def gateway_query():
     return "set -eu\nG=/etc/init.d/mibt_mesh\n" + s[start:end] + "gateway_state\n"
 
 
-# 电脑端工具仍可独立运行。先验证归档，再直接从中解压运行库。
+# 电脑端工具仍可独立运行。先验证归档，再直接从中解压静态配对进程。
 UNPACK = r"""cat >in.tar
 [ "$(sha256sum in.tar|cut -d' ' -f1)" = "@ARCHIVE@" ] || exit 18
 tar -xf in.tar radio
@@ -55,6 +56,7 @@ def prepare(folder, allow_pause=False, layout=PUBLIC, *, unpack=UNPACK):
         raise ValueError("配对校验字段异常")
     script = layout.render(template).replace("@UNPACK@", unpack)
     script = script.replace("@ARCHIVE@", hashlib.sha256(payload).hexdigest())
+    script = script.replace("@WORKER@", WORKER)
     script = script.replace("@BOOT@", layout.boot).replace("@ROUTE@", layout.route)
     script = script.replace("@LAUNCHER@", launcher_guard(layout))
     script = script.replace("@ALLOW_PAUSE@", "yes" if allow_pause else "no")

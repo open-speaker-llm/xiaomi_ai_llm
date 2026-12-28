@@ -8,7 +8,7 @@
 
 ## 准备工具和依赖
 
-实测主机为 Apple Silicon Mac，使用 Python 3.14.4、Rust 1.96.0（含 rustfmt 和 `aarch64-unknown-linux-musl` 目标）、Zig 0.16.0、cargo-zigbuild 0.22.3、Git、uv 和系统 C 工具链。配对运行时和 SDK 测试单独使用 Python 3.12.13。运行下面的下载命令前请先安装这些工具。Rust 工具链可使用 rustup 管理。保持 cargo-zigbuild 所在目录在 PATH 中。
+实测主机为 Apple Silicon Mac，使用 Python 3.14.4、Rust 1.96.0（含 rustfmt、Clippy 和 `aarch64-unknown-linux-musl` 目标）、Zig 0.16.0、cargo-zigbuild 0.22.3、Git、uv 和系统 C 工具链。配对构建和 SDK 测试在电脑上单独使用 Python 3.12.13。音箱端只运行 C 和 Rust 配对程序。运行下面的下载命令前请先安装这些工具。Rust 工具链可使用 rustup 管理。保持 cargo-zigbuild 所在目录在 PATH 中。
 
 ```sh
 export WORK="$HOME/lx06-muse"
@@ -20,6 +20,7 @@ export MUSE_TEST_PYTHON="$WORK/py/bin/python3"
 export MUSE_SDK_DIR="$WORK/pair/sdk"
 cargo fetch --locked --manifest-path device/doubao/Cargo.toml
 cargo fetch --locked --manifest-path device/muse/Cargo.toml
+cargo fetch --locked --manifest-path device/muse/pairing/native/Cargo.toml
 uv venv --python 3.12.13 "$WORK/py"
 uv pip install --python "$MUSE_TEST_PYTHON" certifi==2026.11.20 cryptography==46.0.7 websockets==16.1.1
 ```
@@ -37,17 +38,18 @@ PATH="$WORK/py/bin:$PATH" sh device/muse/pairing/build.sh "$WORK/pair"
 python3 device/muse/pairing/test_session.py
 ```
 
-脚本下载 [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk/tree/e09d853cb949c707c443a98f8463cd83226885dc)、[BlueZ](https://github.com/bluez/bluez/tree/fc302ab6774cbf2ad20bd7a020bb0eff353863de) 和[指定版本的 Alpine ARMv7 包](pairing/stage/apk.sha256)。请查看各上游项目的许可证。此仓库不提供这些第三方组件的预编译包。
+脚本下载 [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk/tree/e09d853cb949c707c443a98f8463cd83226885dc) 和 [BlueZ](https://github.com/bluez/bluez/tree/fc302ab6774cbf2ad20bd7a020bb0eff353863de)。请查看各上游项目的许可证。仓库不包含预编译包。详情见[本机蓝牙配对](pairing/README.md)。
 
-- `radio` 是 AArch64 的蓝牙服务和私有文件写入程序。配对逻辑在限制权限的子进程中运行。为降低内存占用，使用 ARMv7 的 32 位运行库生成 `probe.tgz`，其中包括 Python 运行库、证书和 SDK 模块。
-- 回放程序只使用官方测试数据，覆盖 4 种 MTU 和网络不可用场景。正式配对使用 SDK 生成的本机随机身份和手机确认。测试数据不进入正式配对包。
-- 看到 `PAIR_PACKAGE_OK` 表示两个文件均与预期摘要一致。会话测试覆盖授权成功、取消、已有配对、广播失败、网关恢复、原本关闭以及状态不明时拒绝配对。测试不会操作蓝牙设备。
+- 两个音箱程序均为 AArch64 静态可执行文件。C 程序 `radio` 管理蓝牙、进程隔离和首次写入。Rust 程序 `pair-worker` 处理手机确认和 HTTPS 账号校验。压缩归档 `probe.tgz` 只包含后者。
+- 构建会回放 SDK 参考数据，运行 Clippy、Rust 单元测试以及模拟手机和本地 TLS 测试。模拟测试使用进程间套接字，覆盖 4 种 MTU、手机断开、拒绝授权、网络和存储异常。正式程序不启用测试功能。
+- 看到 `PAIR_PACKAGE_OK` 表示配对归档和蓝牙程序与预期摘要一致。配对会话测试另行检查取消、已有配对、网关恢复、原本关闭和状态不明等情况。
 
-若下载超时，可复用上次的 APK 缓存。使用新目录重建并同步更新 SDK 路径。每个 APK 都会重新校验。
+已有完整缓存时可离线重建。新目录只需复制上次构建中版本正确、没有本地改动的两个 Git 检出目录。保留前面的 Cargo 缓存和 Python 环境。
 
 ```sh
-MUSE_APK_CACHE="$WORK/pair/arm" PATH="$WORK/py/bin:$PATH" \
-  sh device/muse/pairing/build.sh "$WORK/pair-retry"
+mkdir "$WORK/pair-retry"
+cp -R "$WORK/pair/sdk" "$WORK/pair/bluez" "$WORK/pair-retry/"
+PATH="$WORK/py/bin:$PATH" sh device/muse/pairing/build.sh "$WORK/pair-retry" --offline
 export MUSE_SDK_DIR="$WORK/pair-retry/sdk"
 ```
 

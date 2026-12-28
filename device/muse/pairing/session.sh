@@ -101,7 +101,7 @@ finish() {
         kill "$child" 2>/dev/null || :
         wait "$child" 2>/dev/null || :
     fi
-    # 即使网关恢复失败，也不保留临时凭据和运行库。
+    # 即使网关恢复失败，也不保留临时凭据和配对程序。
     if private "$w"; then rm -rf "$w/bundle"; fi
     if restore; then
         rm -f watch
@@ -120,11 +120,14 @@ finish() {
 trap finish EXIT
 trap 'exit 17' HUP INT TERM
 @UNPACK@
-mkdir -p bundle/etc/empty bundle/state
+[ -f bundle/pair-worker ] && [ -x bundle/pair-worker ] && [ ! -L bundle/pair-worker ] &&
+    [ "$(sha256sum bundle/pair-worker | cut -d' ' -f1)" = "@WORKER@" ] || exit 18
+chmod 755 bundle/pair-worker
+mkdir -p bundle/etc bundle/state
 cp /etc/resolv.conf bundle/etc/resolv.conf
 cp "$D/sdk_token" bundle/state/
 if secret "$D/identity.json"; then cp "$D/identity.json" bundle/state/; fi
-chmod 755 bundle bundle/lib bundle/etc bundle/etc/empty
+chmod 755 bundle bundle/etc
 chmod 644 bundle/etc/resolv.conf
 chown -R 32376:32376 bundle/state
 chmod 700 bundle/state

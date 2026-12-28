@@ -16,11 +16,7 @@ static int vault_main(int fd)
     if (prctl(PR_SET_PDEATHSIG,SIGKILL)<0 || getppid()<=1) return 60;
     alarm(160);
     umask(077);
-#ifdef MUSE_MOCK
-    const char *root="test-store";
-#else
     const char *root="/data/lx06-muse";
-#endif
     int dir=open(root,O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC|O_RDONLY);
     struct stat st;
     if (dir<0 || fstat(dir,&st) || st.st_uid!=0 || (st.st_mode&077) ||
