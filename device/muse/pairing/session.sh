@@ -69,6 +69,7 @@ gateway=$(gateway_state) || { echo GATEWAY_UNKNOWN; exit 14; }
 radio_free || exit 14
 [ "$(df -k /tmp|awk 'END{print $4}')" -gt 23000 ] &&
   [ "$(awk '/MemAvailable:/{print $2}' /proc/meminfo)" -gt 34500 ] || exit 15
+installer=$PWD
 w=$(mktemp -d /tmp/muse-pair.XXXXXX)
 private "$w" || exit 16
 cd "$w"
@@ -118,13 +119,7 @@ finish() {
 }
 trap finish EXIT
 trap 'exit 17' HUP INT TERM
-cat >in.tar
-[ "$(sha256sum in.tar|cut -d' ' -f1)" = "@ARCHIVE@" ] || exit 18
-tar -xf in.tar
-rm -f in.tar
-mkdir bundle
-(umask 022; tar -xzf probe.tgz -C bundle)
-rm -f probe.tgz
+@UNPACK@
 mkdir -p bundle/etc/empty bundle/state
 cp /etc/resolv.conf bundle/etc/resolv.conf
 cp "$D/sdk_token" bundle/state/

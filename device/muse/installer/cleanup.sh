@@ -36,7 +36,7 @@ remove_unchanged() {
     removed=$((removed+$2))
 }
 cleanup_upload() {
-    # 取消、失败、只查状态、已有安装和维护操作都不产生完成标记。
+    # 取消、失败、只查状态和普通维护不产生完成标记。基础包也允许显式确认清理。
     case "$1" in full|base|pair|voice) ;; *) return 0 ;; esac
     [ -f .installed ] && [ "$(cat .installed)" = "$1" ] || return 0
     removed=0

@@ -1,5 +1,6 @@
 """在本机空目录模拟安装。只使用打包好的菜单、匿名数据和设备命令替身。"""
 import io
+import time
 import os
 from pathlib import Path
 import re
@@ -71,13 +72,24 @@ class Preflight(unittest.TestCase):
         self.assertIn("建议分步", self.probe(35000 + full - 1))
         self.assertIn("建议分步", self.probe(50000, tmp=23000 + full))
         self.assertIn("建议分步", self.probe(34501 + pair, tmp=23001 + pair))
-        self.assertIn("暂缓", self.probe(34500 + pair, code=1))
-        self.assertIn("暂缓", self.probe(50000, tmp=23000 + pair, code=1))
+        manage = cost("lx06-manage.run")
+        self.assertIn("选 8 直传", self.probe(34500 + pair))
+        self.assertIn("选 8 直传", self.probe(50000, tmp=23000 + pair))
+        self.assertIn("暂缓", self.probe(35000 + cost("lx06-base.run") - 1, code=1))
+        for stage in ("pair", "direct"):
+            self.assertIn("可上传 lx06-manage.run",
+                          self.probe(35525 + manage, tmp=23001 + manage, stage=stage))
+            self.assertIn("暂缓", self.probe(35524 + manage, stage=stage, code=1))
+            self.assertIn("暂缓", self.probe(50000, tmp=23000 + manage, stage=stage, code=1))
+            self.assertIn("暂缓", self.probe(50000, data=1023, stage=stage, code=1))
         self.assertIn("暂缓", self.probe(50000, data=1023, code=1))
         for stage, minimum in (("base", 35000), ("pair", 34501), ("voice", 26001)):
             name = f"lx06-{stage}.run"
             self.assertIn("可上传 " + name, self.probe(minimum + cost(name), stage=stage))
-            self.probe(minimum + cost(name) - 1, stage=stage, code=1)
+            if stage == "pair":
+                self.assertIn("选 8 直传", self.probe(minimum + cost(name) - 1, stage=stage))
+            else:
+                self.probe(minimum + cost(name) - 1, stage=stage, code=1)
 
     def test_unknown_resources(self):
         for value in ("", "-1", "50000x", "50000 kB\nMemAvailable: 60000"):
@@ -93,11 +105,13 @@ class Archive(unittest.TestCase):
         self.assertEqual(set(parts), {"base.tar", "keys", "voice.tar", "pair.tar", "tasks.tar"})
         self.assertEqual(path.read_bytes(), build.wrap(parts, probe_sha=build.sha((OUTPUT / build.PROBE).read_bytes())))
         self.assertLess(size, 13 * 1024 * 1024)
-        self.assertLess(len(parts["tasks.tar"]), 256 * 1024)
+        self.assertLess(len(parts["tasks.tar"]), 384 * 1024)
         tasks = unpack(parts["tasks.tar"])
-        self.assertEqual(tasks["input"][18:20], b"\xb7\x00")
+        self.assertTrue({"input", "stream"}.issubset(tasks))
         for name, data in tasks.items():
-            if name != "input":
+            if name in ("input", "stream"):
+                self.assertEqual(data[18:20], b"\xb7\x00")
+            else:
                 self.assertEqual(build.shell(data), data)
         self.assertEqual(set(unpack(parts["pair.tar"])), {"radio", "probe.tgz"})
         self.assertEqual(set(unpack(parts["voice.tar"])), {"boot.before", "boot.voice", "voice.sh", "voice.tar.xz"})
@@ -111,7 +125,10 @@ class Archive(unittest.TestCase):
                                ("voice", ["keys", "voice.tar"]), ("manage", [])):
             small, _, subset = package(profile)
             self.assertEqual(subset, {k: parts[k] for k in ["tasks.tar", *names]})
-            self.assertEqual(small.read_bytes(), build.wrap(subset, profile, probe_sha=build.sha((OUTPUT / build.PROBE).read_bytes())))
+            direct = (build.direct_args((OUTPUT / "lx06-pair.run").read_bytes(), parts["pair.tar"])
+                      if profile == "manage" else "")
+            self.assertEqual(small.read_bytes(), build.wrap(
+                subset, profile, probe_sha=build.sha((OUTPUT / build.PROBE).read_bytes()), direct=direct))
 
     def test_device_inventory_and_key_writes(self):
         # 回放打包后的检查与写入逻辑。重映射持久目录，原厂程序和服务均由替身应答。
@@ -194,7 +211,7 @@ sh() {
         last = header.index('work=$(mktemp')
         header = header[:first] + header[last:].replace("/tmp/lx06-setup", "./lx06-setup")
         header = header[:header.index(". ./cleanup.sh")] + """
-test -x ./input && test -s ./assistant.sh && test ! -e pair.tar && echo ONLY_TASKS
+test -x ./input && test -x ./stream && test -s ./assistant.sh && test ! -e pair.tar && echo ONLY_TASKS
 cd ..
 exit 0
 """
@@ -206,6 +223,112 @@ exit 0
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn(b"ONLY_TASKS", r.stdout)
             self.assertEqual(list(Path(d).iterdir()), [f])
+
+
+def direct_parameters():
+    path, size, _ = package("manage")
+    header = path.read_bytes()[:-size].decode()
+    params = re.search(r'manage (\d{8} \d{8} [a-f0-9]{64}) 7<&-', header)
+    return params.group(1).split()
+
+
+class Stream(unittest.TestCase):
+    """本机编译同一接收器。只在临时目录解压，绝不执行包内广播程序或 SSH。"""
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.tools = Path(temp.name).resolve()
+        path, _, parts = package("pair")
+        cls.raw = path.read_bytes()
+        cls.payload = parts["pair.tar"]
+        cls.files = unpack(cls.payload)
+        build.build_stream(cls.tools, cls.payload, native=True)
+        session = unpack(package("manage")[2]["tasks.tar"])["pair-off.sh"].decode()
+        start = session.index("# 接收器内置")
+        end = session.index("mkdir -p bundle/etc/empty")
+        cls.script = session[start:end]
+        if not end < session.index('cp "$D/sdk_token"') < session.index('"$G" stop'):
+            raise AssertionError("传输及网关操作顺序异常")
+        if "in.tar" in session or "probe.tgz" in session:
+            raise AssertionError("出现临时归档")
+
+    def test_blocks_and_end(self):
+        with tempfile.TemporaryDirectory() as d:
+            for src, args, code in ((self.payload, [], 0), (self.payload[:-1], [], 18),
+                                    (self.payload + b"x", [], 18),
+                                    (self.raw[:-1], direct_parameters(), 18),
+                                    (self.raw + b"x", direct_parameters(), 18),
+                                    (self.raw, ["70000", "0", "0" * 64], 18),
+                                    (b"!" + self.payload[1:], [], 18)):
+                cmd = ["sh", "-c", 'exec "$@" 3>radio', "check", str(self.tools / "stream"), *args]
+                r = subprocess.run(cmd, cwd=d, input=src, capture_output=True, timeout=8)
+                self.assertEqual(r.returncode, code, r.stderr)
+                if not code:
+                    self.assertEqual(Path(d, "radio").read_bytes(), self.files["radio"])
+                    self.assertEqual(r.stdout, self.files["probe.tgz"])
+                elif src.startswith(b"!"):
+                    self.assertFalse(Path(d, "radio").stat().st_size or r.stdout)
+
+    def unpack_stream(self, direct, *, damage=False, changed=False, cancel=False):
+        with tempfile.TemporaryDirectory() as d:
+            work = Path(d)
+            shell = r"""
+set -eu
+umask 077
+idle() { :; }
+radio_free() { :; }
+gateway_state() { echo "$after"; }
+gateway=disabled
+w=/tmp/muse-pair.abc123
+sha256sum() { shasum -a 256 "$@"; }
+timeout() {
+    [ "$1:$2" = -t:120 ] && [ "$cancel" = no ] || return 1
+    shift 2
+    "$@"
+}
+"""
+            args = direct_parameters() if direct else []
+            cmd = ["sh", "-c", shell + self.script + "\necho ACCEPTED", "check", *args]
+            env = dict(installer=str(self.tools), PATH="/bin:/usr/bin:/sbin:/usr/sbin",
+                       after="active" if changed else "disabled", cancel="yes" if cancel else "no")
+            with subprocess.Popen(cmd, cwd=d, env=env, stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+                if direct and not cancel:
+                    # 原样回放上传命令的 dd 部分。管道由接收器创建，不连接任何设备。
+                    pipe = work / "upload"
+                    for _ in range(500):
+                        if pipe.is_fifo() or proc.poll() is not None:
+                            break
+                        time.sleep(0.01)
+                    self.assertTrue(pipe.is_fifo())
+                    self.assertEqual(pipe.stat().st_mode & 0o777, 0o600)
+                    data = self.raw[:-1] + b"!" if damage else self.raw
+                    subprocess.run(["dd", "of=upload", "bs=65536"], cwd=d, input=data,
+                                   capture_output=True, timeout=10, check=True)
+                out, err = proc.communicate(b"" if direct else self.payload, timeout=12)
+            self.assertEqual(proc.returncode, 18 if damage or cancel else 20 if changed else 0, err)
+            self.assertEqual(b"ACCEPTED" in out, proc.returncode == 0)
+            if direct:
+                self.assertIn(b"test -p upload && timeout -t 90 dd of=upload bs=65536", err)
+            if proc.returncode == 0:
+                self.assertEqual({p.name for p in work.iterdir()}, {"bundle", "radio"})
+                self.assertEqual((work / "radio").read_bytes(), self.files["radio"])
+                self.assertEqual((work / "radio").stat().st_mode & 0o777, 0o700)
+                with tarfile.open(mode="r:gz", fileobj=io.BytesIO(self.files["probe.tgz"])) as tar:
+                    for item in tar:
+                        if item.isfile():
+                            self.assertEqual((work / "bundle" / item.name).read_bytes(),
+                                             tar.extractfile(item).read())
+
+    def test_local_and_fifo(self):
+        self.unpack_stream(False)
+        self.unpack_stream(True)
+
+    def test_late_corruption_timeout_and_gateway_change(self):
+        self.unpack_stream(True, damage=True)
+        self.unpack_stream(True, cancel=True)
+        self.unpack_stream(True, changed=True)
 
 
 MOCK = r"""
@@ -232,7 +355,11 @@ case "$op" in
     if [ "$fail" = changed ] && grep -q BOUND state; then echo unknown; else echo "$gateway"; fi ;;
   sdk-save) take 5; save BASE NONE NONE TOKEN READY ;;
   pair-off|pair-pause)
-    take "$pair_bytes"
+    case "$#" in
+        1) take "$pair_bytes" ;;
+        4) [ "${#1}:${#2}:${#3}" = 8:8:64 ] && take 0 || exit 65 ;;
+        *) exit 66 ;;
+    esac
     if [ "$fail" = dip ]; then
         echo 'MemAvailable: 18000 kB' > meminfo
         sleep 2
@@ -293,7 +420,8 @@ class Flow(DeviceFixture):
         (self.d / "meminfo").write_text(f"MemAvailable: {mem} kB\n")
         env = dict(self.sizes, PATH="/bin:/usr/bin:/sbin:/usr/sbin", gateway=gateway, fail=fail,
                    test_tmp=str(tmp), test_data=str(data))
-        result = subprocess.run(["sh", "./assistant.sh", str(path), str(size), profile],
+        extra = direct_parameters() if profile == "manage" else []
+        result = subprocess.run(["sh", "./assistant.sh", str(path), str(size), profile, *extra],
                                 cwd=self.d, input=answers + "\n", text=True,
                                 env=env, capture_output=True, timeout=15)
         self.assertEqual(result.returncode == 0, success, (result.stderr, result.stdout[-300:]))
@@ -359,6 +487,37 @@ class Flow(DeviceFixture):
         self.run_menu("2\nREADY\nINSTALL", profile="voice")
         self.assertTrue(self.state.read_text().startswith("VOICE "))
         self.assertNotIn("pair-", self.run_menu("1", profile="manage"))
+
+    def test_direct_pairing(self):
+        self.state.write_text("BASE NONE NONE EMPTY READY\n")
+        self.assertNotIn("sdk-", self.run_menu("8\nREADY\nSDK", False, profile="manage", mem=35524))
+        self.assertNotIn("sdk-", self.run_menu("8\nREADY\nSDK", False, profile="pair"))
+        calls = self.run_menu("8\nREADY\nSDK\nPAIR", profile="manage", mem=35525, tmp=23001)
+        self.assertRegex(calls, r"pair-off \d{8} \d{8} [a-f0-9]{64}\n")
+        self.assertNotIn("voice-", calls)
+        self.assertIn("直传配对完成", self.output)
+        self.assertFalse((self.d / ".installed").exists())
+        self.assertNotIn("pair-", self.run_menu("8", False, profile="manage"))
+        self.run_menu("2\nREADY\nINSTALL", profile="voice")
+        self.assertTrue(self.state.read_text().startswith("VOICE "))
+
+    def test_direct_gateway_checks(self):
+        for gateway, word, fail, ok, action in (
+            ("unknown", "PAIR", "", False, None),
+            ("disabled", "PAIR", "drop", False, None),
+            ("active", "PAIR", "", True, None),
+            ("active", "PAUSE", "pair-pause", False, "pair-pause"),
+            ("disabled", "PAIR", "changed", False, "pair-off"),
+            ("active", "PAUSE", "", True, "pair-pause"),
+        ):
+            self.state.write_text("BASE NONE NONE TOKEN READY\n")
+            calls = self.run_menu("8\nREADY\n" + word, ok, profile="manage", gateway=gateway, fail=fail)
+            if action:
+                self.assertIn(action, calls)
+            else:
+                self.assertNotIn("pair-", calls)
+            self.assertNotIn("voice-", calls)
+            self.assertFalse((self.d / ".installed").exists())
 
     def test_confirmation_and_reject(self):
         self.assertEqual(self.run_menu(""), "")
@@ -433,6 +592,21 @@ cleanup_upload """)
         self.assertEqual(self.other.read_bytes(), b"untouched")
         self.assertFalse(list(self.d.glob("lx06-setup.??????")))
         return output
+
+    def test_manual_base_cleanup(self):
+        self.install("base", "9\nCLEAN", success=False)
+        self.state.write_text("BASE NONE NONE EMPTY START\n")
+        self.install("base", "9\nCLEAN", success=False)
+        self.state.write_text("BASE NONE NONE EMPTY READY\n")
+        self.install("base", "2")
+        self.install("base", "9\n")
+        self.install("manage", "9\nCLEAN", success=False)
+        self.install("base", "9\nCLEAN", fail="edit")
+        self.install("base", "9\nCLEAN", removed=True)
+        self.assertTrue(self.probe.exists())
+        self.install("manage", "8\nREADY\nSDK\nPAIR")
+        self.assertTrue(self.probe.exists())
+        self.assertTrue(self.state.read_text().startswith("BASE NONE NONE BOUND"))
 
     def test_complete(self):
         amount = (OUTPUT / build.PROBE).stat().st_size

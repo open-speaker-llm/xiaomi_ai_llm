@@ -26,7 +26,16 @@ def gateway_query():
     return "set -eu\nG=/etc/init.d/mibt_mesh\n" + s[start:end] + "gateway_state\n"
 
 
-def prepare(folder, allow_pause=False, layout=PUBLIC):
+# 电脑端工具仍可独立运行。先验证归档，再直接从中解压运行库。
+UNPACK = r"""cat >in.tar
+[ "$(sha256sum in.tar|cut -d' ' -f1)" = "@ARCHIVE@" ] || exit 18
+tar -xf in.tar radio
+mkdir bundle
+tar -xOf in.tar probe.tgz | (umask 022; tar -xzf - -C bundle)
+rm -f in.tar"""
+
+
+def prepare(folder, allow_pause=False, layout=PUBLIC, *, unpack=UNPACK):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as archive:
         for name, digest in PINS.items():
@@ -42,9 +51,10 @@ def prepare(folder, allow_pause=False, layout=PUBLIC):
             archive.addfile(entry, io.BytesIO(data))
     payload = buf.getvalue()
     template = (HERE / "session.sh").read_text()
-    if template.count("@ARCHIVE@") != 1:
+    if template.count("@UNPACK@") != 1 or unpack.count("@ARCHIVE@") != 1:
         raise ValueError("配对校验字段异常")
-    script = layout.render(template).replace("@ARCHIVE@", hashlib.sha256(payload).hexdigest())
+    script = layout.render(template).replace("@UNPACK@", unpack)
+    script = script.replace("@ARCHIVE@", hashlib.sha256(payload).hexdigest())
     script = script.replace("@BOOT@", layout.boot).replace("@ROUTE@", layout.route)
     script = script.replace("@LAUNCHER@", launcher_guard(layout))
     script = script.replace("@ALLOW_PAUSE@", "yes" if allow_pause else "no")

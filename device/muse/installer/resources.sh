@@ -23,6 +23,8 @@ limits() {
         base)    min_ram=35000 min_tmp=12001 min_data=@BASE_DATA@ ;;
         start)   min_ram=35000 min_tmp=12001 min_data=1024 ;;
         pair)    min_ram=34501 min_tmp=23001 min_data=1024 ;;
+        # 直传在配对门槛之外为第二条 SSH 连接估留 1 MiB。传输结束后再开广播。
+        direct)  min_ram=35525 min_tmp=23001 min_data=1024 ;;
         voice)   min_ram=26001 min_tmp=12001 min_data=@VOICE_DATA@ ;;
         staged)  min_ram=26001 min_tmp=12001 min_data=0 ;;
         *) return 1 ;;

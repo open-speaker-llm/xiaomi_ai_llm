@@ -40,7 +40,7 @@ def archive(parts):
                 raise ValueError("不支持的文件名")
             entry = tarfile.TarInfo(name)
             entry.size = len(data)
-            entry.mode = 0o700 if name == "input" else 0o600
+            entry.mode = 0o700 if name in ("input", "stream") else 0o600
             tar.addfile(entry, io.BytesIO(data))
     return output.getvalue()
 
@@ -61,6 +61,39 @@ def build_input(temp):
     data = output.read_bytes()
     if data[:6] != b"\x7fELF\x02\x01" or data[18:20] != b"\xb7\x00":
         raise ValueError("输入助手的架构不符")
+    return data
+
+
+def build_stream(temp, payload, *, native=False):
+    """把已固定的归档布局和块摘要编入接收器。native 仅用于离线测试。"""
+    block = 65536
+
+    def literal(digest):
+        return "{" + ",".join(map(str, digest)) + "}"
+
+    layout = [f"pub const block = {block};", f"pub const total = {len(payload)};"]
+    with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as tar:
+        if tar.getnames() != list(pair.PINS):
+            raise ValueError("配对归档布局错误")
+        for entry in tar.getmembers():
+            if not entry.isfile() or sha(tar.extractfile(entry).read()) != pair.PINS[entry.name]:
+                raise ValueError("配对归档内容错误")
+            field = entry.name.split(".")[0]
+            layout += [f"pub const {field} = {entry.offset_data};",
+                       f"pub const {field}_size = {entry.size};"]
+    layout += ["pub const digest = [32]u8" + literal(hashlib.sha256(payload).digest()) + ";",
+               "pub const hashes = [_][32]u8{"]
+    for pos in range(0, len(payload), block):
+        layout.append("." + literal(hashlib.sha256(payload[pos:pos + block]).digest()) + ",")
+    layout.append("};")
+    (temp / "layout.zig").write_text("\n".join(layout))
+    (temp / "stream.zig").write_bytes((HERE / "stream.zig").read_bytes())
+    target = [] if native else ["-target", "aarch64-linux-musl", "-static"]
+    subprocess.run(["zig", "build-exe", "stream.zig", "-lc", "-O", "ReleaseSmall", "-fstrip",
+                    "-femit-bin=stream", *target], cwd=temp, check=True)
+    data = (temp / "stream").read_bytes()
+    if not native and (data[:6] != b"\x7fELF\x02\x01" or data[18:20] != b"\xb7\x00"):
+        raise ValueError("配对接收器的架构不符")
     return data
 
 
@@ -108,8 +141,9 @@ def contents(inputs, doubao, folder, prompt):
         "uninstall-check": kit.uninstall_check(kit.PUBLIC),
         "uninstall": kit.uninstall_command(files, kit.PUBLIC),
     }
+    receiver = (HERE / "receive.sh").read_text().replace("@RADIO@", pair.PINS["radio"])
     for mode in ("off", "pause"):
-        cmd, data = pair.prepare(folder / "pairing", mode == "pause", kit.PUBLIC)
+        cmd, data = pair.prepare(folder / "pairing", mode == "pause", kit.PUBLIC, unpack=receiver)
         if payload.setdefault("pair.tar", data) != data:
             raise ValueError("配对程序不一致")
         scripts["pair-" + mode] = cmd
@@ -123,6 +157,7 @@ def contents(inputs, doubao, folder, prompt):
     scripts["resources"] = resources(payload)
     tasks = {name + ".sh": shell(code) for name, code in scripts.items()}
     tasks["input"] = prompt
+    tasks["stream"] = build_stream(folder.parent, payload["pair.tar"])
     payload["tasks.tar"] = archive(tasks)
     return payload
 
@@ -135,11 +170,25 @@ def filename(profile):
     raise ValueError("不支持的安装阶段")
 
 
-def wrap(parts, profile="full", *, probe_sha):
+def direct_args(package, payload):
+    # 只有管理包接收同一批构建的配对包。跳过外层头和尾，整个文件仍需校验。
+    prefix = package.index(payload)
+    suffix = len(package) - prefix - len(payload)
+    if not (0 < prefix <= 65536 and 0 < suffix <= 1048576):
+        raise ValueError("直传包布局错误")
+    return f"{prefix:08d} {suffix:08d} {sha(package)}"
+
+
+def wrap(parts, profile="full", *, probe_sha, direct=""):
     body = archive(parts)
     header = (HERE / "header.sh").read_text().replace("@LENGTH@", str(len(body)))
     header = header.replace("@PROFILE@", profile).replace("@FILENAME@", filename(profile))
-    header = header.replace("@PROBE_SHA@", probe_sha)
+    if profile == "manage":
+        if not re.fullmatch(r"[0-9]{8} [0-9]{8} [a-f0-9]{64}", direct):
+            raise ValueError("缺少配对包的直传参数")
+    elif direct:
+        raise ValueError("只有管理包能接收直传参数")
+    header = header.replace("@PROBE_SHA@", probe_sha).replace("@DIRECT@", direct)
     header = header.replace("@DIGEST@", sha(body)).replace("@TASK_SHA@", sha(parts["tasks.tar"]))
     size = len(header.encode()) - len("@TOTAL@") + 12 + len(body)
     data = shell(header.replace("@TOTAL@", f"{size:12d}")) + body
@@ -151,7 +200,7 @@ def wrap(parts, profile="full", *, probe_sha):
 def preflight(parts, packages):
     # 按实际文件向上取整到 4 KiB，再预留 1 MiB 展开控制文件。
     script = (HERE / "preflight.sh").read_text().replace("@NAME@", NAME)
-    for profile in ("full", "base", "pair", "voice"):
+    for profile in ("full", "base", "pair", "voice", "manage"):
         name = filename(profile)
         overhead = (len(packages[name]) + 4095) // 4096 * 4 + 1024
         script = script.replace("@" + profile.upper() + "@", str(overhead))
@@ -170,11 +219,17 @@ def build(inputs, doubao, work, pairing):
                                ("voice", ["keys", "voice.tar"]), ("manage", [])):
             profiles[profile] = {k: parts[k] for k in ["tasks.tar", *files]}
         # 预检脚本依赖各包的长度。先按固定宽度预留摘要，再写入同版预检脚本的 SHA-256。
-        packages = {filename(p): wrap(files, p, probe_sha="0" * 64) for p, files in profiles.items()}
+        placeholder = "00000000 00000000 " + "0" * 64
+        packages = {filename(p): wrap(files, p, probe_sha="0" * 64,
+                                      direct=placeholder if p == "manage" else "")
+                    for p, files in profiles.items()}
         probe = preflight(parts, packages)
+        pair_package = wrap(profiles["pair"], "pair", probe_sha=sha(probe))
+        args = direct_args(pair_package, parts["pair.tar"])
         for profile, files in profiles.items():
             name = filename(profile)
-            data = wrap(files, profile, probe_sha=sha(probe))
+            data = pair_package if profile == "pair" else wrap(
+                files, profile, probe_sha=sha(probe), direct=args if profile == "manage" else "")
             if len(data) != len(packages[name]):
                 raise ValueError("预检脚本中的安装包长度失效")
             yield name, data

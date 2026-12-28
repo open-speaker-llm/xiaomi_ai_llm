@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -44,6 +45,17 @@ def git_source(repo, commit, names):
 
 def notices(pairing, xz):
     yield from bundle_trial.materials(xz)
+    # Zig 0.16.0 的独立发行包与系统包目录结构不同。只随附已核对的两份许可。
+    zig = Path(os.environ.get("ZIG_ROOT") or Path(shutil.which("zig")).resolve().parent)
+    if not (zig / "LICENSE").is_file() and zig.name == "bin":
+        zig = zig.parent
+    lib = zig / "lib"
+    if (lib / "zig").is_dir():
+        lib = lib / "zig"
+    yield "licenses/zig/LICENSE", verified(
+        zig / "LICENSE", "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177")
+    yield "licenses/musl/COPYRIGHT", verified(
+        lib / "libc/musl/COPYRIGHT", "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af")
     for project in ("muse", "doubao"):
         meta = json.loads(subprocess.check_output(
             ["cargo", "metadata", "--format-version", "1", "--locked", "--offline",
@@ -73,9 +85,10 @@ def notices(pairing, xz):
                  "probe.c", "probe.py", "replay.py", "vault.h", "watch.c"):
         yield "source/stage/" + name, read(stage / name)
     for name in ("assistant.sh", "header.sh", "cleanup.sh", "device.sh", "resources.sh", "preflight.sh",
-                 "input.c", "build.py", "release.py"):
+                 "input.c", "stream.zig", "receive.sh", "build.py", "release.py"):
         yield "source/installer/" + name, read(HERE / name)
-    yield "source/pairing/build.sh", read(stage.parent / "build.sh")
+    for name in ("build.sh", "pair.py", "session.sh"):
+        yield "source/pairing/" + name, read(stage.parent / name)
     yield "source/build_public_runtime.sh", read(ROOT / "tools/lx06-route/build_public_runtime.sh")
     rows = []
     for line in (stage / "apk.sha256").read_text().splitlines():

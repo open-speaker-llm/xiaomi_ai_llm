@@ -86,7 +86,7 @@ print(x if type(x) == str else json.dumps(x))' "$2"
                 result = subprocess.run(["sh", "-c", cmd], cwd=temp, capture_output=True, text=True,
                                         env={"PATH": "/usr/bin:/bin", "python": sys.executable, "daemon": daemon})
                 self.assertEqual(result.returncode, code, result.stderr)
-        self.assertLess(SOURCE.index("gateway=$(gateway_state)"), SOURCE.index("cat >in.tar"))
+        self.assertLess(SOURCE.index("gateway=$(gateway_state)"), SOURCE.index("@UNPACK@"))
 
     def test_already_bound(self):
         idle = SOURCE[SOURCE.index("idle() {"):SOURCE.index("radio_free() {")]
@@ -97,7 +97,7 @@ print(x if type(x) == str else json.dumps(x))' "$2"
         self.assertLess(SOURCE.index("&& idle || exit 11"), SOURCE.index('"$G" stop'))
 
     def test_restore(self):
-        cleanup = SOURCE[SOURCE.index("restore() {"):SOURCE.index("cat >in.tar")]
+        cleanup = SOURCE[SOURCE.index("restore() {"):SOURCE.index("@UNPACK@")]
         # 工作目录由 TemporaryDirectory 清理。用同步回放测试主恢复路径。
         cleanup = cleanup.replace("cd /", ":").replace('rm -rf "$w"', ":")
         body = SOURCE[SOURCE.index("./radio </dev/null"):].replace("-lt 18", "-lt 100")

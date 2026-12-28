@@ -5,6 +5,8 @@ set -f
 run=$1
 size=$2
 profile=$3
+skip=${4:-} tail_bytes=${5:-} digest=${6:-}
+pair_limit=pair
 die() { printf '\n%s\n' "$1" >&2; exit 1; }
 confirm() {
     printf '\n%s\n输入 %s 确认，直接回车退出。' "$1" "$2"
@@ -13,17 +15,21 @@ confirm() {
 }
 part() { tail -c "$size" "$run" | tar -xOf - "$1"; }
 need_part() {
+    if [ "$option:$profile:$1" = 8:manage:pair ]; then return 0; fi
     case "$profile:$1" in
         full:*|base:base|pair:pair|voice:voice) return 0 ;;
     esac
-    echo "当前包不适用于下一步。请退出并移走本次上传的临时包，预检后用 lx06-$1.run 继续。"
+    if [ "$profile:$1" = base:pair ]; then
+        echo "豆包已经就绪。清理当前基础包可重新运行并选 9。"
+    fi
+    echo "当前包不适用于下一步。退出后请先确认上一步临时包已清理，执行 sh ./lx06-memory-check.sh $1，按结果继续。"
     exit 0
 }
-# 只有本次确实完成的安装阶段才向外层入口报告。返回码 0 也可能是取消或仅查状态。
+# 只有本次确实完成的安装阶段或明确确认的基础包清理才向外层入口报告。返回码 0 也可能是取消或仅查状态。
 installed() {
     printf '%s\n' "$profile" > .installed || echo "无法记录完成状态，安装包将保留。" >&2
     if [ "$#" = 1 ]; then
-        echo "本阶段已完成。退出后执行 sh ./lx06-memory-check.sh $1，预检通过后上传 lx06-$1.run，选 2 继续。"
+        echo "本阶段已完成。退出后执行 sh ./lx06-memory-check.sh $1，按预检结果上传对应文件并选择菜单。"
     fi
     echo "请清空剪贴板。"
     exit 0
@@ -36,9 +42,12 @@ check_space() {
     if [ "$profile" = full ] && [ "$data_free" -ge "$min_data" ]; then
         die "余量不足。请退出并移走临时完整包，用 lx06-memory-check.sh 重新评估分步安装。"
     fi
+    if [ "$profile:$1" = pair:pair ]; then
+        die "余量不足。退出后移走本次上传的配对包，执行 sh ./lx06-memory-check.sh direct 评估直传。"
+    fi
     die "余量不足，已停止。请检查内存和存储空间。勿停用原厂服务或删除现有程序。"
 }
-# 仅选 2 时统计。子进程的标准输入来自 /dev/null，退出时只显示采样次数和最低值。
+# 仅选 2 或 8 时统计。子进程的标准输入来自 /dev/null，退出时只显示采样次数和最低值。
 watch_memory() {
     trap '' HUP INT TERM
     count=0 low=
@@ -151,10 +160,10 @@ base_setup() {
     echo "请在你已有的开机机制中仅配置一次下列命令，等 /data 挂载后由 root 执行。"
     echo "    sh /data/lx06-voice/boot.sh"
     echo "保留原 SSH 维护方式，勿并行启动 manager.sh。没有可用开机机制请在此退出。"
-    confirm "请先验证小爱、豆包和开机恢复。已验证才继续。需重启测试时请先退出，重上电后重新上传并选 2。" READY
+    confirm "请先验证小爱、豆包和开机恢复。已验证才继续。需重启测试时请先退出，重上电后重新预检并选择对应菜单。" READY
 }
 bind() {
-    if [ "$account" != BOUND ]; then check_space pair 蓝牙配对; fi
+    if [ "$account" != BOUND ]; then check_space "$pair_limit" 蓝牙配对; fi
     if [ "$account" = EMPTY ]; then
         sh ./sdk-check.sh || die "设备状态不允许写入令牌。"
         confirm "在手机同一账号创建本机专用令牌 https://gadgets.muse.ai/settings/sdk-tokens 。令牌保存在音箱，管理员可能读取。" SDK
@@ -162,6 +171,9 @@ bind() {
         inspect
     fi
     if [ "$account" = TOKEN ]; then
+        if [ "$option" = 8 ]; then
+            echo "请在电脑另开终端，进入同一份解压目录。确认网关操作后，按屏幕上的命令发送 lx06-pair.run。收到文件并校验通过后才会开启配对。"
+        fi
         gateway=$(sh ./gateway.sh) || die "无法确认米家网关状态，未广播。"
         echo "请在可信环境下打开手机 Muse 的「允许社区设备」，断开蓝牙音频。"
         echo "广播开始后只选 PAIR_WINDOW 显示的名称，核对尾号。确认配对，网络选 Use current connection。"
@@ -174,17 +186,27 @@ bind() {
                 mode=pause ;;
             *) die "网关状态未知，已停止。" ;;
         esac
-        check_space pair 蓝牙配对
-        part pair.tar | sh "./pair-$mode.sh" ||
-            die "未确认配对或网关恢复。请先检查手机及米家状态，切勿直接重绑。"
+        check_space "$pair_limit" 蓝牙配对
+        if [ "$option" = 8 ]; then
+            sh "./pair-$mode.sh" "$skip" "$tail_bytes" "$digest" </dev/null
+        else
+            part pair.tar | sh "./pair-$mode.sh"
+        fi || die "未确认配对或网关恢复。请先检查手机及米家状态，切勿直接重绑。"
         echo "请关闭允许社区设备，确认手机已添加、米家网关和相关设备恢复原状。"
         inspect
         [ "$account" = BOUND ] && [ "$entry" = BASE ] && [ "$need" = READY ] &&
             restored=$(sh ./gateway.sh) && [ "$restored" = "$gateway" ] ||
             die "未能复核绑定、豆包服务或网关状态。请先检查，不要重新配对。"
         if [ "$profile" = pair ]; then installed voice; fi
+        if [ "$option" = 8 ]; then
+            echo "直传配对完成。维护包已保留。请清空剪贴板。退出后执行 sh ./lx06-memory-check.sh voice，按结果上传 lx06-voice.run，选 2。"
+            exit 0
+        fi
     fi
     [ "$account" = BOUND ] || die "未确认配对记录。"
+}
+ready_base() {
+    [ "$entry:$stage:$need" = BASE:NONE:READY ] || die "请先确认豆包基础安装已完成且没有待处理的语音包。"
 }
 install_voice() {
     if [ "$entry" = VOICE ]; then echo "已安装，无需覆盖。"; return; fi
@@ -244,15 +266,38 @@ echo "1  检查状态                 2  首次安装或继续安装"
 echo "3  配置邮件唤醒（可选）     4  清除邮件授权"
 echo "5  回退至豆包和四键待机     6  卸载 Muse，保留配对"
 echo "7  恢复中断的切换           0  退出"
+case "$profile" in
+    manage) echo "8  用电脑直传配对包（需另开一个终端）" ;;
+    base) echo "9  豆包已就绪，清理本次上传的基础包" ;;
+esac
 printf '请选择，直接回车退出。'
 IFS= read -r option || exit 1
-case "$option" in 0|'') exit 0 ;; [1-7]) ;; *) die "未识别的选项，未执行操作。" ;; esac
+case "$option" in
+    0|'') exit 0 ;;
+    [1-7]) ;;
+    8) [ "$profile" = manage ] || die "直传请使用维护包。" ;;
+    9) [ "$profile" = base ] || die "清理请使用基础包。" ;;
+    *) die "未识别的选项，未执行操作。" ;;
+esac
 inspect
 # 服务中断时，恢复命令须能独立于运行状态检查执行。
 if [ "$option" != 7 ]; then status; fi
 case "$option" in
     1) resources; exit 0 ;;
-    2)
+    9)
+        ready_base
+        confirm "只删除本次运行的标准 lx06-base.run，保留预检脚本和已安装的程序。" CLEAN
+        inspect
+        ready_base
+        installed pair ;;
+    2|8)
+        if [ "$option" = 8 ]; then
+            ready_base
+            case "$account" in EMPTY|TOKEN) ;; *) die "已绑定或状态未知，禁止直传。" ;; esac
+            [ -x ./stream ] && [ -n "$skip" ] && [ -n "$tail_bytes" ] &&
+                [ "${#digest}" = 64 ] || die "缺少直传信息，请核对同版维护包。"
+            pair_limit=direct
+        fi
         watch_memory "$$" </dev/null &
         watcher=$!
         trap stop_watch EXIT
