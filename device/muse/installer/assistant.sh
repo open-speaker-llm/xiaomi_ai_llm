@@ -1,0 +1,227 @@
+# 仅由校验过安装包的入口在私有临时目录调用。所有命令都在音箱本机执行。
+set +x
+set -eu
+set -f
+run=$1
+size=$2
+profile=$3
+die() { printf '\n%s\n' "$1" >&2; exit 1; }
+confirm() {
+    printf '\n%s\n输入 %s 确认，直接回车退出。' "$1" "$2"
+    IFS= read -r answer || exit 1
+    [ "$answer" = "$2" ] || { echo "已取消这一步。之前完成的步骤保留。"; exit 0; }
+}
+part() { tail -c "$size" "$run" | tar -xOf - "$1"; }
+need_part() {
+    case "$profile:$1" in
+        full:*|base:base|pair:pair|voice:voice) return 0 ;;
+    esac
+    echo "本阶段结束。请先退出并移走当前临时安装包，再上传 lx06-$1.run，启动后选 2 继续。"
+    exit 0
+}
+memory() {
+    awk -v min="$1" '/^MemAvailable:/{ok=$2>=min} END{exit !ok}' /proc/meminfo ||
+        die "可用内存不足，未启动这一步。请退出并改用分步包，勿手动关闭原厂服务。"
+}
+inspect() {
+    state=$(sh ./device.sh inspect) || die "无法确认型号、原厂文件、剩余空间或公开版状态。旧版请用原工具维护。"
+    set -- $state
+    [ "$#" = 5 ] || die "无法确认音箱状态。"
+    entry=$1 stage=$2 key=$3 account=$4 need=$5
+}
+status() {
+    case "$entry" in
+        NEW) echo "原厂文件检查通过。尚未安装公开持久版。" ;;
+        BASE)
+            echo "开机入口为豆包。"
+            case "$need" in
+                DEEPSEEK) echo "下一步需要 DeepSeek 密钥。" ;;
+                DOUBAO) echo "下一步需要豆包实时语音密钥。" ;;
+                START) echo "语音服务尚未就绪。若刚启动，请稍后再检查。" ;;
+                READY) echo "豆包持久版已就绪。" ;;
+                *) die "密钥或服务状态不明。" ;;
+            esac ;;
+        KEYS) echo "开机入口为豆包和 Muse 四键待机。" ;;
+        VOICE) echo "开机入口为 Muse 全双工语音和豆包。" ;;
+        *) die "未识别的开机入口。" ;;
+    esac
+    case "$account" in
+        EMPTY) echo "尚未写入 Muse 令牌。" ;;
+        TOKEN) echo "已有令牌，尚未确认手机绑定。" ;;
+        BOUND) echo "已有绑定记录，保留原账号。" ;;
+    esac
+    if [ "$entry" != BASE ] && [ "$stage" = STAGED ]; then
+        sh ./voice-status.sh || die "运行状态未确认。请勿重复安装或断电。"
+    elif [ "$entry" = KEYS ]; then
+        sh ./keys-status.sh || die "四键程序未就绪。"
+    fi
+}
+change() {
+    echo "正在切换语音服务，最多等待约两分钟。请勿断电。"
+    job=$(sh "./voice-$1.sh") || die "切换请求被拒绝，请确认音箱空闲。"
+    echo "$job" | grep -Eq '^JOB [1-9][0-9]* /tmp/lx06-voice-change\.[A-Za-z0-9]{6}$' ||
+        die "未识别的切换任务。请检查状态。"
+    pid=$(echo "$job" | cut -d' ' -f2)
+    i=0
+    while kill -0 "$pid" 2>/dev/null; do
+        i=$((i+1))
+        [ "$i" -lt 120 ] || die "仍未确认完成，请先查状态。"
+        sleep 1
+    done
+    result=$(sh ./voice-status.sh) || die "无法确认切换结果，请查状态。"
+    if [ "$1" = install ]; then
+        echo "$result" | grep -qx VOICE_AUTO_ENABLED &&
+          echo "$result" | grep -Eq '^[0-9]+ VOICE_STANDBY_READY$' || die "语音待机未就绪。"
+    else
+        echo "$result" | grep -qx ORIGINAL_BOOT && echo "$result" | grep -qx FULL_READY ||
+            die "未确认豆包恢复。"
+    fi
+    inspect
+    status
+}
+base_setup() {
+    if [ "$entry" = NEW ]; then
+        need_part base
+        confirm "将写入公开豆包、共享文件和语音开机入口。请先备份，确认有可恢复的开机机制。不会修改 SSH、分区或固件。" BASE
+        part base.tar | sh ./stage.sh || die "上传未确认，请检查空间和已有目录。"
+        inspect
+    fi
+    [ "$entry" = BASE ] || return 0
+    [ "$stage" = NONE ] || die "发现未清理的程序包。请先检查状态。"
+    if [ "$need" = DEEPSEEK ]; then
+        confirm "写入自己的 DeepSeek 密钥，仅保存在音箱私有目录。设备管理员可读取。" KEY
+        ./input deepseek | sh ./device.sh DEEPSEEK || die "未确认写入。请先查状态。"
+        inspect
+    fi
+    if [ "$need" = DOUBAO ]; then
+        confirm "写入自己的豆包实时语音密钥。请勿使用其他服务的密钥。" KEY
+        ./input doubao | sh ./device.sh DOUBAO || die "未确认写入。请先查状态。"
+        inspect
+    fi
+    if [ "$need" = START ]; then
+        memory 35000
+        confirm "启动豆包持久版。小爱会短暂停止。请确认空闲并解除静音。" START
+        sh ./device.sh START || die "未确认启动成功。请先核对状态，不要重复启动。"
+        inspect
+    fi
+    [ "$need" = READY ] && [ "$entry" = BASE ] || die "还没有确认豆包就绪。"
+    if [ "$account" != BOUND ]; then need_part pair; fi
+    echo "请在你已有的开机机制中仅配置一次下列命令，等 /data 挂载后由 root 执行。"
+    echo "    sh /data/lx06-voice/boot.sh"
+    echo "保留原 SSH 维护方式，勿并行启动 manager.sh。没有可用开机机制请在此退出。"
+    confirm "请先验证小爱、豆包和开机恢复。已验证才继续。需重启测试时请先退出，重上电后重新上传并选 2。" READY
+}
+bind() {
+    if [ "$account" = EMPTY ]; then
+        sh ./sdk-check.sh || die "设备状态不允许写入令牌。"
+        confirm "在手机同一账号创建本机专用令牌 https://gadgets.muse.ai/settings/sdk-tokens 。令牌保存在音箱，管理员可能读取。" SDK
+        ./input sdk | sh ./sdk-save.sh || die "令牌未确认写入。请检查后继续。"
+        inspect
+    fi
+    if [ "$account" = TOKEN ]; then
+        memory 34501
+        gateway=$(sh ./gateway.sh) || die "无法确认米家网关状态，未广播。"
+        echo "请在可信环境下打开手机 Muse 的「允许社区设备」，断开蓝牙音频。"
+        echo "广播开始后只选 PAIR_WINDOW 显示的名称，核对尾号。确认配对，网络选 Use current connection。"
+        case "$gateway" in
+            disabled)
+                confirm "已确认网关关闭。保持关闭，开启一次蓝牙配对窗口。" PAIR
+                mode=off ;;
+            active)
+                confirm "配对将临时暂停并恢复米家网关。门锁远程控制、传感器和自动化可能中断或延迟。仅授权本次暂停。" PAUSE
+                mode=pause ;;
+            *) die "网关状态未知，已停止。" ;;
+        esac
+        part pair.tar | sh "./pair-$mode.sh" ||
+            die "未确认配对或网关恢复。请先检查手机及米家状态，切勿直接重绑。"
+        echo "请关闭允许社区设备，确认手机已添加、米家网关和相关设备恢复原状。"
+        inspect
+    fi
+    [ "$account" = BOUND ] || die "未确认配对记录。"
+}
+install_voice() {
+    if [ "$entry" = VOICE ]; then echo "已安装，无需覆盖。"; return; fi
+    base_setup
+    bind
+    if [ "$stage" = NONE ]; then need_part voice; fi
+    memory 26001
+    confirm "安装 Muse 并短暂切换语音服务。知情后再使用，任何说出口令的人都可使用账号，通话时可能上传周围声音。邮件唤醒默认关闭。" INSTALL
+    if [ "$entry" = BASE ]; then
+        if [ "$key" = NONE ]; then
+            part keys | sh ./key-save.sh || die "四键程序未确认写入。"
+        fi
+        sh ./keys-check.sh && sh ./keys-install.sh || die "未确认四键入口，已停止切换。"
+    fi
+    inspect
+    [ "$entry" = KEYS ] || die "四键入口未确认。"
+    if ! sh ./keys-status.sh | grep -qx STANDBY_RUNNING; then
+        sh ./keys-enable.sh || die "四键待机启用失败。"
+    fi
+    i=0
+    until sh ./keys-status.sh | grep -qx WAITING_FOR_KEYS; do
+        i=$((i+1))
+        [ "$i" -lt 12 ] || die "四键程序未就绪。请先解除静音，再查状态。"
+        sleep 1
+    done
+    if [ "$stage" = NONE ]; then
+        part voice.tar | sh ./voice-stage.sh || die "无法暂存语音包。请保留四键回退文件。"
+    fi
+    result=$(sh ./voice-verify.sh) || die "语音包展开验证失败。"
+    echo "$result" | grep -Eq '^[0-9]+ EXPANSION_VERIFIED$' || die "未确认语音包完整性。"
+    change install
+    echo "使用时说「小爱同学，打开 Muse」。听完问候或双音后再提问。按静音键可中止。"
+}
+uninstall() {
+    confirm "将恢复豆包，移除两个 Muse 入口和本地邮件授权。保留身份、SDK 令牌和配对。切换时请勿断电。" REMOVE
+    [ "$(sh ./uninstall-check.sh)" = SAFE_TO_REMOVE ] || die "音箱忙、邮件授权异常或没有可移除的程序。"
+    if [ "$entry" = VOICE ]; then change rollback; fi
+    if [ "$entry" = KEYS ]; then
+        if [ "$stage" = STAGED ]; then
+            sh ./voice-status.sh | grep -qx ORIGINAL_BOOT || die "原入口未就绪。"
+        fi
+        sh ./keys-remove.sh || die "无法恢复豆包开机入口。"
+    fi
+    cleared=$(sh ./uninstall.sh) && echo "$cleared" | grep -qx PROGRAM_REMOVED_PAIRING_RETAINED ||
+        die "未确认清理完成。请查状态和本机授权文件。"
+    echo "已恢复豆包。如曾启用邮件，请在 Google 撤销对应的应用专用密码。"
+}
+
+echo "LX06 语音安装助手  ·  第七版 $profile  ·  实机首装待验证"
+echo "1  检查状态                 2  首次安装或继续安装"
+echo "3  配置邮件唤醒（可选）     4  清除邮件授权"
+echo "5  回退至豆包和四键待机     6  卸载 Muse，保留配对"
+echo "7  恢复中断的切换           0  退出"
+printf '请选择，直接回车退出。'
+IFS= read -r option || exit 1
+case "$option" in 0|'') exit 0 ;; [1-7]) ;; *) die "未识别的选项，未执行操作。" ;; esac
+inspect
+# 服务中断时，恢复命令须能独立于运行状态检查执行。
+if [ "$option" != 7 ]; then status; fi
+case "$option" in
+    1) exit 0 ;;
+    2) install_voice ;;
+    3|4)
+        [ "$entry" = VOICE ] || die "请先完成语音安装。"
+        if [ "$option" = 3 ]; then
+            sh ./mail-check.sh || die "无法确认设备状态。"
+            echo "仅用于已在 Muse 验证的专用 Gmail 发件账号。确认休眠时，音箱可自动发送唤醒邮件。"
+            confirm "应用专用密码可能允许读邮件，音箱管理员可读取。此次只验证登录并保存，不发邮件。" MAIL
+            result=$(./input mail | sh ./mail-save.sh 2>/dev/null) &&
+                [ "$result" = MAIL_CONFIGURED_NO_MESSAGE ] || die "无法确认邮件配置。请核对账号与授权。"
+            echo "已验证并保存邮件授权，请清空剪贴板。"
+        else
+            confirm "删除音箱上的邮件授权，保留语音绑定。" CLEAR
+            sh ./mail-remove.sh || die "未确认清除。请先检查授权文件。"
+            echo "请在 Google 账号撤销对应的应用专用密码。"
+        fi ;;
+    5)
+        [ "$entry" = VOICE ] || die "当前不在语音待机。"
+        confirm "切换至豆包和四键待机，仍可调用个人 Muse。保留邮件授权。" BACK
+        change rollback ;;
+    6) uninstall ;;
+    7)
+        [ "$entry" = KEYS ] && [ "$stage" = STAGED ] || die "不适用恢复操作。"
+        confirm "仅用于切换中断。尝试恢复豆包与四键待机。" RECOVER
+        change recover ;;
+esac
+echo "操作结束。需要其他功能时请再次运行本文件。请清空剪贴板。"

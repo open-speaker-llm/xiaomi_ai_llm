@@ -18,6 +18,14 @@ PINS = {
 }
 
 
+def gateway_query():
+    """独立预检与正式配对使用完全相同的只读状态判断。"""
+    s = (HERE / "session.sh").read_text()
+    start = s.index("gateway_state() {")
+    end = s.index('[ "$(id -u)"', start)
+    return "set -eu\nG=/etc/init.d/mibt_mesh\n" + s[start:end] + "gateway_state\n"
+
+
 def prepare(folder, allow_pause=False, layout=PUBLIC):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as archive:

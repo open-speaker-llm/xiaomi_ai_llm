@@ -303,10 +303,14 @@ def sender_file(path):
     print("SENDER_FILE_CREATED")
 
 
-def mail_remove(v):
+def mail_check(v):
     layout = select(v["NEW_INSTALL"])
     cmd = layout.render(provision_mail.CHECK).replace("@BOOT@", v["AFTER"]).replace("@BINARY@", layout.client)
-    cmd += r"""
+    return cmd
+
+
+def mail_remove_command(v):
+    return mail_check(v) + r"""
 exec 9<"$D"
 flock -n 9 || exit 15
 p=$D/wake-mail.json
@@ -316,7 +320,10 @@ rm "$p"
 sync
 [ ! -e "$p" ] && echo MAIL_REMOVED
 """
-    expect(remote(cmd), b"MAIL_REMOVED")
+
+
+def mail_remove(v):
+    expect(remote(mail_remove_command(v)), b"MAIL_REMOVED")
     print("请在 Google 账号中撤销此应用专用密码。")
 
 
@@ -341,26 +348,16 @@ fi
 """
 
 
-def uninstall(state, key, staged, files, v, base, script):
-    layout = select(v["NEW_INSTALL"])
+def uninstall_check(layout):
     check = BASE + MAIL_GUARD + r"""
 if absent "$D"; then echo NO_DIRECTORY
 elif private "$D" && idle && safe_mail; then echo SAFE_TO_REMOVE
 else echo CHECK_MAIL_OR_BUSY; fi
 """
-    marker = remote(entry_script(check, layout)).strip()
-    if marker == b"NO_DIRECTORY" and key == "none" and not staged and state == "BASE":
-        print("NO_PROGRAM")
-        return
-    if marker != b"SAFE_TO_REMOVE":
-        raise SystemExit("音箱忙或邮件授权文件不安全。请先核对文件和权限，未开始卸载。")
-    if state == "VOICE":
-        change("rollback", files, v)
-        state = "KEYS"
-    if state == "KEYS":
-        if staged:
-            expect(voice("status", files, v), b"ORIGINAL_BOOT")
-        expect(keys("remove", base, script), b"ORIGINAL_BOOT_RESTORED")
+    return entry_script(check, layout)
+
+
+def uninstall_command(files, layout):
     cmd = BASE + MAIL_GUARD + r"""
 private "$D" && idle && [ "$(digest "$S")" = @BASE@ ] &&
     absent "$D/enabled" && absent "$D/standby.sh" && absent "$D/boot.before-muse" &&
@@ -388,7 +385,25 @@ sync
 absent "$mail" || exit 39
 echo PROGRAM_REMOVED_PAIRING_RETAINED
 """
-    result = remote(entry_script(cmd, layout).replace("@KEY@", KEY_PIN))
+    return entry_script(cmd, layout).replace("@KEY@", KEY_PIN)
+
+
+def uninstall(state, key, staged, files, v, base, script):
+    layout = select(v["NEW_INSTALL"])
+    marker = remote(uninstall_check(layout)).strip()
+    if marker == b"NO_DIRECTORY" and key == "none" and not staged and state == "BASE":
+        print("NO_PROGRAM")
+        return
+    if marker != b"SAFE_TO_REMOVE":
+        raise SystemExit("音箱忙或邮件授权文件不安全。请先核对文件和权限，未开始卸载。")
+    if state == "VOICE":
+        change("rollback", files, v)
+        state = "KEYS"
+    if state == "KEYS":
+        if staged:
+            expect(voice("status", files, v), b"ORIGINAL_BOOT")
+        expect(keys("remove", base, script), b"ORIGINAL_BOOT_RESTORED")
+    result = remote(uninstall_command(files, layout))
     expect(result, b"PROGRAM_REMOVED_PAIRING_RETAINED")
     if b"MAIL_REMOVED" in result.splitlines():
         print("音箱已清除邮件授权。请在 Google 账号中撤销该应用专用密码。")

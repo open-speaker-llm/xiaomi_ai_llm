@@ -61,7 +61,7 @@ def bundle(inputs, out):
     return buf.getvalue()
 
 
-def command(data):
+def command(data, *, check_only=False):
     # 强制沿用公开试用包同一组原厂文件比对。拒绝不明的机型、分区或覆盖挂载。
     compare = (ROOT / "tools/lx06-route/lx06-compare.sh").read_text()
     names = re.findall(r"^compare_file (/[a-zA-Z0-9_./-]+) [a-f0-9]{64}$", compare, re.M)
@@ -69,7 +69,7 @@ def command(data):
         raise ValueError("原厂文件校验列表不完整")
     expected = "\n".join(["LX06_COMPARE_V1", "model=LX06 rom=1.94.14 board=3 boot=boot0 root=mtdblock4-ro",
                           *(name + "=same" for name in names), "END_LX06_COMPARE"])
-    return r"""
+    check = r"""
 set -eu
 umask 077
 export PATH=/bin:/usr/bin:/sbin:/usr/sbin
@@ -91,7 +91,11 @@ empty_target() {
 }
 empty_target || exit 14
 [ "$(df -k /data | awk 'END{print $4}')" -gt @SPACE@ ] || exit 15
-w=$(mktemp -d /data/.voice-new.XXXXXX)
+""".replace("@COMPARE@", compare).replace("@EXPECTED@", expected).replace(
+        "@SPACE@", str(2 * (len(data) // 1024 + 1) + 512))
+    if check_only:
+        return check + "echo PUBLIC_TARGET_OK\n"
+    return check + r"""w=$(mktemp -d /data/.voice-new.XXXXXX)
 trap 'rm -rf "$w"' EXIT
 trap 'exit 16' HUP TERM INT
 cat > "$w/files.tar"
@@ -113,8 +117,7 @@ for dir in lx06-full lx06-doubao lx06-route lx06-voice; do
 done
 sync
 echo PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART
-""".replace("@COMPARE@", compare).replace("@EXPECTED@", expected).replace(
-        "@SPACE@", str(2 * (len(data) // 1024 + 1) + 512)).replace("@SHA@", sha(data))
+""".replace("@SHA@", sha(data))
 
 
 def main():

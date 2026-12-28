@@ -71,6 +71,10 @@ python3 device/muse/dialogue/test_wait_led.py "$WORK/build/dialogue/out/persiste
 
 预期输出包含 `LX06_MUSE_DIALOGUE_OFFLINE_OK` 和 `LX06_MUSE_FULL_DUPLEX_OK`。新工具默认使用原厂全双工，启用等待灯、提示语和可选邮件唤醒逻辑。只有机主配置邮件后才可发信。待机守护、开机切换和凭据管理都由安装工具负责。
 
+## 生成音箱本机免编译包
+
+完成上面的公开构建后，维护者可按[本机安装助手的打包步骤](installer/README.md#维护者打包)生成独立运行的 `.run` 和带校验清单、说明及对应源码的试用 ZIP。无需下文的电脑端安装工具包。
+
 ## 生成私有安装工具包
 
 ```sh
