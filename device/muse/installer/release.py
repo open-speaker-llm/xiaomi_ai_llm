@@ -1,4 +1,4 @@
-"""在构建端制作本机助手的私有试用 ZIP。只收录明确列出的文件，不发布到网络。"""
+"""在构建端制作多模型语音助手的持久安装版预览 ZIP。只收录明确列出的文件，不发布到网络。"""
 import argparse
 import hashlib
 import io
@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "tools/lx06-route"))
 import bundle_trial
 from build_package import read, verified
 
-TITLE = "lx06-muse-v7-preview"
+TITLE = Path(build.NAME).stem + "-preview"
 BLUEZ = "fc302ab6774cbf2ad20bd7a020bb0eff353863de"
 SDK = "e09d853cb949c707c443a98f8463cd83226885dc"
 
@@ -72,7 +72,8 @@ def notices(pairing, xz):
     for name in ("apk.sha256", "build.sh", "deps.py", "fetch.py", "fixtures.py", "pack.py",
                  "probe.c", "probe.py", "replay.py", "vault.h", "watch.c"):
         yield "source/stage/" + name, read(stage / name)
-    for name in ("assistant.sh", "header.sh", "device.sh", "input.c", "build.py", "release.py"):
+    for name in ("assistant.sh", "header.sh", "device.sh", "resources.sh", "preflight.sh",
+                 "input.c", "build.py", "release.py"):
         yield "source/installer/" + name, read(HERE / name)
     yield "source/pairing/build.sh", read(stage.parent / "build.sh")
     yield "source/build_public_runtime.sh", read(ROOT / "tools/lx06-route/build_public_runtime.sh")
@@ -132,7 +133,8 @@ def main():
     for name, data in parts:
         with (args.dest / name).open("xb") as file:
             file.write(data)
-        subprocess.run(["sh", str(args.dest / name), "--check"], check=True)
+        if name != build.PROBE:
+            subprocess.run(["sh", str(args.dest / name), "--check"], check=True)
     sums = "".join(f"{build.sha(data)}  {name}\n" for name, data in parts)
     (args.dest / "SHA256SUMS").write_text(sums)
     docs = [("README.txt", read(HERE / "QUICKSTART.txt")), ("THIRD-PARTY.md", read(HERE / "THIRD-PARTY.md"))]

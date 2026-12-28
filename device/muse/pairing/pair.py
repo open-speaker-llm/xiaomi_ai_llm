@@ -3,13 +3,13 @@ import argparse
 import hashlib
 import io
 from pathlib import Path
-import shlex
 import subprocess
 import tarfile
 import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+from ssh_stream import frame
 from speaker_layout import PUBLIC, installed_kit, launcher_guard
 
 PINS = {
@@ -63,13 +63,14 @@ def main():
     args = p.parse_args()
     layout = PUBLIC if args.check else installed_kit(HERE.parent)
     script, data = prepare(args.folder, args.pause_gateway_once, layout)
+    cmd, stream = frame(script, data)
     if args.check:
         print("PAIR_PACKAGE_OK")
         return
     print("仅允许已停用的网关，保持关闭。" if args.gateway_off else "网关开启时只临时暂停一次。")
     print("等终端显示设备名，再在手机上确认。", flush=True)
-    result = subprocess.run([str(HERE.parent / "connect.sh"), shlex.join(["/bin/sh", "-c", script])],
-                            input=data, timeout=210)
+    result = subprocess.run([str(HERE.parent / "connect.sh"), cmd],
+                            input=stream, timeout=210)
     if result.returncode:
         raise SystemExit(f"配对未完成或恢复尚未确认，先检查米家网关和配对状态。代码 {result.returncode}")
 

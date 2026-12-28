@@ -6,7 +6,7 @@
 
 | 你要做的事 | 从这里开始 |
 |---|---|
-| 拿到免编译试用包，直接在音箱上安装 | [本机安装助手](installer/README.md)和[随包操作说明](installer/QUICKSTART.txt) |
+| 拿到多模型语音助手持久安装版，免编译安装 | [本机安装助手](installer/README.md)和[随包操作说明](installer/QUICKSTART.txt) |
 | 使用原有电脑端工具包 | [安装与回退](INSTALL.md) |
 | 已经装好，了解灯光和通话 | [语音使用说明](dialogue/README.md) |
 | 从源码构建和验证 | [开发与构建](BUILD.md) |

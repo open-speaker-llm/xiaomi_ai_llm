@@ -24,15 +24,72 @@ def unpack(data):
 def package(name):
     if OUTPUT is None:
         raise unittest.SkipTest("请指定安装包输出目录")
-    path = OUTPUT / ("lx06-" + name + ".run")
+    path = OUTPUT / (build.NAME if name == "full" else "lx06-" + name + ".run")
     data = path.read_bytes()
     size = int(re.search(rb"\nsize=(\d+)\n", data).group(1))
     return path, size, unpack(data[-size:])
 
 
+# 用真实打包脚本解析模拟的 /proc/meminfo、df（包括设备名换行），不读取宿主机余量。
+DISK = r"""
+df() {
+    case "$2" in
+        /tmp) blocks=$test_tmp ;;
+        /data) blocks=$test_data ;;
+        *) return 1 ;;
+    esac
+    [ "$blocks" != error ] || return 1
+    printf 'Filesystem 1K-blocks Used Available Use%% Mounted on\ntestvolume\n 100000 5000 %s 5%% %s\n' "$blocks" "$2"
+}
+"""
+
+
+def mock_resources(data):
+    return DISK + data.decode().replace("/proc/meminfo", "./meminfo")
+
+
+class Preflight(unittest.TestCase):
+    def probe(self, mem, tmp=50000, data=10000, stage=None, code=0):
+        with tempfile.TemporaryDirectory() as d:
+            info = Path(d, "meminfo")
+            info.write_text(f"MemAvailable: {mem} kB\n")
+            command = ["sh", "-c", mock_resources((OUTPUT / build.PROBE).read_bytes()), "probe"]
+            if stage:
+                command.append(stage)
+            result = subprocess.run(command, cwd=d, capture_output=True, text=True, timeout=5,
+                                    env={"test_tmp": str(tmp), "test_data": str(data)})
+            self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+            self.assertEqual(list(Path(d).iterdir()), [info])
+            return result.stdout + result.stderr
+
+    def test_upload_boundaries(self):
+        def cost(name):
+            return ((OUTPUT / name).stat().st_size + 4095) // 4096 * 4 + 1024
+
+        full, pair = cost(build.NAME), cost("lx06-pair.run")
+        self.assertIn(build.NAME, self.probe(35000 + full, tmp=23001 + full))
+        self.assertIn("建议分步", self.probe(35000 + full - 1))
+        self.assertIn("建议分步", self.probe(50000, tmp=23000 + full))
+        self.assertIn("建议分步", self.probe(34501 + pair, tmp=23001 + pair))
+        self.assertIn("暂缓", self.probe(34500 + pair, code=1))
+        self.assertIn("暂缓", self.probe(50000, tmp=23000 + pair, code=1))
+        self.assertIn("暂缓", self.probe(50000, data=1023, code=1))
+        for stage, minimum in (("base", 35000), ("pair", 34501), ("voice", 26001)):
+            name = f"lx06-{stage}.run"
+            self.assertIn("可上传 " + name, self.probe(minimum + cost(name), stage=stage))
+            self.probe(minimum + cost(name) - 1, stage=stage, code=1)
+
+    def test_unknown_resources(self):
+        for value in ("", "-1", "50000x", "50000 kB\nMemAvailable: 60000"):
+            self.assertIn("无法确认", self.probe(value, code=2))
+        self.probe(50000, tmp="error", code=2)
+        self.probe(50000, data="unknown", code=2)
+        self.probe(50000, stage="invalid", code=2)
+
+
 class Archive(unittest.TestCase):
     def test_layout(self):
-        path, size, parts = package("muse-v7")
+        path, size, parts = package("full")
         self.assertEqual(set(parts), {"base.tar", "keys", "voice.tar", "pair.tar", "tasks.tar"})
         self.assertEqual(path.read_bytes(), build.wrap(parts))
         self.assertLess(size, 13 * 1024 * 1024)
@@ -58,7 +115,7 @@ class Archive(unittest.TestCase):
 
     def test_device_inventory_and_key_writes(self):
         # 回放打包后的检查与写入逻辑。重映射持久目录，原厂程序和服务均由替身应答。
-        _, _, parts = package("muse-v7")
+        _, _, parts = package("full")
         template = unpack(parts["tasks.tar"])["device.sh"].decode()
         self.assertNotIn("/data/lx06-maintenance", template)
         with tempfile.TemporaryDirectory() as d:
@@ -116,7 +173,7 @@ sh() {
             device("inspect", good=False)
 
     def test_header_corruption_and_no_tty(self):
-        path, _, _ = package("muse-v7")
+        path, _, _ = package("full")
         raw = path.read_bytes()
         with tempfile.TemporaryDirectory() as d:
             f = Path(d, "test.run")
@@ -129,7 +186,7 @@ sh() {
         self.assertNotEqual(r.returncode, 0)
 
     def test_header_expands_only_tasks(self):
-        path, size, parts = package("muse-v7")
+        path, size, parts = package("full")
         raw = path.read_bytes()
         header = raw[:-size].decode()
         # 在副本中替换机型检查和交互入口。实际执行长度、摘要、流式解包与退出清理。
@@ -170,9 +227,18 @@ case "$op" in
     esac ;;
   stage) take "$base_bytes"; save BASE NONE NONE EMPTY DEEPSEEK ;;
   input) echo test ;;
-  gateway) echo "$gateway" ;;
+  gateway)
+    if [ "$fail" = drop ]; then echo 'MemAvailable: 34000 kB' > meminfo; fi
+    echo "$gateway" ;;
   sdk-save) take 5; save BASE NONE NONE TOKEN READY ;;
-  pair-off|pair-pause) take "$pair_bytes"; save BASE NONE NONE BOUND READY ;;
+  pair-off|pair-pause)
+    take "$pair_bytes"
+    if [ "$fail" = dip ]; then
+        echo 'MemAvailable: 18000 kB' > meminfo
+        sleep 2
+        echo 'MemAvailable: 36000 kB' > meminfo
+    fi
+    save BASE NONE NONE BOUND READY ;;
   key-save) take "$key_bytes"; save BASE NONE PRESENT BOUND READY ;;
   keys-install) save KEYS NONE PRESENT BOUND READY ;;
   keys-status) echo STANDBY_RUNNING; echo WAITING_FOR_KEYS ;;
@@ -198,13 +264,15 @@ class Flow(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.d = Path(temp.name)
-        _, _, parts = package("muse-v7")
+        _, _, parts = package("full")
         self.sizes = {k + "_bytes": str(len(parts[v])) for k, v in
                       (("base","base.tar"), ("pair","pair.tar"), ("voice","voice.tar"), ("key","keys"))}
         for name, data in unpack(parts["tasks.tar"]).items():
             f = self.d / name
             if name == "assistant.sh":
-                f.write_bytes(data.replace(b"/proc/meminfo", b"./meminfo"))
+                f.write_bytes(data)
+            elif name == "resources.sh":
+                f.write_text(mock_resources(data))
             else:
                 f.write_text("#!/bin/sh\n" + MOCK)
             f.chmod(0o700)
@@ -212,16 +280,49 @@ class Flow(unittest.TestCase):
         self.calls = self.d / "calls"
         self.state.write_text("NEW NONE NONE EMPTY NONE\n")
 
-    def run_menu(self, answers, success=True, profile="full", gateway="disabled", mem=50000, fail=""):
+    def run_menu(self, answers, success=True, profile="full", gateway="disabled", mem=50000, fail="",
+                 tmp=50000, data=10000):
+        (self.d / ".sampling-done").unlink(missing_ok=True)
         self.calls.write_text("")
-        path, size, _ = package("muse-v7" if profile == "full" else profile)
+        path, size, _ = package(profile)
         (self.d / "meminfo").write_text(f"MemAvailable: {mem} kB\n")
-        env = dict(self.sizes, PATH="/bin:/usr/bin:/sbin:/usr/sbin", gateway=gateway, fail=fail)
+        env = dict(self.sizes, PATH="/bin:/usr/bin:/sbin:/usr/sbin", gateway=gateway, fail=fail,
+                   test_tmp=str(tmp), test_data=str(data))
         result = subprocess.run(["sh", "./assistant.sh", str(path), str(size), profile],
                                 cwd=self.d, input=answers + "\n", text=True,
                                 env=env, capture_output=True, timeout=15)
         self.assertEqual(result.returncode == 0, success, (result.stderr, result.stdout[-300:]))
+        self.output = result.stdout + result.stderr
         return self.calls.read_text()
+
+    def test_reject_before_changes(self):
+        for params in ({"mem": 34999}, {"tmp": 23000}, {"data": 3000}, {"mem": "invalid"}):
+            calls = self.run_menu("2\nBASE", False, **params)
+            self.assertNotIn("stage", calls)
+            self.assertNotIn("input", calls)
+        self.state.write_text("BASE NONE NONE EMPTY READY\n")
+        for params in ({"mem": 34500}, {"tmp": 23000}, {"data": 1023}):
+            calls = self.run_menu("2\nREADY\nSDK", False, profile="pair", **params)
+            self.assertNotIn("sdk-", calls)
+            self.assertNotIn("gateway", calls)
+        self.state.write_text("BASE NONE NONE BOUND READY\n")
+        for params in ({"mem": 26000}, {"tmp": 12000}, {"data": 4608}):
+            calls = self.run_menu("2\nREADY\nINSTALL", False, profile="voice", **params)
+            self.assertNotIn("key-save", calls)
+        self.assertIn("device inspect", self.run_menu("1", mem=12000))
+        self.assertIn("MemAvailable 12000", self.output)
+        self.state.write_text("KEYS STAGED PRESENT BOUND READY\n")
+        self.assertIn("voice-recover", self.run_menu("7\nRECOVER", profile="manage", mem=24000))
+
+    def test_after_confirmation_and_sampling(self):
+        self.state.write_text("BASE NONE NONE TOKEN READY\n")
+        answers = "2\nREADY\nPAIR"
+        calls = self.run_menu(answers, False, fail="drop", mem=34501, tmp=23001)
+        self.assertIn("gateway", calls)
+        self.assertNotIn("pair-off", calls)
+        self.assertIn("安装期间采样", self.output)
+        self.assertIn("pair-off", self.run_menu(answers, profile="pair", fail="dip", mem=34501, tmp=23001))
+        self.assertIn("最低 MemAvailable 18000 KiB", self.output)
 
     def test_new_and_restore(self):
         calls = self.run_menu("2\nBASE\nKEY\nKEY\nSTART\nREADY\nSDK\nPAIR\nINSTALL")

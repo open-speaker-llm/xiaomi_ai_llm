@@ -17,7 +17,8 @@ import kit
 import stage_public
 from pairing import pair
 
-NAME = "lx06-muse-v7.run"
+NAME = "lx06-multimodel-persistent-v7.run"
+PROBE = "lx06-memory-check.sh"
 MAIL = r"""
 # 等输入完整后才计登录超时。空输入不会启动客户端。
 set +x
@@ -63,6 +64,20 @@ def build_input(temp):
     return data
 
 
+def resources(parts):
+    # 预留四键文件、语音归档、部署脚本的 2200 + 300 KiB 余量和目录开销。
+    base = parts["base.tar"]
+    base_data = stage_public.minimum_data_kib(base)
+    voice_kib = (len(parts["keys"]) + len(parts["voice.tar"]) + 1023) // 1024
+    voice_data = max(4609, 2200 + 300 + 128 + voice_kib)
+    sizes = {"BASE_DATA": base_data, "VOICE_DATA": voice_data,
+             "NEW_DATA": max(base_data, len(base) // 1024 + 256 + voice_data)}
+    script = (HERE / "resources.sh").read_text()
+    for name, value in sizes.items():
+        script = script.replace("@" + name + "@", str(value))
+    return script
+
+
 def contents(inputs, doubao, folder, prompt):
     kit.check_kit(folder)
     if kit.installed_kit(folder) is not kit.PUBLIC:
@@ -104,6 +119,7 @@ def contents(inputs, doubao, folder, prompt):
         scripts["voice-" + action] = cmd
         if action == "stage":
             payload["voice.tar"] = data
+    scripts["resources"] = resources(payload)
     tasks = {name + ".sh": shell(code) for name, code in scripts.items()}
     tasks["input"] = prompt
     payload["tasks.tar"] = archive(tasks)
@@ -122,18 +138,30 @@ def wrap(parts, profile="full"):
     return data
 
 
+def preflight(parts, packages):
+    # 按实际文件向上取整到 4 KiB，再预留 1 MiB 展开控制文件。
+    script = (HERE / "preflight.sh").read_text().replace("@NAME@", NAME)
+    for profile in ("full", "base", "pair", "voice"):
+        name = NAME if profile == "full" else f"lx06-{profile}.run"
+        overhead = (len(packages[name]) + 4095) // 4096 * 4 + 1024
+        script = script.replace("@" + profile.upper() + "@", str(overhead))
+    return shell("#!/bin/sh\nset -eu\nexport PATH=/bin:/usr/bin:/sbin:/usr/sbin LC_ALL=C\n" + resources(parts) + script)
+
+
 def build(inputs, doubao, work, pairing):
     with tempfile.TemporaryDirectory() as td:
         temp = Path(td)
         # 从源代码和已固定的程序重新组装。绝不复制用户配置或已有工具包。
         kit.pack(work, pairing, temp / "kit")
         parts = contents(inputs, doubao, temp / "kit", build_input(temp))
-        yield NAME, wrap(parts)
+        packages = {NAME: wrap(parts)}
         # 可选分步包，减小 /tmp 在配对、切换和日常维护期间的常驻占用。
         for profile, files in (("base", ["base.tar"]), ("pair", ["pair.tar"]),
                                ("voice", ["keys", "voice.tar"]), ("manage", [])):
             subset = {k: parts[k] for k in ["tasks.tar", *files]}
-            yield "lx06-" + profile + ".run", wrap(subset, profile)
+            packages["lx06-" + profile + ".run"] = wrap(subset, profile)
+        yield from packages.items()
+        yield PROBE, preflight(parts, packages)
 
 
 def main():
@@ -149,7 +177,8 @@ def main():
         path = args.output / name
         with path.open("xb") as f:
             f.write(data)
-        subprocess.run(["sh", str(path), "--check"], check=True)
+        if name != PROBE:
+            subprocess.run(["sh", str(path), "--check"], check=True)
         index.append(f"{sha(data)}  {name}\n")
         print(f"{name}  {len(data)} bytes")
     (args.output / "SHA256SUMS").write_text("".join(index))

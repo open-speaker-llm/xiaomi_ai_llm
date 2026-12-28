@@ -25,7 +25,8 @@ if [ "$#" = 1 ] && [ "$1" = --check ]; then echo LX06_PAYLOAD_OK; exit 0; fi
     { echo "请确认是自己上传的单链接文件，并设为 root 所有、权限 600。" >&2; exit 3; }
 exec 7<"$run"
 flock -n 7 || { echo "已有安装助手在运行。"; exit 4; }
-[ "$(df -k /tmp | awk 'END{print $4}')" -gt 1024 ] || exit 5
+[ "$(df -k /tmp | awk 'END{print $4}')" -gt 1024 ] ||
+    { echo "无法确认 /tmp 有足够空间展开控制文件。请移走当前安装包后重新预检。" >&2; exit 5; }
 work=$(mktemp -d /tmp/lx06-setup.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 130' HUP INT TERM

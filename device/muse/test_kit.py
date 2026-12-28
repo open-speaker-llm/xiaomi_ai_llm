@@ -29,6 +29,32 @@ ls() { command ls "$@" | awk '{sub(/[@+]$/, "", $1); $3=0; $4=0; print}'; }
 """
 
 
+class Transport(unittest.TestCase):
+    def replay(self, cmd, stream, code=0):
+        self.assertLessEqual(len(cmd.encode()), 512)
+        with tempfile.TemporaryDirectory() as d:
+            # 只在本地执行测试脚本。临时脚本使用独立目录，所有退出路径都应清理。
+            result = subprocess.run(["/bin/sh", "-c", cmd.replace("/tmp/lx06-script", "./lx06-script")],
+                                    input=stream, cwd=d, capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, code, result.stderr)
+            self.assertEqual(list(Path(d).iterdir()), [])
+            return result.stdout
+
+    def test_stream_boundaries_and_status(self):
+        payload = bytes(range(256)) * 1000
+        script = "# 中文脚本 ' $() " + "长" * 4000 + "\ncat\n"
+        cmd, stream = kit.frame(script, payload)
+        self.assertNotIn("中文脚本", cmd)
+        self.assertEqual(self.replay(cmd, stream), payload)
+        self.assertEqual(self.replay(*kit.frame("printf ready\n")), b"ready")
+        self.replay(*kit.frame("exit 23\n"), code=23)
+
+    def test_damaged_script_is_not_executed(self):
+        cmd, stream = kit.frame("echo unexpected\n")
+        for broken in (stream[:-1], stream.replace(b"u", b"x"), b""):
+            self.assertEqual(self.replay(cmd, broken, 61), b"")
+
+
 class Kit(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -50,6 +76,23 @@ class Kit(unittest.TestCase):
         self.remote_patch = patch.object(kit, "remote", side_effect=AssertionError("禁止联网"))
         self.remote_patch.start()
         self.addCleanup(self.remote_patch.stop)
+
+    def test_pairing_command_budget(self):
+        from pairing import pair
+        for layout in (kit.PUBLIC, kit.LEGACY):
+            for mode in ("--gateway-off", "--pause-gateway-once"):
+                args = ["pair.py", str(FOLDER / "pairing"), mode]
+                script, archive = pair.prepare(FOLDER / "pairing", mode.endswith("once"), layout)
+                with patch.object(sys, "argv", args), patch.object(pair, "installed_kit", return_value=layout), \
+                     patch.object(pair.subprocess, "run") as invoke:
+                    invoke.return_value.returncode = 0
+                    pair.main()
+                connect, cmd = invoke.call_args.args[0]
+                self.assertTrue(connect.endswith("/connect.sh"))
+                self.assertLessEqual(len(cmd.encode()), 512)
+                self.assertNotIn("gateway_state", cmd)
+                self.assertEqual(invoke.call_args.kwargs["input"], script.encode() + archive)
+                self.assertIn(kit.sha(archive), script)
 
     def test_syntax_and_preservation(self):
         self.assertEqual(kit.sha(self.files["boot.voice"]), self.v["AFTER"])

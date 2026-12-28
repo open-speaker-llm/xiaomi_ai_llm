@@ -16,12 +16,40 @@ need_part() {
     case "$profile:$1" in
         full:*|base:base|pair:pair|voice:voice) return 0 ;;
     esac
-    echo "本阶段结束。请先退出并移走当前临时安装包，再上传 lx06-$1.run，启动后选 2 继续。"
+    echo "本阶段结束。退出后移走当前临时包，执行 sh ./lx06-memory-check.sh $1。通过后上传 lx06-$1.run，启动后选 2 继续。"
     exit 0
 }
-memory() {
-    awk -v min="$1" '/^MemAvailable:/{ok=$2>=min} END{exit !ok}' /proc/meminfo ||
-        die "可用内存不足，未启动这一步。请退出并改用分步包，勿手动关闭原厂服务。"
+. ./resources.sh
+check_space() {
+    resources || die "未启动这一步。"
+    limits "$1" 0
+    fits "$2" && return 0
+    if [ "$profile" = full ] && [ "$data_free" -ge "$min_data" ]; then
+        die "余量不足。请退出并移走临时完整包，用 lx06-memory-check.sh 重新评估分步安装。"
+    fi
+    die "余量不足，已停止。请检查内存和存储空间。勿停用原厂服务或删除现有程序。"
+}
+# 仅选 2 时统计。子进程的标准输入来自 /dev/null，退出时只显示采样次数和最低值。
+watch_memory() {
+    trap '' HUP INT TERM
+    count=0 low=
+    while [ -f ./assistant.sh ] && kill -0 "$1" 2>/dev/null; do
+        if sample=$(available_kib); then
+            count=$((count+1))
+            if [ -z "$low" ] || [ "$sample" -lt "$low" ]; then low=$sample; fi
+        fi
+        [ ! -e .sampling-done ] || break
+        sleep 1
+    done
+    if [ "$count" -gt 0 ]; then
+        printf '\n安装期间采样 %s 次，最低 MemAvailable %s KiB。\n' "$count" "$low"
+    else
+        echo "没有有效的内存样本。"
+    fi
+}
+stop_watch() {
+    : > .sampling-done
+    wait "$watcher" || echo "内存采样已中断。" >&2
 }
 inspect() {
     state=$(sh ./device.sh inspect) || die "无法确认型号、原厂文件、剩余空间或公开版状态。旧版请用原工具维护。"
@@ -83,11 +111,13 @@ base_setup() {
     if [ "$entry" = NEW ]; then
         need_part base
         confirm "将写入公开豆包、共享文件和语音开机入口。请先备份，确认有可恢复的开机机制。不会修改 SSH、分区或固件。" BASE
+        if [ "$profile" = full ]; then check_space new 完整安装; else check_space base 基础安装; fi
         part base.tar | sh ./stage.sh || die "上传未确认，请检查空间和已有目录。"
         inspect
     fi
     [ "$entry" = BASE ] || return 0
     [ "$stage" = NONE ] || die "发现未清理的程序包。请先检查状态。"
+    if [ "$need" != READY ]; then check_space start 启动豆包; fi
     if [ "$need" = DEEPSEEK ]; then
         confirm "写入自己的 DeepSeek 密钥，仅保存在音箱私有目录。设备管理员可读取。" KEY
         ./input deepseek | sh ./device.sh DEEPSEEK || die "未确认写入。请先查状态。"
@@ -99,8 +129,8 @@ base_setup() {
         inspect
     fi
     if [ "$need" = START ]; then
-        memory 35000
         confirm "启动豆包持久版。小爱会短暂停止。请确认空闲并解除静音。" START
+        check_space start 启动豆包
         sh ./device.sh START || die "未确认启动成功。请先核对状态，不要重复启动。"
         inspect
     fi
@@ -112,6 +142,7 @@ base_setup() {
     confirm "请先验证小爱、豆包和开机恢复。已验证才继续。需重启测试时请先退出，重上电后重新上传并选 2。" READY
 }
 bind() {
+    if [ "$account" != BOUND ]; then check_space pair 蓝牙配对; fi
     if [ "$account" = EMPTY ]; then
         sh ./sdk-check.sh || die "设备状态不允许写入令牌。"
         confirm "在手机同一账号创建本机专用令牌 https://gadgets.muse.ai/settings/sdk-tokens 。令牌保存在音箱，管理员可能读取。" SDK
@@ -119,7 +150,6 @@ bind() {
         inspect
     fi
     if [ "$account" = TOKEN ]; then
-        memory 34501
         gateway=$(sh ./gateway.sh) || die "无法确认米家网关状态，未广播。"
         echo "请在可信环境下打开手机 Muse 的「允许社区设备」，断开蓝牙音频。"
         echo "广播开始后只选 PAIR_WINDOW 显示的名称，核对尾号。确认配对，网络选 Use current connection。"
@@ -132,6 +162,7 @@ bind() {
                 mode=pause ;;
             *) die "网关状态未知，已停止。" ;;
         esac
+        check_space pair 蓝牙配对
         part pair.tar | sh "./pair-$mode.sh" ||
             die "未确认配对或网关恢复。请先检查手机及米家状态，切勿直接重绑。"
         echo "请关闭允许社区设备，确认手机已添加、米家网关和相关设备恢复原状。"
@@ -144,8 +175,8 @@ install_voice() {
     base_setup
     bind
     if [ "$stage" = NONE ]; then need_part voice; fi
-    memory 26001
     confirm "安装 Muse 并短暂切换语音服务。知情后再使用，任何说出口令的人都可使用账号，通话时可能上传周围声音。邮件唤醒默认关闭。" INSTALL
+    if [ "$stage" = NONE ]; then check_space voice 安装语音; else check_space staged 恢复语音; fi
     if [ "$entry" = BASE ]; then
         if [ "$key" = NONE ]; then
             part keys | sh ./key-save.sh || die "四键程序未确认写入。"
@@ -186,7 +217,7 @@ uninstall() {
     echo "已恢复豆包。如曾启用邮件，请在 Google 撤销对应的应用专用密码。"
 }
 
-echo "LX06 语音安装助手  ·  第七版 $profile  ·  实机首装待验证"
+echo "LX06 多模型语音助手 · 持久安装版 V7 ($profile) · 实机首装待验证"
 echo "1  检查状态                 2  首次安装或继续安装"
 echo "3  配置邮件唤醒（可选）     4  清除邮件授权"
 echo "5  回退至豆包和四键待机     6  卸载 Muse，保留配对"
@@ -198,8 +229,13 @@ inspect
 # 服务中断时，恢复命令须能独立于运行状态检查执行。
 if [ "$option" != 7 ]; then status; fi
 case "$option" in
-    1) exit 0 ;;
-    2) install_voice ;;
+    1) resources; exit 0 ;;
+    2)
+        watch_memory "$$" </dev/null &
+        watcher=$!
+        trap stop_watch EXIT
+        trap 'exit 130' HUP INT TERM
+        install_voice ;;
     3|4)
         [ "$entry" = VOICE ] || die "请先完成语音安装。"
         if [ "$option" = 3 ]; then

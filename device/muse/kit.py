@@ -4,7 +4,6 @@ import getpass
 import os
 from pathlib import Path
 import re
-import shlex
 import subprocess
 import sys
 import time
@@ -17,6 +16,7 @@ import install
 import provision_mail
 import provision_sdk
 import standby
+from ssh_stream import frame
 from speaker_layout import (PUBLIC, LEGACY, PUBLIC_KEYS, PUBLIC_VOICE,
                             installed_kit, launcher_guard, select)
 
@@ -26,7 +26,7 @@ CONNECT = HERE / "connect.sh"
 KEY_PIN = "a8890b0c14af46707089ea725c893c2e948846badb8e2917e7b2ec24d4d5bcac"
 KEY_NAME = "lx06-muse-keys"
 TOOLS = (
-    "speaker_layout.py", "kit.py", "connect.sh", "standby.sh", "standby.py", "install.py",
+    "speaker_layout.py", "ssh_stream.py", "kit.py", "connect.sh", "standby.sh", "standby.py", "install.py",
     "provision_mail.py", "provision_sdk.py", "pairing/pair.py", "pairing/session.sh",
     "dialogue/permanent/deploy.py", "dialogue/permanent/voice.sh",
     "dialogue/trial/manage.py", "dialogue/trial/guard.sh",
@@ -127,12 +127,10 @@ def assemble(folder, base, legacy=False):
     return files, v, script
 
 
-def remote(script, data=b"", *, stdin=False, timeout=150):
+def remote(script, data=b"", *, timeout=150):
     subprocess.run(["/bin/sh", "-n"], input=script.encode(), check=True)
-    if stdin and data:
-        raise ValueError("命令与负载共用标准输入")
-    cmd = "/bin/sh -s" if stdin else shlex.join(["/bin/sh", "-c", script])
-    result = subprocess.run([str(CONNECT), cmd], input=script.encode() if stdin else data,
+    cmd, stream = frame(script, data)
+    result = subprocess.run([str(CONNECT), cmd], input=stream,
                             text=False, capture_output=True, timeout=timeout)
     if result.returncode:
         raise SystemExit(f"音箱拒绝操作或 SSH 失败，代码 {result.returncode}。先检查 status。")
@@ -211,7 +209,7 @@ def inspect():
 
 def keys(action, base, script):
     payload, _ = standby.compose(action, base, script)
-    return remote(payload.decode(), stdin=True)
+    return remote(payload.decode())
 
 
 def voice(action, files, values):

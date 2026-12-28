@@ -4,11 +4,14 @@ import hashlib
 import io
 from pathlib import Path
 import re
-import shlex
 import subprocess
+import sys
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "device/muse"))
+from ssh_stream import frame
+
 RELEASE = ROOT / "device/doubao/releases"
 BOOT = {
     "boot.sh": "d48819220a72da55369f2ebcc1fb1072bd49c5a7a44d2ebf3286becb2053120d",
@@ -61,6 +64,10 @@ def bundle(inputs, out):
     return buf.getvalue()
 
 
+def minimum_data_kib(data):
+    return 2 * (len(data) // 1024 + 1) + 513
+
+
 def command(data, *, check_only=False):
     # 强制沿用公开试用包同一组原厂文件比对。拒绝不明的机型、分区或覆盖挂载。
     compare = (ROOT / "tools/lx06-route/lx06-compare.sh").read_text()
@@ -90,9 +97,9 @@ empty_target() {
     done
 }
 empty_target || exit 14
-[ "$(df -k /data | awk 'END{print $4}')" -gt @SPACE@ ] || exit 15
+[ "$(df -k /data | awk 'END{print $4}')" -ge @SPACE@ ] || exit 15
 """.replace("@COMPARE@", compare).replace("@EXPECTED@", expected).replace(
-        "@SPACE@", str(2 * (len(data) // 1024 + 1) + 512))
+        "@SPACE@", str(minimum_data_kib(data)))
     if check_only:
         return check + "echo PUBLIC_TARGET_OK\n"
     return check + r"""w=$(mktemp -d /data/.voice-new.XXXXXX)
@@ -131,6 +138,7 @@ def main():
     data = bundle(args.inputs, args.out)
     script = command(data)
     subprocess.run(["sh", "-n"], input=script.encode(), check=True)
+    loader, stream = frame(script, data)
     if args.check:
         print("PUBLIC_STAGE_CHECK_OK")
         return
@@ -138,8 +146,8 @@ def main():
         parser.error("请使用已固定主机密钥的 SSH 主机别名")
     cmd = ["ssh", "-T", "-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes",
            "-o", "ControlPath=none", "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
-           "-l", "root", args.stage, shlex.join(["/bin/sh", "-c", script])]
-    result = subprocess.run(cmd, input=data, timeout=120, capture_output=True)
+           "-l", "root", args.stage, loader]
+    result = subprocess.run(cmd, input=stream, timeout=120, capture_output=True)
     if result.returncode or result.stdout.strip() != b"PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART":
         raise SystemExit(f"未确认上传成功。请先检查设备状态。代码 {result.returncode}")
     print("PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART")
