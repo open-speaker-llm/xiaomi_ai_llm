@@ -3,7 +3,7 @@
 use super::*;
 use std::time::{SystemTime, UNIX_EPOCH};
 const HOLD: &str = ".wake-after";
-fn now() -> R<u64> {
+pub(crate) fn now() -> R<u64> {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|t| t.as_secs())
@@ -111,9 +111,13 @@ fn recover<T>(mut open: impl FnMut(u64) -> R<T>, wake: impl FnOnce() -> R<()>) -
     Err("service_unreachable")
 }
 pub fn connect(s: &Session) -> R<wire::Wire<Secure>> {
-    connect_checked(s, || Ok(()))
+    connect_checked(s, || Ok(()), || {})
 }
-pub fn connect_checked(s: &Session, verify: impl Fn() -> R<()>) -> R<wire::Wire<Secure>> {
+pub fn connect_checked(
+    s: &Session,
+    verify: impl Fn() -> R<()>,
+    on_wake: impl FnOnce(),
+) -> R<wire::Wire<Secure>> {
     let start = Instant::now();
     recover(
         |delay| {
@@ -140,7 +144,11 @@ pub fn connect_checked(s: &Session, verify: impl Fn() -> R<()>) -> R<wire::Wire<
             verify()?;
             wire::start(&new)
         },
-        || wake(s, &verify),
+        || {
+            verify()?;
+            on_wake();
+            wake(s, &verify)
+        },
     )
 }
 

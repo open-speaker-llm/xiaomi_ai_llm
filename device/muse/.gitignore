@@ -1,2 +1,6 @@
 /target/
 /__pycache__/
+mail-sender
+wake-mail.json
+wake-mail.json.*
+.mail-after

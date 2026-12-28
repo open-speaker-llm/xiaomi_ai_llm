@@ -50,6 +50,9 @@ fn tls(host: &'static str) -> R<Secure> {
     if ![API, EDGE].contains(&host) {
         return Err("origin");
     }
+    secure_connection(host, 443)
+}
+fn secure_connection(host: &'static str, port: u16) -> R<Secure> {
     let mut roots = RootCertStore::empty();
     let certs = CertificateDer::pem_slice_iter(include_bytes!(env!("MUSE_CA_PEM")))
         .collect::<Result<Vec<_>, _>>()
@@ -62,7 +65,7 @@ fn tls(host: &'static str) -> R<Secure> {
         .with_no_client_auth();
     let name = ServerName::try_from(host).map_err(|_| "server_name")?;
     let client = ClientConnection::new(Arc::new(cfg), name).map_err(|_| "tls_new")?;
-    let mut addresses = (host, 443)
+    let mut addresses = (host, port)
         .to_socket_addrs()
         .map_err(|_| "dns")?
         .collect::<Vec<_>>();
@@ -181,7 +184,7 @@ fn vmid(vm: &Value) -> Option<&str> {
                     .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
         })
 }
-fn select(list: &Value, pref: Option<&str>) -> R<(String, String)> {
+fn select(list: &Value, pref: Option<&str>) -> R<(String, String, &'static str)> {
     if !list["error_title"].is_null() && list["error_title"] != "" {
         return Err("account_error");
     }
@@ -202,11 +205,13 @@ fn select(list: &Value, pref: Option<&str>) -> R<(String, String)> {
         return Err("no_unique_match");
     }
     let v = matched[0];
-    // 实例状态可能滞后，只作诊断。不能据此跳过正常连接或启动通话。
-    println!("VM_STATUS={}", vm_status(v));
+    // 状态可能滞后，只用于诊断和等待灯，不能据此跳过连接或授权收音。
+    let state = vm_status(v);
+    println!("VM_STATUS={state}");
     Ok((
         vmid(v).ok_or("service_id")?.to_string(),
         bearer(text(v, "vm_auth_token")?)?.to_string(),
+        state,
     ))
 }
 fn vm_status(vm: &Value) -> &'static str {
@@ -261,6 +266,9 @@ fn records() -> R<Value> {
 }
 mod rotation;
 fn lookup(can_refresh: bool) -> R<Session> {
+    lookup_with_status(can_refresh).map(|(session, _)| session)
+}
+fn lookup_with_status(can_refresh: bool) -> R<(Session, &'static str)> {
     let mut saved = records()?;
     let list = match get(text(&saved, "access_token")?) {
         Err("access_expired") if can_refresh => {
@@ -269,7 +277,7 @@ fn lookup(can_refresh: bool) -> R<Session> {
         }
         other => other?,
     };
-    let (id, token) = select(&list, saved["preferred_vm_id"].as_str())?;
+    let (id, token, state) = select(&list, saved["preferred_vm_id"].as_str())?;
     let session = Session {
         node: text(&saved, "node_id")?.to_string(),
         owner: text(&saved, "pairing_id")?.to_string(),
@@ -277,7 +285,7 @@ fn lookup(can_refresh: bool) -> R<Session> {
         token,
     };
     println!("DEVICE_AUTH_OK UNIQUE_SERVICE_OK");
-    Ok(session)
+    Ok((session, state))
 }
 fn main() {
     std::panic::set_hook(Box::new(|_| eprintln!("STOP internal")));

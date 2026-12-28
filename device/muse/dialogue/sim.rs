@@ -10,6 +10,7 @@ use std::{
 pub(super) struct Device {
     pub(super) live: bool,
     pub(super) starts: usize,
+    pub(super) greeting: Vec<u8>,
     pub(super) playing: bool,
     pub(super) stops: usize,
     pub(super) heard: Vec<(u8, usize)>,
@@ -31,7 +32,9 @@ impl Duplex for Device {
             Ok(())
         }
     }
-    fn begin(&mut self) -> R<()> {
+    fn begin(&mut self, greeting: Vec<u8>) -> R<()> {
+        assert!(!self.live && self.starts == 0);
+        self.greeting = greeting;
         self.starts += 1;
         self.live = true;
         Ok(())
@@ -89,7 +92,11 @@ fn encrypted_multiturn_loopback() {
 fn replay(allow_overlap: bool) {
     use crate::wire::Wire;
     let mut child = Command::new(std::env::var("MUSE_TEST_PYTHON").unwrap())
-        .args(["testwire.py", "dialogue"])
+        .args([
+            "testwire.py",
+            "dialogue",
+            if allow_overlap { "greet" } else { "silent" },
+        ])
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
@@ -122,6 +129,11 @@ fn replay(allow_overlap: bool) {
     assert_eq!(outcome, Ok(()));
     assert!(status.success());
     assert_eq!(fake.starts, 1);
+    if allow_overlap {
+        assert_eq!(fake.greeting, [vec![42; FRAME], vec![43; FRAME]].concat());
+    } else {
+        assert!(fake.greeting.is_empty());
+    }
     assert!(!fake.live && !fake.playing);
     assert!(fake.holds > 0);
     assert_eq!(fake.heard, [(10, 71000), (20, 1920), (30, 1920)]);
@@ -163,6 +175,10 @@ impl Channel for Fault {
     }
     fn poll(&mut self) -> R<Option<Input>> {
         if self.admitted {
+            if self.uploads == 0 {
+                std::thread::sleep(Duration::from_millis(10));
+                return Ok(None);
+            }
             return Err("network_lost");
         }
         self.admitted = true;
@@ -243,6 +259,10 @@ fn uninterrupted_playback_then_followup_after_90_seconds() {
                     "{}\n",
                     json!({"type":"hatch.voice.session","call_id":self.call,"session_id":"local"})
                 ),
+                1 if self.uploads == 0 => {
+                    std::thread::sleep(Duration::from_millis(10));
+                    return Ok(None);
+                }
                 1 => {
                     self.played = Some(Instant::now());
                     reply("first", 1)

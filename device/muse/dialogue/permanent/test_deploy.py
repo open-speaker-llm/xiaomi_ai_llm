@@ -190,6 +190,101 @@ class Deployment(unittest.TestCase):
             self.assertIn("VOICE_PREVIOUS_RESTORED", self.invoke("upgrade", mode, 76))
             self.check_installed_voice()
 
+    def interrupted_upgrade(self, stopped=True):
+        self.shell = deploy.compact_loader(self.files, self.values).replace("/tmp/", "./tmp/").replace(
+            "/proc/sys/vm/", "./tmp/mock_vm/").replace(
+            "export PATH=/bin:/usr/bin:/sbin:/usr/sbin", "").replace(
+            'ACTION=$1', deploy.template(MOCK, self.values) + '\nACTION=$1')
+        self.start_installed_voice()
+        runtime = self.root / "tmp/current/runtime"
+        runtime.mkdir(exist_ok=True)
+        with (runtime / "manifest.sha256").open("w") as m:
+            for name in ("native_first_client.sh", "ettsc"):
+                (runtime / name).write_bytes(b"test")
+                m.write(deploy.sha(b"test") + "  " + name + "\n")
+        if stopped:
+            switch = self.root / "tmp/sw"
+            shutil.copytree(self.root / "seed", switch / "new")
+            self.flag.rename(switch / "enabled")
+            (runtime.parent / "stopped").write_text("RESTORED\n")
+            (runtime.parent / "run/ready").unlink()
+
+    def test_resume_after_start_memory_rejection(self):
+        self.interrupted_upgrade()
+        (self.root / "busy").touch()
+        self.invoke("resume-upgrade", code=70)
+        (self.root / "busy").unlink()
+        output = self.invoke("resume-upgrade")
+        self.assertIn("OLD_RUNTIME_RELEASED", output)
+        self.assertIn("VOICE_COMMITTED", output)
+        self.assertIn("VOICE_STANDBY_READY", self.invoke("status"))
+
+    def test_compact_upgrade(self):
+        self.interrupted_upgrade(stopped=False)
+        self.assertNotIn("VOICE_CACHE_RECLAIMED", self.invoke("upgrade"))
+        self.assertIn("VOICE_STANDBY_READY", self.invoke("status"))
+
+    def test_recent_fw_allocation_failure(self):
+        self.interrupted_upgrade(stopped=False)
+        vm = self.root / "tmp/mock_vm"
+        vm.mkdir()
+        for name in ("drop_caches", "compact_memory"):
+            (vm / name).touch()
+        self.shell = self.shell.replace("env_alloc_failed() { return 1; }",
+                                        "env_alloc_failed() { return 0; }")
+        output = self.invoke("upgrade")
+        self.assertIn("VOICE_CACHE_RECLAIMED", output)
+        for name in ("drop_caches", "compact_memory"):
+            self.assertEqual((vm / name).read_text(), "1\n")
+        self.assertIn("VOICE_COMMITTED", output)
+
+    def released_new_package(self):
+        self.interrupted_upgrade()
+        runtime = self.root / "tmp/current/runtime"
+        manifest = runtime / "manifest.sha256"
+        with tarfile.open(self.root / "seed/core.tar.xz") as core:
+            pin = deploy.sha(core.extractfile("manifest.sha256").read())
+        with manifest.open("a") as m:
+            m.write(deploy.sha(b"verified") + "  remaining\n")
+        self.shell = self.shell.replace(pin, deploy.sha(manifest.read_bytes()))
+        shutil.rmtree(self.root / "tmp/sw/new")
+        return runtime
+
+    def test_resume_after_failed_restore_rebuilt_runtime(self):
+        runtime = self.released_new_package()
+        (runtime / "remaining").write_bytes(b"verified")
+        self.assertIn("VOICE_COMMITTED", self.invoke("resume-upgrade"))
+        self.assertIn("VOICE_STANDBY_READY", self.invoke("status"))
+
+    def test_resume_after_failed_restore_released_both_copies(self):
+        runtime = self.released_new_package()
+        for name in ("ettsc", "native_first_client.sh"):
+            (runtime / name).unlink()
+        (runtime / "remaining").write_bytes(b"unexpected")
+        self.invoke("resume-upgrade", code=71)
+        self.assertFalse((self.root / "tmp/sw/new").exists())
+        self.assertEqual((self.flag.parent / "install.sha256").read_bytes(), b"old")
+        (runtime / "remaining").write_bytes(b"verified")
+        self.assertIn("VOICE_COMMITTED", self.invoke("resume-upgrade"))
+        self.assertIn("VOICE_STANDBY_READY", self.invoke("status"))
+
+    def test_live_version_keeps_running_until_swap(self):
+        self.interrupted_upgrade(stopped=False)
+        self.shell = self.shell.replace(self.values["LIVE_INSTALL"], deploy.sha(b"live"))
+        current = self.flag.parent / "install.sha256"
+        current.write_bytes(b"live")
+        self.assertIn("EXPANSION_VERIFIED", self.invoke("verify-upgrade"))
+        self.assertEqual(current.read_bytes(), b"live")
+        self.assertIn("VOICE_COMMITTED", self.invoke("upgrade"))
+        self.assertEqual(deploy.sha(current.read_bytes()), self.values["NEW_INSTALL"])
+
+    def test_resume_rolls_back_without_duplicate_files(self):
+        self.interrupted_upgrade()
+        self.assertIn("VOICE_PREVIOUS_RESTORED", self.invoke("resume-upgrade", "failed_update", 76))
+        self.check_installed_voice()
+        for name in ("doubao-voice", "core.tar.xz"):
+            self.assertEqual((self.flag.parent / name).read_bytes(), (self.root / "seed" / name).read_bytes())
+
     def test_boot_preserves_maintenance(self):
         before, after = self.files["boot.before"], self.files["boot.voice"]
         injected = deploy.template(deploy.HOOK, self.values).encode()
@@ -197,7 +292,7 @@ class Deployment(unittest.TestCase):
         self.assertEqual(after.count(injected), 1)
         self.assertGreater(after.index(injected), after.index(b'/bin/sh "$core"'))
         for action in ("stage", "install", "verify", "rollback", "status", "recover", "boot-test",
-                       "verify-upgrade", "upgrade"):
+                       "verify-upgrade", "upgrade", "resume-upgrade", "check-live", "replace-live"):
             deploy.command(action, self.files, self.values)
 
 

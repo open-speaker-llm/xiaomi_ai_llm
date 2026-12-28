@@ -17,20 +17,28 @@ import standby
 
 sha = manage.sha
 CACHE = manage.ROOT / "backups/lx06-muse-dialogue-offline-20261227"
-PACKAGE = CACHE / "ram-trial/out-native-4/persistent"
-SAVED = CACHE / "voice-install-v4"
-PIN = "7fa42040f92ec7d99c2eefb7cae11d9858fa0d17010edf359d431584525852e9"
+RELEASE = 7
+LIVE_VERSION = 6
+PACKAGE = CACHE / f"ram-trial/out-native-{RELEASE}/persistent"
+SAVED = CACHE / f"voice-install-v{RELEASE}"
+PIN = "6b05860d8ab863e924a73a550b36eafe4f211ea8131deb19e5ef11cd934bfabd"
 PREVIOUS = {
-    "PREVIOUS_BOOT": "14e75bd12d3b439e070567f20dce1104d610eab5c937e5a6bb0f09a5ed7d7240",
-    "PREVIOUS_LOADER": "fe2971a45d9c4caf6be471c3ecf2b55adf8efcd7e799707e06f2d0194cfa8137",
-    "PREVIOUS_PACK": "94ab282708f7cabefa0a8d14fafffb5d39374ec7978fd8cda411cec69e72adbb",
-    "PREVIOUS_INSTALL": "c5f8308bcbaa8f7558a66ca4cbec5f8b1adb09d61fb79cb637a17b7ddc1d21d8",
+    "PREVIOUS_BOOT": "f3b542538fe0b032087fa464cae0dbd2388361451fecc652dc89c7be5389b10d",
+    "PREVIOUS_LOADER": "8cde03be78ffa670e00b9e757da5ae508bc5d0737178bc2fedd818f2a02f0bb7",
+    "PREVIOUS_PACK": "34c07a7dd215c746cb6c87cfa614ac1270dc4ef5dba692919e1e7671b4a54a48",
+    "PREVIOUS_INSTALL": "7fa42040f92ec7d99c2eefb7cae11d9858fa0d17010edf359d431584525852e9",
+}
+LIVE = {
+    "LIVE_BOOT": "0681e87a6bfc6dd64f2abd616384b0166d7c5e673249f0a579599d491845da28",
+    "LIVE_PACK": "93e1e8f98dd023ef7df07c2fbad40b95d562cce11c1d28e55284c04915db7f0a",
+    "LIVE_LOADER": "81b662ac023627efce29d7e1c03256f34171cc495e5a1b290d7f064f2e4e2df0",
+    "LIVE_INSTALL": "4ab6dde61d05694c83b10fd3815837af2942e563859d7c9d70db0ad90eca0039",
 }
 XZ = "0fef99d91061c62336d15b251b392d93a79122c3d78a4460539b03cec0f92983"
 
 # 维护、网关及 SSH 初始化保持原样。只替换语音服务的启动分支。
-HOOK = """# LX06_MUSE_NATIVE_DUPLEX_V4
-voice=/data/lx06-muse-voice-v4
+HOOK = """# LX06_MUSE_NATIVE_DUPLEX_V@RELEASE@
+voice=/data/lx06-muse-voice-v@RELEASE@
 if valid_dir "$voice" && valid_file "$voice/voice.sh" @LOADER@ &&
     valid_file "$voice/boot.before" @BOOT@ &&
     [ ! -L "$voice/voice.tar.xz" ] && [ -f "$voice/voice.tar.xz" ] &&
@@ -88,7 +96,7 @@ def build():
                                     {"id": lzma.FILTER_LZMA2, "preset": 6, "dict_size": 1048576}])
     if lzma.decompress(packed) != data:
         raise ValueError("压缩包验证失败")
-    v.update(PACK=sha(packed), XZ=XZ, **PREVIOUS)
+    v.update(PACK=sha(packed), XZ=XZ, **PREVIOUS, **LIVE, RELEASE=str(RELEASE), LIVE_VERSION=str(LIVE_VERSION))
     common = (manage.HERE / "guard.sh").read_text()
     prefix = "#!/bin/sh\n" + common[common.index("set -u\n"):common.index("base() {")]
     prefix += common[common.index("preview() {"):common.index("preflight() {")]
@@ -107,7 +115,7 @@ def build():
 
 
 PREFIX = r"""
-V=/data/lx06-muse-voice-v4
+V=/data/lx06-muse-voice-v@RELEASE@
 S=/data/lx06-maintenance/ssh-start.sh
 M=/data/lx06-maintenance
 O=/data/lx06-route
@@ -133,7 +141,7 @@ if hash_is "$S" @BOOT@; then
     current=@BOOT@
     reserve=2200
 elif hash_is "$S" @PREVIOUS_BOOT@; then
-    old=/data/lx06-muse-voice-v3
+    old=/data/lx06-muse-voice-v4
     private "$old" && hash_is "$old/voice.sh" @PREVIOUS_LOADER@ &&
         hash_is "$old/voice.tar.xz" @PREVIOUS_PACK@ &&
         sh "$old/voice.sh" status | grep -q ' VOICE_STANDBY_READY$' || exit 12
@@ -181,6 +189,12 @@ case "$action" in
     if hash_is "$S" @AFTER@; then
         echo VOICE_AUTO_ENABLED
         sh "$V/voice.sh" status @AFTER@
+        mail=/data/lx06-muse/wake-mail.json
+        if absent "$mail"; then echo MAIL_NOT_SET
+        elif [ ! -L "$mail" ] && [ -f "$mail" ] && [ -s "$mail" ] &&
+            [ "$(ls -ln "$mail" | awk '{print $1,$2,$3,$4}')" = '-rw------- 1 0 0' ]; then
+            echo MAIL_PRIVATE_OK
+        else echo MAIL_FILE_UNSAFE; fi
     elif hash_is "$S" @BOOT@; then
         echo ORIGINAL_BOOT
         sh "$O/manager.sh" status | grep -x FULL_READY
@@ -202,13 +216,97 @@ esac
 """
 
 
+def compact_loader(files, values):
+    """只在切换时使用。保留原安装包和回退包，移走内存中重复的文件。"""
+    loader = files["voice.sh"].decode()
+    with tarfile.open(fileobj=io.BytesIO(lzma.decompress(files["voice.tar.xz"]))) as voice:
+        with tarfile.open(fileobj=io.BytesIO(voice.extractfile("core.tar.xz").read())) as core:
+            values = dict(values, RUNTIME_LIST=sha(core.extractfile("manifest.sha256").read()))
+
+    def change(original, replacement):
+        nonlocal loader
+        if loader.count(original) != 1:
+            raise ValueError("切换入口与原版不匹配")
+        loader = loader.replace(original, replacement)
+
+    change("\nundo_upgrade() {", "\n" + template((HERE / "compact.sh").read_text(), values) + "\nundo_upgrade() {")
+    change('        previous_package "$T/previous" || exit 82',
+           '        complete_previous || exit 82')
+    change('    previous_package "$N" && { ready "$N"',
+           '    release_new_copy || exit 87\n    previous_package "$N" && { ready "$N"')
+    change('    mv "$T/new" "$N" && stock_ready upgrade && start_runtime ' + values["NEW_INSTALL"],
+           '    finish_upgrade\n}\nfinish_upgrade() {\n'
+           '    mv "$T/new" "$N" && release_duplicates && stock_ready upgrade && start_runtime ' +
+           values["NEW_INSTALL"])
+    change('        arm && online || return 76', '        arm && online && complete_previous || return 76')
+    change('    upgrade|verify-upgrade) upgrade', '    resume-upgrade) resume_upgrade || exit $? ;;\n'
+           '    upgrade|verify-upgrade) upgrade')
+    return loader
+
+
+def verify_archives(values):
+    for version, prefix in ((4, "PREVIOUS"), (LIVE_VERSION, "LIVE")):
+        saved = CACHE / f"voice-install-v{version}"
+        for name, pin in (("boot.before", "BOOT"), ("boot.voice", prefix + "_BOOT"),
+                          ("voice.sh", prefix + "_LOADER"), ("voice.tar.xz", prefix + "_PACK")):
+            f = saved / name
+            if f.is_symlink() or sha(f.read_bytes()) != values[pin]:
+                raise ValueError(f"本机第{version}版归档不符")
+        data = lzma.decompress((saved / "voice.tar.xz").read_bytes())
+        old = CACHE / f"ram-trial/out-native-{version}/persistent"
+        if sha((old / "install.sha256").read_bytes()) != values[prefix + "_INSTALL"]:
+            raise ValueError("旧版安装清单不符")
+        if archive({f: (old / f).read_bytes() for f in manage.FILES}) != data:
+            raise ValueError("归档内容与旧版程序不符")
+
+
 def command(action, files, values):
-    payload = archive(files) if action == "stage" else b""
-    script = manage.HEADER.split("valid() {")[0] + PREFIX
+    payload = archive(files) if action in ("stage", "replace-live", "check-live") else b""
+    header = manage.HEADER.split("valid() {")[0]
+    running = ("check-live", "replace-live", "upgrade", "verify-upgrade")
+    if action in ("status", "boot-test", *running):
+        # 核对实际只读根分区和运行中的程序。强身份由同一次启动的管理进程持有。
+        # fw_env 读取下一次启动参数可能因连续内存不足而失败。
+        first = header.index('[ "$(fw_env -g board_id)"')
+        last = header.index('[ "$(uci -c /usr/share/mico')
+        header = header[:first] + header[last:]
+    script = header + PREFIX
+    if action in running:
+        script += r"""
+private "$N" && { hash_is "$N/install.sha256" @LIVE_INSTALL@ ||
+    hash_is "$N/install.sha256" @PREVIOUS_INSTALL@; } &&
+    (cd "$N" && sha256sum -c install.sha256 >/dev/null) &&
+    hash_is "$N/payload.sha256" @NEW_PAYLOAD@ &&
+    awk 'NR==1{ok=(NF==11 && $1=="LX06_FULL_IDENTITY_V1" && $8=="LX06" &&
+        $9=="1.94.14" && $10=="3" && $11=="boot0")}END{exit !(NR==1 && ok)}' "$R/run/identity.proof" &&
+    sh "$N/manager.sh" status | grep -qx FULL_READY || exit 30
+"""
     if action == "stage":
         script += STAGE
+    elif action in ("replace-live", "check-live"):
+        verify_archives(values)
+        script += "action=" + action + "\n" + (HERE / "replace_live.sh").read_text()
+    elif action in ("resume-upgrade", "upgrade"):
+        payload = compact_loader(files, values).encode()
+        subprocess.run(["/bin/sh", "-n"], input=payload, check=True)
+        script += "action=" + action + "\n"
+        script += r"""
+files_ok "$V" && hash_is "$S" @PREVIOUS_BOOT@ || exit 19
+helper=$(mktemp /tmp/.lx06-voice-job.XXXXXX)
+trap 'rm -f "$helper"' EXIT
+cat >"$helper"
+hash_is "$helper" @UPLOAD@ && sh -n "$helper" || exit 24
+log=$(mktemp /tmp/lx06-voice-change.XXXXXX)
+trap - EXIT
+(
+    trap '' HUP
+    trap 'rm -f "$helper"' EXIT
+    /bin/sh "$helper" "$action" @AFTER@
+) </dev/null >"$log" 2>&1 &
+echo "JOB $! $log"
+"""
     elif action in ("install", "rollback", "recover", "verify", "boot-test", "status",
-                    "verify-upgrade", "upgrade"):
+                    "verify-upgrade"):
         script += "action=" + action + "\n" + RUN
     else:
         raise ValueError("无效操作")
@@ -221,7 +319,8 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=("build", "stage", "verify", "install", "status",
-                                           "rollback", "recover", "boot-test", "verify-upgrade", "upgrade"))
+                                           "rollback", "recover", "boot-test", "verify-upgrade", "upgrade",
+                                           "resume-upgrade", "check-live", "replace-live"))
     args = parser.parse_args()
     files, v = build()
     print("BOOT", v["AFTER"], "PACK_BYTES", len(files["voice.tar.xz"]), flush=True)

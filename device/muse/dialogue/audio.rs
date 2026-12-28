@@ -6,6 +6,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 #[path = "echo.rs"]
 mod echo;
+#[path = "wake.rs"]
+mod wake_mail;
 
 const LEASE: &str = "/tmp/native_followup/duplex.lease";
 const PLAYING: &str = "/tmp/native_followup/duplex.play";
@@ -310,6 +312,34 @@ impl Output {
         Ok(())
     }
 }
+// 等待灯只跟随本次口令。连接失败、提前返回和正常交接都回收进程。
+struct WakeLight(Child);
+impl WakeLight {
+    fn start() -> Option<Self> {
+        Command::new("/bin/sh")
+            .args([
+                "-c",
+                include_str!("wake_led.sh"),
+                "muse-wait",
+                &std::process::id().to_string(),
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(Self)
+            .ok()
+    }
+}
+impl Drop for WakeLight {
+    fn drop(&mut self) {
+        if matches!(self.0.try_wait(), Ok(None)) {
+            unsafe { libc::kill(self.0.id() as libc::pid_t, libc::SIGTERM) };
+            wait_worker(&mut self.0);
+        }
+    }
+}
+
 struct Live<'a> {
     session: &'a Session,
     trigger: Trigger,
@@ -318,6 +348,7 @@ struct Live<'a> {
     busy: Option<u64>,
     lease: Option<u64>,
     socket_ino: Option<u64>,
+    waiting: Option<WakeLight>,
     led: Option<Child>,
     indicator: Option<u64>,
     out: Output,
@@ -334,7 +365,7 @@ struct Live<'a> {
     closed: bool,
 }
 impl<'a> Live<'a> {
-    fn acquire(session: &'a Session, trigger: Trigger) -> R<Self> {
+    fn acquire(session: &'a Session, trigger: Trigger, waiting: Option<WakeLight>) -> R<Self> {
         idle()?;
         trigger.verify()?;
         if !session.owned() || mono_ms()?.saturating_sub(trigger.at) > 40000 {
@@ -350,6 +381,7 @@ impl<'a> Live<'a> {
             busy: None,
             lease: None,
             socket_ino: None,
+            waiting,
             led: None,
             indicator: None,
             out: Output::default(),
@@ -479,7 +511,8 @@ impl Duplex for Live<'_> {
         }
         Ok(())
     }
-    fn begin(&mut self) -> R<()> {
+    fn begin(&mut self, mut greeting: Vec<u8>) -> R<()> {
+        self.waiting.take();
         self.check()?;
         if self.lease.is_some() || mono_ms()?.saturating_sub(self.trigger.at) > 45000 {
             return Err("stale_wake");
@@ -516,8 +549,21 @@ impl Duplex for Live<'_> {
             return Err("indicator_mode");
         }
         self.indicator = Some(marker.ino());
-        play_checked(&ready_chime(), || self.check())?;
+        // 只播放一次开场提示。保留播放器预热和尾音消退时间，期间授权仍为 pending。
+        if greeting.is_empty() {
+            greeting = ready_chime();
+        } else {
+            let n = greeting.len();
+            let lead = LEAD_MS * 48;
+            greeting.resize(lead + n + ECHO_TAIL.as_millis() as usize * 48, 0);
+            greeting.copy_within(..n, lead);
+            greeting[..lead].fill(0);
+        }
+        play_checked(&greeting, || self.check())?;
         self.led_ok()?;
+        if mono_ms()?.saturating_sub(self.trigger.at) > 45000 {
+            return Err("stale_wake");
+        }
         self.publish()?;
         self.last_block = Instant::now();
         println!("DIALOGUE_NATIVE enabled={}", u8::from(self.overlap.enabled));
@@ -629,6 +675,7 @@ impl Duplex for Live<'_> {
             return;
         }
         self.closed = true;
+        self.waiting.take();
         release(LEASE, &mut self.lease);
         self.out.cancel();
         self.finish_indicator();
@@ -664,17 +711,31 @@ pub(crate) fn call() -> R<()> {
     let _lock = exclusive()?;
     idle()?;
     check_hash(LED, env!("DIALOGUE_LED"))?;
-    let s = lookup(true)?;
+    let (s, state) = lookup_with_status(true)?;
     trigger.verify()?;
-    let mut w = resume::connect_checked(&s, || {
+    let mut waiting = match state {
+        "SUSPENDED" | "STARTING" => WakeLight::start(),
+        _ => None,
+    };
+    let verify = || {
         trigger.verify()?;
         if mono_ms()?.saturating_sub(trigger.at) > 40000 {
             return Err("invocation_expired");
         }
         Ok(())
-    })?;
+    };
+    let (s, mut w) = if matches!(state, "SUSPENDED" | "STARTING") && mail::configured()? {
+        wake_mail::start(&s, state, &verify)?
+    } else {
+        let link = resume::connect_checked(&s, verify, || {
+            if waiting.is_none() {
+                waiting = WakeLight::start();
+            }
+        })?;
+        (s, link)
+    };
     println!("DIALOGUE_LINK_OK");
-    let mut local = Live::acquire(&s, trigger)?;
+    let mut local = Live::acquire(&s, trigger, waiting)?;
     dialogue::run(&mut w, &mut local, &s.node)
 }
 

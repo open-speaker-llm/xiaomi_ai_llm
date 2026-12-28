@@ -5,7 +5,8 @@ use std::time::Duration;
 
 pub(crate) trait Duplex {
     fn check(&self) -> R<()>;
-    fn begin(&mut self) -> R<()>;
+    // 空音频沿用双音。播完并确认设备仍可用后才能开始收音。
+    fn begin(&mut self, greeting: Vec<u8>) -> R<()>;
     fn pump(&mut self, held: bool) -> R<()>;
     fn next_frame(&mut self) -> R<Option<[u8; FRAME]>>;
     fn enqueue(&mut self, data: &[u8]) -> R<()>;
@@ -228,10 +229,63 @@ impl Turns {
     }
 }
 
+// 只在本次通话获准后、开放麦克风前接收一段问候。
+// 它没有用户发言标识，不能作为普通回复进入多轮对话的队列。
+#[derive(Default)]
+struct Greeting {
+    admitted: Duration,
+    last_sound: Option<Duration>,
+    provider: Option<String>,
+    pcm: Vec<u8>,
+    rejected: bool,
+}
+impl Greeting {
+    const WAIT: Duration = Duration::from_millis(1600);
+    const GAP: Duration = Duration::from_millis(360);
+    const MAX_PCM: usize = 4 * 48000;
+    fn finished(&self, now: Duration) -> bool {
+        let elapsed = now.saturating_sub(self.admitted);
+        self.rejected
+            || elapsed >= Duration::from_secs(6)
+            || match self.last_sound {
+                Some(last) => now.saturating_sub(last) >= Self::GAP,
+                None => elapsed >= Self::WAIT,
+            }
+    }
+    fn collect(&mut self, e: &Value, now: Duration) -> R<()> {
+        if self.finished(now) {
+            return Ok(());
+        }
+        let Some(data) = audio_data(e)? else {
+            return Ok(());
+        };
+        let silent = data.iter().all(|&v| v == 0);
+        if silent && self.last_sound.is_none() {
+            return Ok(());
+        }
+        let provider = identifier(e, "response_id");
+        if self.last_sound.is_some() && self.provider != provider {
+            return Ok(());
+        }
+        if self.pcm.len() + data.len() > Self::MAX_PCM {
+            self.pcm = Vec::new();
+            self.rejected = true;
+            return Ok(());
+        }
+        if !silent {
+            self.provider = provider;
+            self.last_sound = Some(now);
+        }
+        self.pcm.extend_from_slice(&data);
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 struct State {
     turns: Turns,
     admission: Reply,
+    greeting: Greeting,
     started: bool,
     lines: Vec<u8>,
 }
@@ -282,6 +336,9 @@ impl State {
                         return Err("early_hold");
                     }
                     self.admission.event(&e, call)?;
+                    if kind == "hatch.voice.session" {
+                        self.greeting.admitted = now;
+                    }
                     if self.started && self.admission.held {
                         a.pump(true)?;
                     }
@@ -291,6 +348,14 @@ impl State {
                         || audio_data(&e)?.is_some_and(|p| p.iter().any(|b| *b != 0))
                     {
                         return Err("media_before_session");
+                    }
+                }
+                _ if !self.started && kind != "conversation.item.added" => {
+                    if (e["call_id"].is_null() || e["call_id"] == call)
+                        && (e["session_id"].is_null()
+                            || e["session_id"].as_str() == self.admission.session.as_deref())
+                    {
+                        self.greeting.collect(&e, now)?;
                     }
                 }
                 _ => {
@@ -319,7 +384,7 @@ impl State {
         call: &str,
         node: &str,
     ) -> R<()> {
-        w.event(json!({"type":"hatch.voice.call.start","call_id":call,"device_id":node,"call_media_type":"audio","proactive_greeting_enabled":false,"screen":false}))?;
+        w.event(json!({"type":"hatch.voice.call.start","call_id":call,"device_id":node,"call_media_type":"audio","proactive_greeting_enabled":true,"screen":false}))?;
         w.event(json!({"type":"hatch.voice.capability.offer","end_call_stop":1}))?;
         let zero = STANDARD.encode([0u8; FRAME]);
         let clock = Instant::now();
@@ -333,14 +398,25 @@ impl State {
                 return Ok(());
             }
             if !self.started {
-                if clock.elapsed() > Duration::from_secs(16) {
+                if (!self.admission.ready || self.admission.held)
+                    && clock.elapsed() > Duration::from_secs(16)
+                {
                     return Err("ready_timeout");
                 }
-                if !self.admission.ready || self.admission.held {
+                if !self.admission.ready
+                    || self.admission.held
+                    || !self.greeting.finished(clock.elapsed())
+                {
                     continue;
                 }
                 a.check()?;
-                a.begin()?;
+                if let Some(id) = self.greeting.provider.take() {
+                    self.turns.stale.remember(id);
+                }
+                let pcm = std::mem::take(&mut self.greeting.pcm);
+                let spoken = !pcm.is_empty();
+                a.begin(pcm)?;
+                println!("DIALOGUE_GREETING spoken={}", u8::from(spoken));
                 self.started = true;
                 self.turns.activity = clock.elapsed();
                 next = self.turns.activity;
@@ -425,6 +501,62 @@ mod tests {
         }
     }
     #[test]
+    fn greeting_has_a_short_window_and_silence_does_not_extend_it() {
+        let mut g = Greeting {
+            admitted: T,
+            ..Default::default()
+        };
+        let expiry = T + Greeting::WAIT;
+        g.collect(&audio("silent", 0), expiry - T).unwrap();
+        assert!(!g.finished(expiry - T));
+        assert!(g.finished(expiry));
+        g.collect(&audio("late", 1), expiry).unwrap();
+        assert!(g.pcm.is_empty());
+    }
+    #[test]
+    fn one_greeting_cannot_claim_a_user_turn_or_another_session() {
+        let mut state = State::default();
+        let mut dev = Device::default();
+        let admitted = json!({"type":"hatch.voice.session","call_id":"ok","session_id":"s"});
+        let mut wrong = audio("foreign", 8);
+        wrong["session_id"] = json!("wrong");
+        let mut wrong_call = audio("foreign", 9);
+        wrong_call["call_id"] = json!("other");
+        let mut pkt = session(admitted, 200);
+        for e in [
+            wrong,
+            wrong_call,
+            begin("unexpected"),
+            turn("unexpected"),
+            audio("a", 2),
+            audio("b", 9),
+            audio("a", 3),
+        ] {
+            writeln!(pkt.data, "{e}").unwrap();
+        }
+        state.receive(pkt, "ok", &mut dev, T).unwrap();
+        assert_eq!(
+            state.greeting.pcm,
+            [vec![2; FRAME], vec![3; FRAME]].concat()
+        );
+        assert!(!state.greeting.finished(T + Greeting::GAP - T));
+        assert!(state.greeting.finished(T + Greeting::GAP));
+        assert_eq!(
+            (state.turns.sent, state.turns.turns, state.turns.delivered),
+            (0, 0, 0)
+        );
+        assert!(state.turns.item.is_none() && !dev.live && dev.heard.is_empty());
+    }
+    #[test]
+    fn oversized_greeting_is_discarded_instead_of_playing_a_fragment() {
+        let mut g = Greeting::default();
+        let e = audio("open", 1);
+        for _ in 0..=Greeting::MAX_PCM / FRAME {
+            g.collect(&e, T).unwrap();
+        }
+        assert!(g.finished(T) && g.pcm.capacity() == 0);
+    }
+    #[test]
     fn only_incomplete_lines_are_retained() {
         let packet = |data: &[u8], end| Input {
             id: 1,
@@ -432,12 +564,15 @@ mod tests {
             data: data.to_vec(),
             end,
         };
-        let mut state = State::default();
+        let mut state = State {
+            started: true,
+            ..State::default()
+        };
         state.admission.http = true;
         state.admission.ready = true;
         state.turns.sent = 1;
         let mut dev = Device::default();
-        dev.begin().unwrap();
+        dev.begin(Vec::new()).unwrap();
         let setup = format!("\r\n{}\n{}\n", begin("i"), turn("i"));
         let line = format!("{}\r\n", audio("r", 7));
         let cut = line.len() / 2;
@@ -503,7 +638,7 @@ mod tests {
     #[test]
     fn suppressed_or_stale_audio_and_events_cannot_reopen_playback() {
         let mut dev = Device::default();
-        dev.begin().unwrap();
+        dev.begin(Vec::new()).unwrap();
         let mut turns = Turns {
             sent: 1,
             ..Default::default()
@@ -532,7 +667,7 @@ mod tests {
     #[test]
     fn late_foreign_turn_cannot_substitute_new_provider_audio() {
         let mut dev = Device::default();
-        dev.begin().unwrap();
+        dev.begin(Vec::new()).unwrap();
         let mut state = Turns {
             sent: 1,
             ..Default::default()
@@ -597,7 +732,7 @@ mod tests {
             ..Default::default()
         };
         let mut d = Device::default();
-        d.begin().unwrap();
+        d.begin(Vec::new()).unwrap();
         for n in 0..1024 {
             let now = Duration::from_secs(n * 6);
             let id = n.to_string();
@@ -632,7 +767,7 @@ mod tests {
     #[test]
     fn zero_keepalives_do_not_refresh_playback() {
         let mut dev = Device::default();
-        dev.begin().unwrap();
+        dev.begin(Vec::new()).unwrap();
         let mut turns = Turns {
             sent: 1,
             ..Default::default()

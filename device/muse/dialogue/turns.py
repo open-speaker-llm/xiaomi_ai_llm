@@ -6,7 +6,7 @@ import json
 from musegadget.noise.envelope import ApplicationResponse, ServiceFrame
 
 
-def simulate(read, emit, event, call_id):
+def simulate(read, emit, event, call_id, greet):
     def speech(i):
         event({"type": "input_audio_buffer.speech_started", "item_id": i})
 
@@ -32,6 +32,10 @@ def simulate(read, emit, event, call_id):
             }
         )
 
+    pcm("silence", 0)
+    if greet:
+        pcm("opening", 42)
+        pcm("opening", 43)
     n = 0
     while True:
         f = read()
@@ -57,6 +61,8 @@ def simulate(read, emit, event, call_id):
         n += 1
         if n == 2:
             speech("1")
+            if greet:
+                pcm("opening", 99)
             pcm("a", 10, 71000)
             turn("1")
             event(

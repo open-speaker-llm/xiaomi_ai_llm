@@ -56,8 +56,13 @@ def stage(work):
     change(
         src / "main.rs",
         '        Some("wait-once") => one_call(),',
-        '        Some("dialogue") => speaker::duplex_audio::call(),\n        Some("wait-once") => one_call(),',
+        '        Some("dialogue") => speaker::duplex_audio::call(),\n'
+        '        Some("mail-setup") => mail::setup(),\n'
+        '        Some("mail-check") => mail::check(),\n'
+        '        Some("wait-once") => one_call(),',
     )
+    change(src / "main.rs", "mod resume;", "mod mail;\nmod resume;")
+    shutil.copyfile(HERE / "mail.rs", src / "mail.rs")
     change(
         src / "speaker.rs",
         "cd35f78f7d26efe518d80cfa867b69fbca9675206e08699624203172bc1f3097",
@@ -78,9 +83,12 @@ def stage(work):
         with (src / (target + ".rs")).open("a") as out:
             out.write(f"\npub(crate) mod {submodule};\n")
     shutil.copyfile(HERE / "echo.rs", src / "speaker/echo.rs")
+    shutil.copyfile(HERE / "wake.rs", src / "speaker/wake.rs")
+    shutil.copyfile(HERE / "wake_wait.pcm", src / "speaker/wake_wait.pcm")
     led = muse_led((work / "device/doubao/route/duplex_led.sh").read_text())
     test_indicator(work, common, led)
     (src / "speaker/muse_led.sh").write_text(led)
+    shutil.copyfile(HERE / "wake_led.sh", src / "speaker/wake_led.sh")
     (work / "hash.env").write_text(
         "export DIALOGUE_LED="
         + digests["common.sh"]
@@ -98,7 +106,8 @@ def stage(work):
         """        import sys
         if len(sys.argv)>1 and sys.argv[1]=='dialogue':
             from turns import simulate
-            simulate(read,emit,event,call_id)
+            assert first['proactive_greeting_enabled'] is True
+            simulate(read,emit,event,call_id,sys.argv[2]=='greet')
             return
         n = 0""",
     )

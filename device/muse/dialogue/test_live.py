@@ -37,17 +37,36 @@ COMMON = r"""
 RUN=./full/run
 full_followup_same_wake() { test "$(cat ./physical-wake)" = "$1"; }
 full_playback_led_effects() { test "$(cat case)" != no_led; }
-full_playback_led_rgb() { :; }
-full_playback_led_pixel() { :; }
-full_followup_led_finish() { rm -f "$RUN/playback-led.active"; }
+full_playback_led_rgb() { echo "ring $1" >> pixels; }
+full_playback_led_pixel() { echo "$1 $2" >> pixels; }
+full_followup_led_finish() { echo "off $2" >> pixels; rm -f "$RUN/playback-led.active"; }
 """
 PLAY = r"""#!/bin/sh
 set -eu
+if [ ! -e duplex.lease ]; then
+    [ -f full/run/playback-led.active ] && [ ! -e busy ] || exit 1
+    [ ! -e player_failure ] || exit 1
+    : >player_ready
+    count=0
+    while [ ! -e simulated_poll ]; do
+        [ "$count" -lt 300 ] || exit 1
+        sleep 0.01
+        count=$((count+1))
+    done
+    cat >waiting.pcm
+    [ ! -e duplex.lease ] && [ ! -e busy ] || exit 1
+    : >player_finished
+    exit 0
+fi
 read -r pid state extra < duplex.lease
-cat >/dev/null
 if [ "$state" = pending ]; then
+    cat >opening.pcm
+    read -r pid state extra < duplex.lease
+    [ "$state" = pending ] || exit 1
     [ "$(cat case)" != bad_cue ] || exit 1
     : >cue_ok
+else
+    cat >/dev/null
 fi
 """
 
@@ -105,6 +124,7 @@ def exercise(work, local):
         "speaker.rs",
         "speaker/duplex_audio.rs",
         "speaker/muse_led.sh",
+        "speaker/wake_led.sh",
     ):
         p = local / "src" / name
         code = p.read_text()
@@ -145,6 +165,11 @@ def exercise(work, local):
     )
     print(r.stdout)
     if (r.stdout.count("LOCAL_AUDIO_OK ") != 8
+            or "ORANGE_WAIT_NO_CAPTURE_OK" not in r.stdout
+            or "LOCAL_WAIT_CUE_NO_CAPTURE_OK" not in r.stdout
+            or "WAKE_MAIL_AND_POLL_DURING_CUE_OK" not in r.stdout
+            or "WAKE_CANCEL_BOTH_OK" not in r.stdout
+            or "MUSE_GREETING_BEFORE_CAPTURE_OK" not in r.stdout
             or "ECHO_CONVERGE_AND_INTERRUPT_OK" not in r.stdout
             or "ECHO_REFERENCE_REJECTED_NEAR_ACCEPTED" not in r.stdout):
         raise ValueError("音频集成测试未全部执行")

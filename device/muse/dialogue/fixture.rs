@@ -16,6 +16,25 @@ fn send_kind(source: &mut Child, kind: u8) {
     assert_eq!(ack, *b"y");
 }
 
+fn wait_for_orange() -> WakeLight {
+    fs::write("pixels", "").unwrap();
+    let worker = WakeLight::start().unwrap();
+    let t = Instant::now();
+    loop {
+        assert!(!Path::new(LEASE).exists() && !Path::new(BUSY).exists());
+        let pixels = fs::read_to_string("pixels").unwrap();
+        if pixels.contains("1 0x003cc8") {
+            assert!(pixels.contains("16 0x000920\n17 0x001a58\n0 0x003cc8"));
+            // 本机 AW20054 的 led_rgb 按 0xBBGGRR 排列。红色在最低字节。
+            assert!(!pixels.contains("0xc83c00"));
+            assert!(!pixels.contains("0x00c800"));
+            return worker;
+        }
+        assert!(t.elapsed() < MS * 1800, "没有看到橙色跑马灯 {pixels}");
+        sleep(MS * 10);
+    }
+}
+
 #[test]
 fn local_audio_path() {
     let mut source = Command::new("./source")
@@ -44,21 +63,114 @@ fn local_audio_path() {
         fs::write(PENDING, format!("LX06_MUSE_V1 {event}\nmuse\n")).unwrap();
         fs::write("private/dialogue.enabled", "LX06_MUSE_DIALOGUE_V1\n").unwrap();
         std::env::set_var("LX06_MUSE_WAKE", &wake);
+        std::env::set_var("LX06_MUSE_EVENT", &event);
         let t = Trigger::parse(wake, event, parent, ms).unwrap();
-        let mut device = Live::acquire(&s, t).unwrap();
+        let waiting = if case == "native" {
+            // 连接失败时回收等待灯。若此时静音，灯环也应自行退出。
+            drop(wait_for_orange());
+            assert!(!Path::new(INDICATOR).exists());
+            let mut lamp = wait_for_orange();
+            fs::write(MUTE, "1").unwrap();
+            wait_worker(&mut lamp.0);
+            assert!(lamp.0.wait().unwrap().success());
+            fs::remove_file(MUTE).unwrap();
+            assert!(!Path::new(INDICATOR).exists());
+            let lamp = wait_for_orange();
+            assert!(!socket.exists());
+            let prompt = include_bytes!("wake_wait.pcm");
+            let check = || {
+                assert!(
+                    !socket.exists() && !Path::new(LEASE).exists() && !Path::new(BUSY).exists()
+                );
+                t.verify()
+            };
+            // 播放器故意等待模拟的发信和查询，再读完整段音频。串行实现会超时。
+            let wait_for_player = || {
+                let started = Instant::now();
+                while !Path::new("player_ready").exists() {
+                    assert!(started.elapsed() < MS * 2000);
+                    sleep(MS * 5);
+                }
+                assert!(!Path::new("player_finished").exists());
+            };
+            for mute in [false, true] {
+                let result: R<()> = wake_mail::with_cue(&check, |begin, alive| {
+                    begin()?;
+                    wait_for_player();
+                    if mute {
+                        fs::write(MUTE, "1").unwrap();
+                        alive()?;
+                    }
+                    Err("mail_auth")
+                });
+                if mute {
+                    assert_eq!(result, Err("muted_or_cancelled"));
+                    fs::remove_file(MUTE).unwrap();
+                } else {
+                    assert_eq!(result, Err("mail_auth"));
+                }
+                assert!(!Path::new("player_finished").exists());
+                fs::remove_file("player_ready").unwrap();
+            }
+            fs::write("player_failure", "1").unwrap();
+            assert!(wake_mail::with_cue(&check, |begin, _| begin()).is_err());
+            fs::remove_file("player_failure").unwrap();
+            assert!(!Path::new("player_finished").exists());
+            println!("WAKE_CANCEL_BOTH_OK");
+            wake_mail::with_cue(&check, |begin, alive| {
+                begin()?;
+                wait_for_player();
+                alive()?;
+                assert_eq!(begin(), Err("duplicate_cue"));
+                assert!(!Path::new("player_finished").exists());
+                fs::write("simulated_poll", "ready").unwrap();
+                Ok(())
+            })
+            .unwrap();
+            assert!(Path::new("player_finished").exists());
+            println!("WAKE_MAIL_AND_POLL_DURING_CUE_OK");
+            assert_eq!(fs::read("waiting.pcm").unwrap(), prompt.as_slice());
+            println!("LOCAL_WAIT_CUE_NO_CAPTURE_OK");
+            send_pcm(&mut source);
+            println!("ORANGE_WAIT_NO_CAPTURE_OK");
+            Some(lamp)
+        } else {
+            None
+        };
+        let mut device = Live::acquire(&s, t, waiting).unwrap();
         assert_eq!(device.overlap.enabled, NATIVE_DUPLEX);
         device.overlap.enabled = case == "native";
         send_pcm(&mut source);
         assert!(device.sock.recv(&mut [0; 320]).is_err());
         if case == "no_led" || case == "bad_cue" {
-            assert!(device.begin().is_err(), "{case}");
+            assert!(device.begin(Vec::new()).is_err(), "{case}");
             assert!(fs::read_to_string(LEASE).unwrap().ends_with(" pending\n"));
             send_pcm(&mut source);
             assert!(device.sock.recv(&mut [0; 320]).is_err());
         } else {
+            let greeting = if case == "native" {
+                vec![42; FRAME]
+            } else {
+                Vec::new()
+            };
             device
-                .begin()
+                .begin(greeting)
                 .unwrap_or_else(|reason| panic!("{case} {reason}"));
+            let opening = fs::read("opening.pcm").unwrap();
+            if case == "native" {
+                let pixels = fs::read_to_string("pixels").unwrap();
+                assert!(pixels.contains("off muse-wait\nring 0x00c800"));
+                let lead = LEAD_MS * 48;
+                assert!(opening[..lead].iter().all(|&v| v == 0));
+                assert_eq!(opening[lead..lead + FRAME], [42; FRAME]);
+                assert_eq!(
+                    opening[lead + FRAME..],
+                    vec![0; ECHO_TAIL.as_millis() as usize * 48]
+                );
+                println!("MUSE_GREETING_BEFORE_CAPTURE_OK");
+            } else {
+                assert_eq!(opening, ready_chime());
+            }
             assert!(dir.join("cue_ok").is_file());
             fs::remove_file("cue_ok").unwrap();
             assert!(fs::read_to_string(LEASE).unwrap().ends_with(" muse\n"));

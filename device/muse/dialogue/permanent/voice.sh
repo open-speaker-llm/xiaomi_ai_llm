@@ -1,6 +1,6 @@
 # 装载已验证的语音程序。公共校验、锁、按键交接和原版恢复函数由 deploy.py 加入。
-V=/data/lx06-muse-voice-v4
-PREV=/data/lx06-muse-voice-v3
+V=/data/lx06-muse-voice-v@RELEASE@
+PREV=/data/lx06-muse-voice-v4
 S=$M/ssh-start.sh
 T=/tmp/lx06-muse-switch
 XZ=/data/lx06-full/xzdec
@@ -197,9 +197,12 @@ rollback() {
     restore_original || return $?
     tidy || note CHECK_TEMPORARY
 }
-# 前后两版 的语音组件和豆包完全一致。只切换空闲时的客户端，最后提交开机入口。
+# 闪存中的恢复入口固定为第四版。替换闪存副本时，内存中的现用版本仍在待机。
+previous_digest() {
+    if hash_is "$1/install.sha256" @LIVE_INSTALL@; then echo @LIVE_INSTALL@; else echo @PREVIOUS_INSTALL@; fi
+}
 previous_package() {
-    package "$1" @PREVIOUS_INSTALL@ && hash_is "$1/payload.sha256" @NEW_PAYLOAD@
+    package "$1" "$(previous_digest "$1")" && hash_is "$1/payload.sha256" @NEW_PAYLOAD@
 }
 previous_ready() {
     previous_package "$N" && ready "$N" "$TRIAL" && hash_is "$FLAG" @FLAG@ &&
@@ -225,7 +228,7 @@ undo_upgrade() {
         fi
         absent "$N" && mv "$T/previous" "$N" || exit 86
     fi
-    previous_package "$N" && { ready "$N" "$TRIAL" || start_runtime @PREVIOUS_INSTALL@; } || exit 87
+    previous_package "$N" && { ready "$N" "$TRIAL" || start_runtime "$(previous_digest "$N")"; } || exit 87
     if absent "$FLAG"; then
         hash_is "$T/enabled" @FLAG@ && mv "$T/enabled" "$FLAG" || exit 88
     fi

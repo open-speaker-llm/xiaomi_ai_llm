@@ -423,6 +423,13 @@ pub fn cue_test() -> R<()> {
     Ok(())
 }
 fn play_checked(data: &[u8], check: impl Fn() -> R<()>) -> R<()> {
+    play_checked_started(data, check, || Ok(()))
+}
+fn play_checked_started(
+    data: &[u8],
+    check: impl Fn() -> R<()>,
+    started: impl Fn() -> R<()>,
+) -> R<()> {
     check()?;
     let mut child = Command::new(PLAY)
         .env_clear()
@@ -451,7 +458,12 @@ fn play_checked(data: &[u8], check: impl Fn() -> R<()>) -> R<()> {
             }
             match out.write(&data[sent..]) {
                 Ok(0) => return Err("play_closed"),
-                Ok(n) => sent += n,
+                Ok(n) => {
+                    if sent == 0 {
+                        started()?;
+                    }
+                    sent += n;
+                }
                 Err(e) if e.kind() == ErrorKind::WouldBlock => sleep(MS * 10),
                 Err(_) => return Err("play_write"),
             }
