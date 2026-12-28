@@ -91,7 +91,7 @@ class Archive(unittest.TestCase):
     def test_layout(self):
         path, size, parts = package("full")
         self.assertEqual(set(parts), {"base.tar", "keys", "voice.tar", "pair.tar", "tasks.tar"})
-        self.assertEqual(path.read_bytes(), build.wrap(parts))
+        self.assertEqual(path.read_bytes(), build.wrap(parts, probe_sha=build.sha((OUTPUT / build.PROBE).read_bytes())))
         self.assertLess(size, 13 * 1024 * 1024)
         self.assertLess(len(parts["tasks.tar"]), 256 * 1024)
         tasks = unpack(parts["tasks.tar"])
@@ -111,7 +111,7 @@ class Archive(unittest.TestCase):
                                ("voice", ["keys", "voice.tar"]), ("manage", [])):
             small, _, subset = package(profile)
             self.assertEqual(subset, {k: parts[k] for k in ["tasks.tar", *names]})
-            self.assertEqual(small.read_bytes(), build.wrap(subset, profile))
+            self.assertEqual(small.read_bytes(), build.wrap(subset, profile, probe_sha=build.sha((OUTPUT / build.PROBE).read_bytes())))
 
     def test_device_inventory_and_key_writes(self):
         # 回放打包后的检查与写入逻辑。重映射持久目录，原厂程序和服务均由替身应答。
@@ -193,7 +193,7 @@ sh() {
         first = header.index('[ "$#" = 0 ]')
         last = header.index('work=$(mktemp')
         header = header[:first] + header[last:].replace("/tmp/lx06-setup", "./lx06-setup")
-        header = header[:header.index("sh ./assistant.sh")] + """
+        header = header[:header.index(". ./cleanup.sh")] + """
 test -x ./input && test -s ./assistant.sh && test ! -e pair.tar && echo ONLY_TASKS
 cd ..
 exit 0
@@ -229,7 +229,7 @@ case "$op" in
   input) echo test ;;
   gateway)
     if [ "$fail" = drop ]; then echo 'MemAvailable: 34000 kB' > meminfo; fi
-    echo "$gateway" ;;
+    if [ "$fail" = changed ] && grep -q BOUND state; then echo unknown; else echo "$gateway"; fi ;;
   sdk-save) take 5; save BASE NONE NONE TOKEN READY ;;
   pair-off|pair-pause)
     take "$pair_bytes"
@@ -245,7 +245,8 @@ case "$op" in
   voice-stage) take "$voice_bytes"; save KEYS STAGED PRESENT BOUND READY ;;
   voice-verify) echo '1 EXPANSION_VERIFIED' ;;
   voice-status) case "$(state)" in
-      VOICE*) echo VOICE_AUTO_ENABLED; echo '1 VOICE_STANDBY_READY' ;;
+      VOICE*) echo VOICE_AUTO_ENABLED
+        if [ "$fail" != unready ]; then echo '1 VOICE_STANDBY_READY'; fi ;;
       *) echo ORIGINAL_BOOT; echo FULL_READY ;;
     esac ;;
   voice-install) save VOICE STAGED PRESENT BOUND READY; echo 'JOB 9999999 /tmp/lx06-voice-change.abc123' ;;
@@ -259,11 +260,11 @@ case "$op" in
 esac
 """
 
-class Flow(unittest.TestCase):
+class DeviceFixture(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.d = Path(temp.name)
+        self.d = Path(temp.name).resolve()
         _, _, parts = package("full")
         self.sizes = {k + "_bytes": str(len(parts[v])) for k, v in
                       (("base","base.tar"), ("pair","pair.tar"), ("voice","voice.tar"), ("key","keys"))}
@@ -272,7 +273,9 @@ class Flow(unittest.TestCase):
             if name == "assistant.sh":
                 f.write_bytes(data)
             elif name == "resources.sh":
-                f.write_text(mock_resources(data))
+                f.write_text(mock_resources(data).replace("./meminfo", '"${sandbox:-.}/meminfo"'))
+            elif name == "cleanup.sh":
+                f.write_text(data.decode().replace("/tmp", '"$sandbox"'))
             else:
                 f.write_text("#!/bin/sh\n" + MOCK)
             f.chmod(0o700)
@@ -280,9 +283,11 @@ class Flow(unittest.TestCase):
         self.calls = self.d / "calls"
         self.state.write_text("NEW NONE NONE EMPTY NONE\n")
 
+class Flow(DeviceFixture):
     def run_menu(self, answers, success=True, profile="full", gateway="disabled", mem=50000, fail="",
                  tmp=50000, data=10000):
         (self.d / ".sampling-done").unlink(missing_ok=True)
+        (self.d / ".installed").unlink(missing_ok=True)
         self.calls.write_text("")
         path, size, _ = package(profile)
         (self.d / "meminfo").write_text(f"MemAvailable: {mem} kB\n")
@@ -369,6 +374,126 @@ class Flow(unittest.TestCase):
         self.assertIn("voice-recover", self.run_menu("7\nRECOVER"))
         self.state.write_text("VOICE STAGED PRESENT BOUND READY\n")
         self.assertNotIn("voice-rollback", self.run_menu("6\nREMOVE", False, fail="uninstall-check"))
+
+
+# 在临时目录执行打包入口和菜单。只替换设备环境、命令和用户身份。
+# 仍由入口校验、解包、判断是否完成、删除本次副本并关闭文件描述符。
+class Cleanup(DeviceFixture):
+    def setUp(self):
+        super().setUp()
+        self.setup = self.d / "lx06-setup"
+        self.setup.mkdir(mode=0o700)
+        self.probe = self.setup / build.PROBE
+        self.probe.write_bytes((OUTPUT / build.PROBE).read_bytes())
+        self.probe.chmod(0o600)
+        self.other = self.setup / "other.run"
+        self.other.write_bytes(b"untouched")
+
+    def install(self, profile, answers, *, success=True, removed=False, fail="", name=None):
+        src, size, _ = package(profile)
+        raw = src.read_bytes()
+        header = raw[:-size].decode()
+        first = header.index('[ "$#" = 0 ]')
+        last = header.index('work=$(mktemp')
+        header = header[:first] + r"""
+exec 7<"$run"
+ls() {
+    command ls "$@" | awk '
+        $1~/^[0-9]+$/ {sub(/[@+]$/, "", $2); $4=0; print; next}
+        {sub(/[@+]$/, "", $1); $3=0; print}'
+}
+""" + header[last:].replace("/tmp/lx06-setup.", "$sandbox/lx06-setup.")
+        header = header.replace(". ./cleanup.sh", r"""
+for f in *.sh input; do cp "$sandbox/$f" "$f"; done
+ln -s "$sandbox/state" state
+. ./cleanup.sh""")
+        header = header.replace("cleanup_upload ", r"""
+case "$fail" in
+    swap) cp -p "$run" "$run.new"; mv "$run.new" "$run" ;;
+    edit) printf X >>"$run" ;;
+    linked) ln "$run" "$run.other" ;;
+    redirect) mv "$run" "$run.old"; ln -s "$run.old" "$run" ;;
+    signal) kill -TERM "$$" ;;
+esac
+cleanup_upload """)
+        header = header.replace(f"{len(raw):12d}", f"{len(header.encode())+size:12d}")
+        path = self.setup / (name or src.name)
+        path.write_bytes(header.encode() + raw[-size:])
+        self.upload_bytes = path.stat().st_size
+        path.chmod(0o600)
+        (self.d / "meminfo").write_text("MemAvailable: 50000 kB\n")
+        result = subprocess.run(["sh", "./" + path.name], cwd=self.setup,
+                                env=dict(self.sizes, sandbox=str(self.d), test_tmp="50000",
+                                         test_data="10000", gateway="disabled", fail=fail),
+                                input=answers + "\n", capture_output=True, text=True, timeout=18)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode == 0, success, output[-500:])
+        self.assertEqual(path.exists(), not removed, output[-500:])
+        self.assertEqual("已自动清理" in output, removed)
+        self.assertEqual(self.other.read_bytes(), b"untouched")
+        self.assertFalse(list(self.d.glob("lx06-setup.??????")))
+        return output
+
+    def test_complete(self):
+        amount = (OUTPUT / build.PROBE).stat().st_size
+        out = self.install("full", "2\nBASE\nKEY\nKEY\nSTART\nREADY\nSDK\nPAIR\nINSTALL", removed=True)
+        self.assertFalse(self.probe.exists())
+        self.assertIn("当前余量", out.split("已自动清理")[-1])
+        self.assertIn(f"共 {self.upload_bytes + amount} 字节", out)
+
+    def test_each_step_only(self):
+        self.install("base", "2\nBASE\nKEY\nKEY\nSTART", removed=True)
+        self.assertTrue(self.probe.exists())
+        self.install("pair", "2\nREADY\nSDK\nPAIR", removed=True)
+        self.assertTrue(self.probe.exists())
+        self.install("voice", "2\nREADY\nINSTALL", removed=True)
+        self.assertFalse(self.probe.exists())
+        self.install("manage", "1")
+        self.install("manage", "5\nBACK")
+        self.install("manage", "2\nINSTALL")
+
+    def test_keep_on_cancel_failure_or_no_action(self):
+        self.install("full", "1")
+        self.install("full", "2\nBASE\nKEY\nKEY\nSTART\nREADY\nSDK\n")
+        self.install("pair", "2\nREADY\nPAIR", fail="pair-off", success=False)
+        self.install("pair", "2\nREADY\nPAIR", fail="changed", success=False)
+        self.install("pair", "2\nREADY")
+        self.install("voice", "2\nREADY\nINSTALL", fail="voice-verify", success=False)
+        self.install("voice", "2\nINSTALL", fail="unready", success=False)
+        self.install("full", "2")
+        self.assertTrue(self.probe.exists())
+
+    def test_keep_if_upload_changes(self):
+        for failure in ("swap", "edit", "linked", "redirect", "signal"):
+            with self.subTest(failure=failure):
+                self.state.write_text("BASE NONE NONE TOKEN READY\n")
+                self.install("pair", "2\nREADY\nPAIR", fail=failure, success=failure != "signal")
+                # 隔离下一轮的测试副本，避免跟随上一轮模拟的链接。
+                (self.setup / "lx06-pair.run").unlink()
+        self.assertTrue(self.probe.exists())
+
+    def test_unsafe_directory_and_probe_link(self):
+        self.state.write_text("BASE NONE NONE BOUND READY\n")
+        self.setup.chmod(0o755)
+        self.install("voice", "2\nREADY\nINSTALL")
+        self.assertTrue(self.probe.exists())
+        self.setup.chmod(0o700)
+        self.state.write_text("BASE NONE NONE BOUND READY\n")
+        original = self.setup / "keep.sh"
+        self.probe.rename(original)
+        self.probe.symlink_to(original)
+        self.install("voice", "2\nREADY\nINSTALL", removed=True)
+        self.assertTrue(self.probe.is_symlink())
+        self.assertEqual(original.read_bytes(), (OUTPUT / build.PROBE).read_bytes())
+
+    def test_only_known_names_and_matching_probe(self):
+        self.state.write_text("BASE NONE NONE BOUND READY\n")
+        self.install("voice", "2\nREADY\nINSTALL", name="renamed.run")
+        self.assertTrue(self.probe.exists())
+        self.state.write_text("BASE NONE NONE BOUND READY\n")
+        self.probe.write_bytes(b"another version")
+        self.install("voice", "2\nREADY\nINSTALL", removed=True)
+        self.assertEqual(self.probe.read_bytes(), b"another version")
 
 
 if __name__ == "__main__":

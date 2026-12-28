@@ -72,7 +72,7 @@ def notices(pairing, xz):
     for name in ("apk.sha256", "build.sh", "deps.py", "fetch.py", "fixtures.py", "pack.py",
                  "probe.c", "probe.py", "replay.py", "vault.h", "watch.c"):
         yield "source/stage/" + name, read(stage / name)
-    for name in ("assistant.sh", "header.sh", "device.sh", "resources.sh", "preflight.sh",
+    for name in ("assistant.sh", "header.sh", "cleanup.sh", "device.sh", "resources.sh", "preflight.sh",
                  "input.c", "build.py", "release.py"):
         yield "source/installer/" + name, read(HERE / name)
     yield "source/pairing/build.sh", read(stage.parent / "build.sh")

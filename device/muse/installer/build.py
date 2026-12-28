@@ -94,6 +94,7 @@ def contents(inputs, doubao, folder, prompt):
                "keys": kit.read(folder / kit.KEY_NAME, kit.KEY_PIN)}
     scripts = {
         "assistant": (HERE / "assistant.sh").read_text(),
+        "cleanup": (HERE / "cleanup.sh").read_text(),
         "device": entry,
         "stage": stage_public.command(payload["base.tar"]),
         "stock": stage_public.command(payload["base.tar"], check_only=True),
@@ -126,10 +127,19 @@ def contents(inputs, doubao, folder, prompt):
     return payload
 
 
-def wrap(parts, profile="full"):
+def filename(profile):
+    if profile == "full":
+        return NAME
+    if profile in ("base", "pair", "voice", "manage"):
+        return f"lx06-{profile}.run"
+    raise ValueError("不支持的安装阶段")
+
+
+def wrap(parts, profile="full", *, probe_sha):
     body = archive(parts)
     header = (HERE / "header.sh").read_text().replace("@LENGTH@", str(len(body)))
-    header = header.replace("@PROFILE@", profile)
+    header = header.replace("@PROFILE@", profile).replace("@FILENAME@", filename(profile))
+    header = header.replace("@PROBE_SHA@", probe_sha)
     header = header.replace("@DIGEST@", sha(body)).replace("@TASK_SHA@", sha(parts["tasks.tar"]))
     size = len(header.encode()) - len("@TOTAL@") + 12 + len(body)
     data = shell(header.replace("@TOTAL@", f"{size:12d}")) + body
@@ -142,7 +152,7 @@ def preflight(parts, packages):
     # 按实际文件向上取整到 4 KiB，再预留 1 MiB 展开控制文件。
     script = (HERE / "preflight.sh").read_text().replace("@NAME@", NAME)
     for profile in ("full", "base", "pair", "voice"):
-        name = NAME if profile == "full" else f"lx06-{profile}.run"
+        name = filename(profile)
         overhead = (len(packages[name]) + 4095) // 4096 * 4 + 1024
         script = script.replace("@" + profile.upper() + "@", str(overhead))
     return shell("#!/bin/sh\nset -eu\nexport PATH=/bin:/usr/bin:/sbin:/usr/sbin LC_ALL=C\n" + resources(parts) + script)
@@ -154,14 +164,21 @@ def build(inputs, doubao, work, pairing):
         # 从源代码和已固定的程序重新组装。绝不复制用户配置或已有工具包。
         kit.pack(work, pairing, temp / "kit")
         parts = contents(inputs, doubao, temp / "kit", build_input(temp))
-        packages = {NAME: wrap(parts)}
+        profiles = {"full": parts}
         # 可选分步包，减小 /tmp 在配对、切换和日常维护期间的常驻占用。
         for profile, files in (("base", ["base.tar"]), ("pair", ["pair.tar"]),
                                ("voice", ["keys", "voice.tar"]), ("manage", [])):
-            subset = {k: parts[k] for k in ["tasks.tar", *files]}
-            packages["lx06-" + profile + ".run"] = wrap(subset, profile)
-        yield from packages.items()
-        yield PROBE, preflight(parts, packages)
+            profiles[profile] = {k: parts[k] for k in ["tasks.tar", *files]}
+        # 预检脚本依赖各包的长度。先按固定宽度预留摘要，再写入同版预检脚本的 SHA-256。
+        packages = {filename(p): wrap(files, p, probe_sha="0" * 64) for p, files in profiles.items()}
+        probe = preflight(parts, packages)
+        for profile, files in profiles.items():
+            name = filename(profile)
+            data = wrap(files, profile, probe_sha=sha(probe))
+            if len(data) != len(packages[name]):
+                raise ValueError("预检脚本中的安装包长度失效")
+            yield name, data
+        yield PROBE, probe
 
 
 def main():

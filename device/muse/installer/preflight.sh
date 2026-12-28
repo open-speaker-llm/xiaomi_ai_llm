@@ -1,7 +1,7 @@
 # 仅拼入打包时生成的独立预检文件。不解包、不写入音箱、不读取账号。
 [ "$#" -le 1 ] || exit 2
 resources || exit 2
-echo "上传前估算。请先移走上一阶段上传的 .run 文件。安装时还会复查。"
+echo "上传前估算。请确认上一步的 .run 已清理。安装时还会复查。"
 case "${1:-new}" in
     new)
         limits new @FULL@

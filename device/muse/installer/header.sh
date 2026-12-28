@@ -36,5 +36,8 @@ tail -c "$size" "$run" | tar -xOf - tasks.tar >"$work/tasks.tar"
 tar -xf "$work/tasks.tar" -C "$work"
 rm "$work/tasks.tar"
 cd "$work"
+. ./cleanup.sh
+remember_upload @FILENAME@ @PROFILE@ @PROBE_SHA@
 sh ./assistant.sh "$run" "$size" @PROFILE@ 7<&-
+cleanup_upload @PROFILE@
 exit 0

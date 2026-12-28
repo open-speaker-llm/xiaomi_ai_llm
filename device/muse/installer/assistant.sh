@@ -16,7 +16,16 @@ need_part() {
     case "$profile:$1" in
         full:*|base:base|pair:pair|voice:voice) return 0 ;;
     esac
-    echo "本阶段结束。退出后移走当前临时包，执行 sh ./lx06-memory-check.sh $1。通过后上传 lx06-$1.run，启动后选 2 继续。"
+    echo "当前包不适用于下一步。请退出并移走本次上传的临时包，预检后用 lx06-$1.run 继续。"
+    exit 0
+}
+# 只有本次确实完成的安装阶段才向外层入口报告。返回码 0 也可能是取消或仅查状态。
+installed() {
+    printf '%s\n' "$profile" > .installed || echo "无法记录完成状态，安装包将保留。" >&2
+    if [ "$#" = 1 ]; then
+        echo "本阶段已完成。退出后执行 sh ./lx06-memory-check.sh $1，预检通过后上传 lx06-$1.run，选 2 继续。"
+    fi
+    echo "请清空剪贴板。"
     exit 0
 }
 . ./resources.sh
@@ -133,6 +142,9 @@ base_setup() {
         check_space start 启动豆包
         sh ./device.sh START || die "未确认启动成功。请先核对状态，不要重复启动。"
         inspect
+        if [ "$profile" = base ] && [ "$entry" = BASE ] && [ "$need" = READY ] && [ "$stage" = NONE ]; then
+            installed pair
+        fi
     fi
     [ "$need" = READY ] && [ "$entry" = BASE ] || die "还没有确认豆包就绪。"
     if [ "$account" != BOUND ]; then need_part pair; fi
@@ -167,6 +179,10 @@ bind() {
             die "未确认配对或网关恢复。请先检查手机及米家状态，切勿直接重绑。"
         echo "请关闭允许社区设备，确认手机已添加、米家网关和相关设备恢复原状。"
         inspect
+        [ "$account" = BOUND ] && [ "$entry" = BASE ] && [ "$need" = READY ] &&
+            restored=$(sh ./gateway.sh) && [ "$restored" = "$gateway" ] ||
+            die "未能复核绑定、豆包服务或网关状态。请先检查，不要重新配对。"
+        if [ "$profile" = pair ]; then installed voice; fi
     fi
     [ "$account" = BOUND ] || die "未确认配对记录。"
 }
@@ -200,7 +216,9 @@ install_voice() {
     result=$(sh ./voice-verify.sh) || die "语音包展开验证失败。"
     echo "$result" | grep -Eq '^[0-9]+ EXPANSION_VERIFIED$' || die "未确认语音包完整性。"
     change install
+    [ "$entry" = VOICE ] && [ "$stage" = STAGED ] && [ "$account" = BOUND ] || die "未确认语音安装状态。"
     echo "使用时说「小爱同学，打开 Muse」。听完问候或双音后再提问。按静音键可中止。"
+    case "$profile" in full|voice) installed ;; esac
 }
 uninstall() {
     confirm "将恢复豆包，移除两个 Muse 入口和本地邮件授权。保留身份、SDK 令牌和配对。切换时请勿断电。" REMOVE
@@ -218,6 +236,10 @@ uninstall() {
 }
 
 echo "LX06 多模型语音助手 · 持久安装版 V7 ($profile) · 实机首装待验证"
+case "$profile" in
+    full|voice) echo "选 2 安装成功后自动清理当前标准安装包和同版预检脚本。失败或取消时保留。" ;;
+    base|pair) echo "选 2 完成本阶段后自动清理当前标准安装包，保留预检脚本。失败或取消时保留。" ;;
+esac
 echo "1  检查状态                 2  首次安装或继续安装"
 echo "3  配置邮件唤醒（可选）     4  清除邮件授权"
 echo "5  回退至豆包和四键待机     6  卸载 Muse，保留配对"
