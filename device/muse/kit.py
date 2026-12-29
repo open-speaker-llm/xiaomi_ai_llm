@@ -14,7 +14,7 @@ import deploy
 import provision_mail
 import provision_sdk
 from ssh_stream import frame
-from speaker_layout import (PUBLIC, PUBLIC_VOICE,
+from speaker_layout import (PUBLIC, PUBLIC_VOICE, MODELS, MODELS_VOICE,
                             installed_kit, launcher_guard, select)
 
 manage = deploy.manage
@@ -167,7 +167,7 @@ printf '%s %s\n' "$s" "$staged"
 def entry_script(script, layout):
     return (layout.render(script).replace("@LAUNCHER@", launcher_guard(layout))
             .replace("@OLD_INSTALL@", layout.route)
-            .replace("@BASE@", layout.boot).replace("@VOICE@", PUBLIC_VOICE))
+            .replace("@BASE@", layout.boot).replace("@VOICE@", MODELS_VOICE if layout is MODELS else PUBLIC_VOICE))
 
 
 def inspect():
@@ -324,13 +324,23 @@ exec 9<"$D"
 flock -n 9 || exit 35
 no_previous_client || exit 36
 if ! absent "$V"; then
-    private "$V" && [ "$(ls -A "$V" | wc -l)" = 4 ] || exit 37
 """
+    if layout is MODELS:
+        cmd += '    count=4; if model_has_doubao; then count=5; fi\n'
+        cmd += '    private "$V" && [ "$(ls -A "$V" | wc -l)" -eq "$count" ] || exit 37\n'
+    else:
+        cmd += '    private "$V" && [ "$(ls -A "$V" | wc -l)" = 4 ] || exit 37\n'
     for name, data in files.items():
+        if layout is MODELS and name == "doubao.xz":
+            cmd += f'    model_file "$V/doubao.xz" {sha(data)} || exit 38\n'
+            continue
         cmd += f'    [ "$(digest "$V/{name}")" = {sha(data)} ] || exit 38\n'
     cmd += "fi\n" + MAIL_CLEANUP + r"""
 if ! absent "$V"; then
-    rm "$V/voice.sh" "$V/voice.tar.xz" "$V/boot.before" "$V/boot.voice"
+"""
+    if layout is MODELS:
+        cmd += '    if model_has_doubao; then rm "$V/doubao.xz"; fi\n'
+    cmd += r"""    rm "$V/voice.sh" "$V/voice.tar.xz" "$V/boot.before" "$V/boot.voice"
     rmdir "$V"
 fi
 sync

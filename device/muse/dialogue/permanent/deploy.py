@@ -114,25 +114,46 @@ def variant(source, public):
     return "".join(output)
 
 
-def assemble(package, boot, v):
-    """只接受与运行清单一致的程序和基础启动入口。"""
-    if sha(boot) != v["BOOT"]:
-        raise ValueError("启动入口和待机校验值不符")
-    data = archive({f: (package / f).read_bytes() for f in manage.FILES})
+def compress(data):
     packed = lzma.compress(data, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32,
                            filters=[{"id": lzma.FILTER_ARM},
                                     {"id": lzma.FILTER_LZMA2, "preset": 6, "dict_size": 1048576}])
     if lzma.decompress(packed) != data:
         raise ValueError("压缩包验证失败")
+    return packed
+
+
+def assemble(package, boot, v):
+    """只接受与运行清单一致的程序和基础启动入口。"""
+    if sha(boot) != v["BOOT"]:
+        raise ValueError("启动入口和待机校验值不符")
+    contents = {f: (package / f).read_bytes() for f in manage.FILES}
+    layout = speaker_layout.select(v["NEW_INSTALL"])
+    optional = {}
+    if layout is speaker_layout.MODELS:
+        binary = contents.pop("doubao-voice")
+        optional["doubao.xz"] = compress(binary)
+        contents["install.sha256"] = contents["install.sha256"].replace(
+            f"{sha(binary)}  doubao-voice\n".encode(), b"")
+        v.update(ADDON=sha(optional["doubao.xz"]), DOUBAO=sha(binary),
+                 CORE_INSTALL=sha(contents["install.sha256"]))
+    packed = compress(archive(contents))
     v.update(PACK=sha(packed), XZ=XZ, **PREVIOUS, **LIVE, RELEASE=str(RELEASE), LIVE_VERSION=str(LIVE_VERSION))
     common = (manage.HERE / "guard.sh").read_text()
     prefix = "#!/bin/sh\n" + common[common.index("set -u\n"):common.index("base() {")]
-    layout = speaker_layout.select(v["NEW_INSTALL"])
-    public = layout is speaker_layout.PUBLIC
+    public = layout is not speaker_layout.LEGACY
     end = "keys_wait() {" if public else "preflight() {"
     prefix += common[common.index("preview() {"):common.index(end)]
     prefix += common[common.index("disarm() {"):common.index("restore() {")]
     service = variant((HERE / "voice.sh").read_text(), public)
+    if layout is speaker_layout.MODELS:
+        prefix += speaker_layout.optional_doubao()
+        prefix += (HERE / "models.sh").read_text()
+        prefix = prefix.replace("@NEW_INSTALL@", "@CORE_INSTALL@")
+        service = service.replace("@NEW_INSTALL@", "@CORE_INSTALL@").replace(
+            '[ -x "$dest/doubao-voice" ]', 'unpack_doubao "$dest"')
+        service = service.replace('private "$V" && hash_is "$OFF"',
+                                  'private "$V" && model_file "$V/doubao.xz" @ADDON@ && hash_is "$OFF"')
     loader = template(layout.render(prefix + service), v).encode()
     v["LOADER"] = sha(loader)
     anchor = b"route=/data/lx06-route\n"
@@ -140,7 +161,7 @@ def assemble(package, boot, v):
         raise ValueError("启动入口不唯一")
     after = boot.replace(anchor, template(HOOK, v).encode() + anchor)
     v["AFTER"] = sha(after)
-    files = {"voice.tar.xz": packed, "voice.sh": loader, "boot.before": boot, "boot.voice": after}
+    files = {**optional, "voice.tar.xz": packed, "voice.sh": loader, "boot.before": boot, "boot.voice": after}
     for code in [loader, boot, after]:
         subprocess.run(["/bin/sh", "-n"], input=code, check=True)
     return files, v
@@ -307,7 +328,7 @@ def command(action, files, values):
         last = header.index('[ "$(uci -c /usr/share/mico')
         header = header[:first] + header[last:]
     layout = speaker_layout.select(values["NEW_INSTALL"])
-    public = layout is speaker_layout.PUBLIC
+    public = layout is not speaker_layout.LEGACY
     if public and action in (*running, "resume-upgrade"):
         raise ValueError("旧版原地升级不适用于公开语音入口")
     script = header + layout.render(PREFIX)
@@ -352,6 +373,13 @@ echo "JOB $! $log"
         script += "action=" + action + "\n" + variant(RUN, public)
     else:
         raise ValueError("无效操作")
+    if layout is speaker_layout.MODELS:
+        script = script.replace('files_ok() {', 'files_ok() {\n    model_file "$1/doubao.xz" @ADDON@ || return 1')
+        if action == "stage":
+            # 解压与取舍只发生在临时私有目录中。选用后每次开机都复核可选文件。
+            script = script.replace('tar -xf "$f" -C "$d" && files_ok', 'tar -xf "$f" -C "$d" && '
+                                    '{ model_has_doubao || rm "$d/doubao.xz"; } && files_ok')
+            script = script.replace('rm -f "$d/voice.sh"', 'rm -f "$d/doubao.xz" "$d/voice.sh"')
     script = template(script, dict(values, UPLOAD=sha(payload), SIZE_KIB=str(300 + len(payload)//1024)))
     subprocess.run(["/bin/sh", "-n"], input=script.encode(), check=True)
     return script, payload

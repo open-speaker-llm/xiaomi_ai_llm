@@ -70,10 +70,13 @@ static int collect(const char *kind, char *payload, size_t size) {
         return snprintf(payload, size, "%s", a);
     }
     const char *prompt = !strcmp(kind,"deepseek") ? "DeepSeek API Key" :
+        !strcmp(kind,"minimax") ? "MiniMax API Key" :
+        !strcmp(kind,"glm") ? "GLM API Key" :
+        !strcmp(kind,"kimi") ? "Kimi API Key" :
         !strcmp(kind,"doubao") ? "豆包实时语音 API Key" : NULL;
     if (!prompt || !same(prompt, a, sizeof a) || strlen(a) < 8 || strchr(a,' ')) return 0;
-    // lx06_full_start 会对比文件字节数和密钥长度。回车仅结束输入。
-    if (!strcmp(kind, "deepseek")) {
+    // 文字模型的密钥会用于请求头。回车仅结束输入。
+    if (strcmp(kind, "doubao")) {
         size_t n = strlen(a);
         if (n < 16 || n > 256) return 0;
         for (size_t i = 0; i < n; i++)

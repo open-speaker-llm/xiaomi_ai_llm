@@ -18,7 +18,7 @@ check_only=0
 stable_manifest=
 public_route=
 usage() {
-    echo 'build.sh [--check | VERIFIED_INPUTS NEW_OUTPUT [--voice-route | --stable | --public | --public-muse]]' >&2
+    echo 'build.sh [--check | VERIFIED_INPUTS NEW_OUTPUT [--voice-route | --stable | --public | --public-muse | --models | --models-voice]]' >&2
     exit 2
 }
 case "$#" in
@@ -28,6 +28,8 @@ case "$#" in
        case "$3" in
            --voice-route) ;;
            --public) public_route=duplex10; stable_manifest="$PWD/releases/duplex10-public.sha256" ;;
+           --models) public_route=models-base ;;
+           --models-voice) public_route=models-voice ;;
            --public-muse) public_route=muse-v7 ;;
            --stable) stable_manifest="$PWD/releases/duplex10.sha256" ;;
            *) usage ;;
@@ -122,6 +124,13 @@ if [ "$#" -gt 0 ]; then
         echo LX06_DOUBAO_CHECK_OK
         exit 0
     fi
+    case "$public_route" in
+        models-base|models-voice)
+            python3 route/models.py "$stage" "$public_route"
+            sh -n "$stage/device/native_first_client.sh"
+            sh -n "$stage/device/lib/lx06_full_profile.sh"
+            python3 route/test_models.py "$stage" "$public_route" ;;
+    esac
     sh "$stage/tools/lx06-route/build_components.sh" "$stage/components"
     set --
     if [ -n "$public_route" ]; then

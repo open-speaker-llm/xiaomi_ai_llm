@@ -26,6 +26,11 @@ TRIAL_MANIFEST_SHA = '28a681e5f5fa4db25182c01f9f447b90b5f2e9ea37a80c3ccbafb92ff6
 # Both sets were exercised on the target ABI. This digest covers every runtime
 # member except the separately pinned, independently rebuilt ettsc executable.
 # A different adapter, route, native library or profile needs new ABI evidence.
+# 单独固定预览版。旧版的实机记录不覆盖按需分流的新增代码。
+MODEL_ROUTES = {
+    'models-base': 'cb0860d0653953abaf4421d88d14ef096f62acb4c6a338d38bc351677b088766',
+    'models-voice': 'cdb92bae5f3f87cd252e60f60ab8edadf06de63463597dc1a4fed0fdfda65fdb',
+}
 PUBLIC_ROUTES = {
     'duplex10': 'd4c9a2cfd63e94824758dcadef43a96d3fc2ff003b7c2300d844793ac8ea9d25',
     'muse-v7': 'ad0f3219bb07a88b916dcf1e5a353dc78884de22e753f95a112d366a3bc03d7f',
@@ -106,7 +111,10 @@ def compact_inputs(path, ettsc, decoder):
 
 
 def check_public(profile, core, shared, ettsc, decoder):
-    if profile not in PUBLIC_ROUTES or sha(manifest(core)) != PUBLIC_ROUTES[profile]:
+    if profile in MODEL_ROUTES:
+        if sha(manifest(core)) != MODEL_ROUTES[profile]:
+            raise ValueError('preview runtime mismatch ' + profile + ' ' + sha(manifest(core)))
+    elif profile not in PUBLIC_ROUTES or sha(manifest(core)) != PUBLIC_ROUTES[profile]:
         raise ValueError('not a previously verified LX06 route ABI')
     if sha(ettsc) != TRIAL_ETTSC_SHA or sha(decoder) != DECODER_SHA:
         raise ValueError('public executable mismatch')
@@ -197,7 +205,9 @@ def build(args):
     template = read(ROOT / 'device/lx06_full/manager.sh')
     if template.count(b'\nKEY_NAME=api_key\n') != 1:
         raise ValueError('missing key selection in manager')
-    if args.backend != 'deepseek':
+    if public in MODEL_ROUTES:
+        template = template.replace(b'\nKEY_NAME=api_key\n', b'\nKEY_NAME=models\n')
+    elif args.backend != 'deepseek':
         template = template.replace(b'\nKEY_NAME=api_key\n', f'\nKEY_NAME=api_key.{args.backend}\n'.encode())
     if template.count(b'@PAYLOAD_SHA@') != 1 or template.count(b'\nPACKAGE=$DATA\n') != 1:
         raise ValueError('manager template is invalid')
@@ -219,7 +229,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--components', type=Path, required=True)
-    parser.add_argument('--public-route', choices=tuple(PUBLIC_ROUTES))
+    parser.add_argument('--public-route', choices=tuple(PUBLIC_ROUTES) + tuple(MODEL_ROUTES))
     parser.add_argument('--abi-receipt', type=Path)
     parser.add_argument('--abi-log', type=Path)
     parser.add_argument('--reproduce-trial', action='store_true',

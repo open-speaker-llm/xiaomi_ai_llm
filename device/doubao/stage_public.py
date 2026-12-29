@@ -33,9 +33,26 @@ def verified(path, digest):
     return data
 
 
-def bundle(inputs, out):
+def model_boot():
+    """从已固定的旧模板生成修订 4 的独立入口，禁止与旧包混装。"""
+    from speaker_layout import MODELS, MODELS_LAUNCHER, MODELS_VOICE, PUBLIC, PUBLIC_VOICE
+    start = verified(RELEASE / "voice-start.sh", BOOT["voice-start.sh"])
+    start = start.replace(PUBLIC.manager.encode(), MODELS.manager.encode())
+    start = start.replace(PUBLIC.route.encode(), MODELS.route.encode())
+    from speaker_layout import optional_doubao
+    start = start.replace(b"route=/data/lx06-route\n", optional_doubao().encode() + b"route=/data/lx06-route\n")
+    launcher = verified(RELEASE / "boot.sh", BOOT["boot.sh"])
+    launcher = launcher.replace(PUBLIC.boot.encode(), MODELS.boot.encode())
+    launcher = launcher.replace(PUBLIC_VOICE.encode(), MODELS_VOICE.encode())
+    launcher = launcher.replace("V8 修订 3".encode(), "V8 修订 4".encode())
+    if sha(start) != MODELS.boot or sha(launcher) != MODELS_LAUNCHER:
+        raise ValueError("按需启动入口与清单不符")
+    return {"boot.sh": launcher, "voice-start.sh": start}
+
+
+def bundle(inputs, out, *, models=False):
     files = {}
-    manifest = (RELEASE / "duplex10-public.sha256").read_bytes()
+    manifest = (RELEASE / ("models-base.sha256" if models else "duplex10-public.sha256")).read_bytes()
     verified(out / "SHA256SUMS", sha(manifest))
     for line in manifest.decode().splitlines():
         digest, name = line.split("  ")
@@ -47,13 +64,21 @@ def bundle(inputs, out):
         files["lx06-route/" + Path(name).name] = verified(out / name, digest)
     if len(files) != len(ROUTE):
         raise ValueError("豆包程序不完整")
+    if models:
+        from speaker_layout import MODELS, MODELS_DOUBAO
+        # 共享清单不列可选客户端。它有独立的启动摘要和安装时校验。
+        key = "lx06-route/install.sha256"
+        files[key] = files[key].replace(f"{MODELS_DOUBAO}  doubao-voice\n".encode(), b"")
+        if sha(files[key]) != MODELS.route or sha(files["lx06-route/doubao-voice"]) != MODELS_DOUBAO:
+            raise ValueError("可选豆包程序摘要不符")
     for line in files["lx06-route/shared.sha256"].decode().splitlines():
         digest, name = line.split("  ")
         if name not in ("core.tar.xz", "xzdec"):
             raise ValueError("共享清单有未知文件")
         files["lx06-full/" + name] = verified(inputs / "shared" / name, digest)
-    for name, digest in BOOT.items():
-        files["lx06-voice/" + name] = verified(RELEASE / name, digest)
+    boot = model_boot() if models else {n: verified(RELEASE / n, d) for n, d in BOOT.items()}
+    for name, contents in boot.items():
+        files["lx06-voice/" + name] = contents
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as archive:
         for name, content in sorted(files.items()):
@@ -68,7 +93,7 @@ def minimum_data_kib(data):
     return 2 * (len(data) // 1024 + 1) + 513
 
 
-def command(data, *, check_only=False):
+def command(data, *, check_only=False, models=False):
     # 强制沿用公开试用包同一组原厂文件比对。拒绝不明的机型、分区或覆盖挂载。
     compare = (ROOT / "tools/lx06-route/lx06-compare.sh").read_text()
     names = re.findall(r"^compare_file (/[a-zA-Z0-9_./-]+) [a-f0-9]{64}$", compare, re.M)
@@ -102,6 +127,14 @@ empty_target || exit 14
         "@SPACE@", str(minimum_data_kib(data)))
     if check_only:
         return check + "echo PUBLIC_TARGET_OK\n"
+    save = ""
+    if models:
+        from speaker_layout import MODELS_DOUBAO
+        save = """printf %s "$1" >lx06-full/models &&
+    test -x lx06-route/doubao-voice &&
+    [ "$(sha256sum lx06-route/doubao-voice | cut -d' ' -f1)" = @PIN@ ] &&
+    { case "$1" in *5*) : ;; *) rm lx06-route/doubao-voice ;; esac; } &&""".replace("@PIN@", MODELS_DOUBAO)
+        check += '\n@MODELS@\nvalid_models "$1" || exit 14\n'
     return check + r"""w=$(mktemp -d /data/.voice-new.XXXXXX)
 trap 'rm -rf "$w"' EXIT
 trap 'exit 16' HUP TERM INT
@@ -111,9 +144,10 @@ cat > "$w/files.tar"
     cd "$w" &&
     mkdir -m 700 lx06-full lx06-route lx06-voice lx06-doubao &&
     tar -xf files.tar &&
+    @SAVE_MODELS@
     (cd lx06-route && sha256sum -c install.sha256 >/dev/null) &&
     (cd lx06-full && sha256sum -c ../lx06-route/shared.sha256 >/dev/null) &&
-    test -x lx06-full/xzdec && test -x lx06-route/doubao-voice && test -x lx06-route/manager.sh &&
+    test -x lx06-full/xzdec && @CHECK_DOUBAO@ test -x lx06-route/manager.sh &&
     test -x lx06-voice/boot.sh && test -x lx06-voice/voice-start.sh &&
     sh -n lx06-voice/boot.sh && sh -n lx06-voice/voice-start.sh
 ) || exit 18
@@ -124,7 +158,8 @@ for dir in lx06-full lx06-doubao lx06-route lx06-voice; do
 done
 sync
 echo PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART
-""".replace("@SHA@", sha(data))
+""".replace("@SHA@", sha(data)).replace(
+        "@SAVE_MODELS@", save).replace("@CHECK_DOUBAO@", "" if models else "test -x lx06-route/doubao-voice &&")
 
 
 def main():

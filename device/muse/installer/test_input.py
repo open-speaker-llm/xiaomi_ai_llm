@@ -73,6 +73,13 @@ class Prompt(unittest.TestCase):
         self.prompt("sdk", [""], False)
         self.prompt("doubao", ["first-value", None], False)
 
+    def test_other_providers(self):
+        for provider in ("minimax", "glm", "kimi"):
+            key = "test-" + provider + ".abc_123456789"
+            self.assertEqual(self.prompt(provider, [key, key]), key.encode())
+            self.prompt(provider, [key, key + "B"], False)
+            self.prompt(provider, [key + ":", key + ":"], False)
+
     def test_sdk(self):
         sdk = "mgst_" + "a" * 42 + "A"
         self.assertEqual(self.prompt("sdk", [sdk]), sdk.encode())

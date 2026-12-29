@@ -55,10 +55,11 @@ def main():
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="仅检查分流、适配器和编解码")
     mode.add_argument("--public-inputs", type=Path, help="公开流程生成的 ettsc 和 shared 目录")
+    mode.add_argument("--model-inputs", type=Path, help="V8 修订 4 安装助手专用多模型语音程序")
     mode.add_argument("--inputs", type=Path, help="与 duplex10 对应的固件构建材料")
     args = p.parse_args()
-    public = args.public_inputs is not None
-    args.inputs = args.public_inputs if public else args.inputs
+    public = args.public_inputs is not None or args.model_inputs is not None
+    args.inputs = args.model_inputs or args.public_inputs or args.inputs
     work = args.work.resolve()
     if work.is_relative_to(HERE) or work.is_relative_to(ROOT / "device/doubao"):
         p.error("构建目录不能位于设备源码目录中")
@@ -82,7 +83,7 @@ def main():
                                 ignore=shutil.ignore_patterns(".git"))
     env.update(CARGO_HOME=str(build / "cargo"))
     cmd = ["sh", "device/doubao/build.sh"]
-    cmd += ["--check"] if args.check else [str(args.inputs.resolve()), "out", "--public-muse" if public else "--voice-route"]
+    cmd += ["--check"] if args.check else [str(args.inputs.resolve()), "out", "--models-voice" if args.model_inputs else "--public-muse" if public else "--voice-route"]
     subprocess.run(cmd, cwd=build, env=env, check=True)
     if args.check:
         return

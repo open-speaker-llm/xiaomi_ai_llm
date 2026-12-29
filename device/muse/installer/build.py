@@ -15,10 +15,11 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE.parent), str(ROOT / "device/doubao")]
 import kit
 import stage_public
+from speaker_layout import MODELS, MODELS_VOICE
 from pairing import pair
 
 VERSION = 8
-REVISION = 3
+REVISION = 4
 NAME = f"lx06-multimodel-persistent-v{VERSION}.run"
 PROBE = "lx06-memory-check.sh"
 MAIL = r"""
@@ -118,21 +119,26 @@ def versioned(filename):
             .replace("@REVISION@", str(REVISION)))
 
 
-def contents(inputs, doubao, folder):
-    kit.check_kit(folder)
-    if kit.installed_kit(folder) is not kit.PUBLIC:
-        raise ValueError("本机助手仅支持公开版")
-    base = kit.read(folder / "voice-start.sh", kit.PUBLIC.boot)
-    files, values = kit.assemble(folder, base)
+def contents(inputs, doubao, work, pairing, temp):
+    # 电脑端历史工具继续只接受原有清单。修订 4 直接校验新程序和独立入口。
+    package = work / "dialogue/out/persistent"
+    values = kit.verify(package)
+    if kit.select(values["NEW_INSTALL"]) is not MODELS:
+        raise ValueError("请用 --model-inputs 构建按需语音程序")
+    base = stage_public.model_boot()["voice-start.sh"]
+    values["BOOT"] = MODELS.boot
+    files, values = kit.deploy.assemble(package, base, values)
+    if values["AFTER"] != MODELS_VOICE:
+        raise ValueError("按需语音入口与清单不符")
     entry = (HERE / "device.sh").read_text().replace("\n@PUBLIC@\n", "\n" + kit.entry_script(
-        kit.BASE + kit.DIRECT_ONLY, kit.PUBLIC) + "\n")
-    entry = entry.replace("@INITIAL@", kit.PUBLIC.boot).replace("@VOICE@", values["AFTER"])
-    payload = {"base.tar": stage_public.bundle(inputs, doubao)}
+        kit.BASE + kit.DIRECT_ONLY, MODELS) + "\n")
+    entry = entry.replace("@INITIAL@", MODELS.boot).replace("@VOICE@", values["AFTER"])
+    payload = {"base.tar": stage_public.bundle(inputs, doubao, models=True)}
     scripts = {
         "assistant": versioned("assistant.sh"),
         "cleanup": (HERE / "cleanup.sh").read_text(),
         "device": entry,
-        "stage": stage_public.command(payload["base.tar"]),
+        "stage": stage_public.command(payload["base.tar"], models=True),
         "stock": stage_public.command(payload["base.tar"], check_only=True),
         "gateway": pair.gateway_query(),
         "sdk-check": kit.provision_sdk.CHECK,
@@ -140,12 +146,12 @@ def contents(inputs, doubao, folder):
         "mail-check": kit.mail_check(values),
         "mail-save": kit.mail_check(values) + MAIL,
         "mail-remove": kit.mail_remove_command(values),
-        "uninstall-check": kit.uninstall_check(kit.PUBLIC),
-        "uninstall": kit.uninstall_command(files, kit.PUBLIC),
+        "uninstall-check": kit.uninstall_check(MODELS),
+        "uninstall": kit.uninstall_command(files, MODELS),
     }
     receiver = (HERE / "receive.sh").read_text().replace("@RADIO@", pair.PINS["radio"])
     for mode in ("off", "pause"):
-        cmd, data = pair.prepare(folder / "pairing", mode == "pause", kit.PUBLIC, unpack=receiver)
+        cmd, data = pair.prepare(pairing, mode == "pause", MODELS, unpack=receiver)
         if payload.setdefault("pair.tar", data) != data:
             raise ValueError("配对程序不一致")
         scripts["pair-" + mode] = cmd
@@ -155,10 +161,11 @@ def contents(inputs, doubao, folder):
         if action == "stage":
             payload["voice.tar"] = data
     scripts["resources"] = resources(payload)
-    tasks = {name + ".sh": shell(code) for name, code in scripts.items()}
+    models = (HERE / "models.sh").read_text()
+    tasks = {name + ".sh": shell(code.replace("@MODELS@", models)) for name, code in scripts.items()}
     for helper in ("input", "session"):
-        tasks[helper] = build_helper(folder.parent, helper)
-    tasks["stream"] = build_stream(folder.parent, payload["pair.tar"])
+        tasks[helper] = build_helper(temp, helper)
+    tasks["stream"] = build_stream(temp, payload["pair.tar"])
     payload["tasks.tar"] = archive(tasks)
     return payload
 
@@ -212,8 +219,7 @@ def build(inputs, doubao, work, pairing):
     with tempfile.TemporaryDirectory() as td:
         temp = Path(td)
         # 从源代码和已固定的程序重新组装。绝不复制用户配置或已有工具包。
-        kit.pack(work, pairing, temp / "kit")
-        parts = contents(inputs, doubao, temp / "kit")
+        parts = contents(inputs, doubao, work, pairing, temp)
         profiles = {"full": parts}
         # 可选分步包，减小 /tmp 在配对、切换和日常维护期间的常驻占用。
         for profile, files in (("base", ["base.tar"]), ("pair", ["pair.tar"]),

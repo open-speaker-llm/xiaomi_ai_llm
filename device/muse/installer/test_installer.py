@@ -158,7 +158,7 @@ class Archive(unittest.TestCase):
             else:
                 self.assertEqual(build.shell(data), data)
         self.assertEqual(set(unpack(parts["pair.tar"])), {"radio", "probe.tgz"})
-        self.assertEqual(set(unpack(parts["voice.tar"])), {"boot.before", "boot.voice", "voice.sh", "voice.tar.xz"})
+        self.assertEqual(set(unpack(parts["voice.tar"])), {"boot.before", "boot.voice", "voice.sh", "voice.tar.xz", "doubao.xz"})
         self.assertFalse(any(n.startswith(("keys-", "key-save")) for n in tasks))
         self.assertNotIn("四键", tasks["assistant.sh"].decode())
         voice = unpack(parts["voice.tar"])
@@ -186,7 +186,7 @@ class Archive(unittest.TestCase):
         with tarfile.open(fileobj=io.BytesIO(voice["voice.tar.xz"]), mode="r:xz") as package_files:
             self.assertNotIn("lx06-muse", package_files.getnames())
             binary = package_files.extractfile("lx06-muse-dialogue").read()
-        self.assertEqual(build.sha(binary), build.kit.PUBLIC.client)
+        self.assertEqual(build.sha(binary), build.MODELS.client)
         for marker in (b"/dev/input/event0", b"WAIT_PHYSICAL_TRIGGER", b"wait-once",
                        b"KEYPAD_OK", b"LOCAL_TRIGGER_OK"):
             self.assertFalse(marker in binary, marker.decode())
@@ -208,6 +208,95 @@ class Archive(unittest.TestCase):
         self.assertNotIn(b"pairing.test", worker)
         for name in ("pair-off.sh", "pair-pause.sh"):
             self.assertIn(build.pair.WORKER.encode(), unpack(parts["tasks.tar"])[name])
+
+    def test_conditional_staging(self):
+        # 实际运行包内的暂存、解压、卸载脚本。仅将设备命令、挂载和 XZ 换成本机替身。
+        _, _, parts = package("full")
+        tasks = unpack(parts["tasks.tar"])
+        for models in ("6", "56", "432", "5"):
+            with self.subTest(models=models), tempfile.TemporaryDirectory() as d:
+                root = Path(d).resolve()
+                data = root / "data"
+                data.mkdir(0o700)
+                (root / "tmp").mkdir(0o700)
+                (root / "mounts").write_text("/dev/mtdblock4 / squashfs ro 0 0\n")
+                mocks = r"""
+id() { echo 0; }
+micocfg_model() { echo LX06; }
+fw_env() { if [ "$2" = board_id ]; then echo 3; else echo boot0; fi; }
+uci() { echo 1.94.14; }
+flock() { :; }
+sync() { :; }
+pidof() { return 1; }
+df() { echo disk 102400 0 102400; }
+ls() { case "$1" in -ln|-ldn) command ls "$@" | awk '{sub(/[@+]$/, "", $1); $3=0; $4=0; print}';; *) command ls "$@";; esac; }
+sha256sum() { shasum -a 256 "$@"; }
+sh() { if [ "$1" = -n ]; then /bin/sh "$@"; elif [ "$2" = status ]; then echo FULL_READY; else return 1; fi; }
+"""
+                def execute(script, *args, stdin=None, ok=True):
+                    script = script.replace("/tmp/", str(root / "tmp") + "/").replace("/data/", str(data) + "/")
+                    script = script.replace("cd /data\n", f'cd "{data}"\n').replace("/proc/mounts", str(root / "mounts"))
+                    # 包内脚本均不允许在测试机的真实设备目录中运行。
+                    script = script.replace("df -k /data", f'df -k "{data}"')
+                    r = subprocess.run(["sh", "-c", mocks + script, "test", *args], cwd=root,
+                                       input=stdin, capture_output=True, timeout=8)
+                    self.assertEqual(r.returncode == 0, ok, (r.returncode, r.stderr[-200:], r.stdout[-160:]))
+                    return r.stdout
+
+                stage = tasks["stage.sh"].decode()
+                expected = stage.split("[ \"$result\" = '", 1)[1].split("' ]", 1)[0]
+                a = stage.index("compare_stock() {")
+                stage = stage[:a] + f"compare_stock() {{ echo '{expected}'; }}\n" + stage[stage.index("result=$(compare_stock)"):]
+                execute(stage, "66", stdin=parts["base.tar"], ok=False)
+                self.assertEqual(list(data.iterdir()), [])
+                execute(stage, models, stdin=parts["base.tar"])
+                self.assertEqual((data / "lx06-full/models").read_text(), models)
+                self.assertEqual((data / "lx06-route/doubao-voice").exists(), "5" in models)
+                device = tasks["device.sh"].decode()
+                for digit, name in enumerate(("DEEPSEEK", "MINIMAX", "GLM", "KIMI", "DOUBAO"), 1):
+                    if str(digit) in models:
+                        self.assertIn((" " + name + " ").encode(), execute(device, "inspect"))
+                        execute(device, name, stdin=b"example-only-key-1234")
+                        execute(device, "REPLACE", str(digit), stdin=b"example-changed-key-5678")
+                self.assertIn(b" READY ", execute(device, "inspect"))
+                if "6" not in models:
+                    self.assertFalse((data / "lx06-muse").exists())
+                    continue
+                account = data / "lx06-muse"
+                account.mkdir(0o700)
+                for name in ("sdk_token", "pairing.json", "identity.json"):
+                    (account / name).write_bytes(b"synthetic")
+                    (account / name).chmod(0o600)
+                execute(tasks["voice-stage.sh"].decode(), stdin=parts["voice.tar"])
+                v = data / "lx06-muse-voice-v7"
+                self.assertEqual((v / "doubao.xz").exists(), "5" in models)
+                loader = (v / "voice.sh").read_text()
+                execute(loader, "eligible")
+                # 用本机 xz 解压真实运行包。只跑解压及清单校验，不启动服务。
+                unpack_only = loader[:loader.index("audit() {")]
+                from shutil import which
+                decoder = root / "decode"
+                decoder.write_text(f'#!/bin/sh\nexec "{which("xz")}" -dc "$1"\n')
+                decoder.chmod(0o700)
+                self.assertIsNotNone(which("xz"))
+                unpack_script = unpack_only.replace('"$XZ" "$V/', './decode "$V/')
+                unpack_script += f'\nunpack "{root}/runtime"\n'
+                execute(unpack_script)
+                self.assertEqual((root / "runtime/doubao-voice").exists(), "5" in models)
+                self.assertTrue((root / "runtime/lx06-muse-dialogue").exists())
+                if "5" not in models:
+                    self.assertFalse((data / "lx06-doubao/voice.key").exists())
+                    self.assertFalse((data / "lx06-full/api_key").exists())
+                addon = v / "doubao.xz"
+                if addon.exists():
+                    original = addon.read_bytes()
+                    addon.write_bytes(b"wrong")
+                    execute(loader, "eligible", ok=False)
+                    execute(tasks["uninstall.sh"].decode(), ok=False)
+                    addon.write_bytes(original)
+                execute(tasks["uninstall.sh"].decode())
+                self.assertFalse(v.exists())
+                self.assertEqual((account / "pairing.json").read_bytes(), b"synthetic")
 
     def test_device_inventory_and_key_writes(self):
         # 回放打包后的检查与写入逻辑。重映射持久目录，原厂程序和服务均由替身应答。
@@ -248,11 +337,29 @@ sh() {
             template = template.replace("/tmp/", "./tmp/").replace("/data/", str(data) + "/")
             template = template.replace("/proc/mounts", "./mounts")
             def device(action, stdin=b"", good=True):
-                r = subprocess.run(["sh", "-c", mocks + template, "device", action], cwd=root,
+                r = subprocess.run(["sh", "-c", mocks + template, "device", *action.split()], cwd=root,
                                    input=stdin, capture_output=True, timeout=8)
                 self.assertEqual(r.returncode == 0, good, (action, r.returncode, r.stderr))
                 return r.stdout.strip()
-            self.assertEqual(device("inspect"), b"BASE NONE EMPTY DEEPSEEK")
+            models = data / "lx06-full/models"
+            device("inspect", good=False)
+            for choice in (b"66", b"0", b"1567", b"156\n", b""):
+                models.write_bytes(choice)
+                models.chmod(0o600)
+                device("inspect", good=False)
+            binary = data / "lx06-route/doubao-voice"
+            binary.rename(root / "inactive")
+            models.write_bytes(b"6")
+            self.assertEqual(device("inspect"), b"BASE NONE EMPTY START 6")
+            device("DEEPSEEK", b"dummy-deepseek-test", False)
+            device("DOUBAO", b"dummy-doubao", False)
+            device("REPLACE 2", b"dummy-replacement", False)
+            self.assertFalse((data / "lx06-full/api_key").exists())
+            self.assertFalse((data / "lx06-doubao/voice.key").exists())
+            models.write_bytes(b"156")
+            device("inspect", good=False)
+            (root / "inactive").rename(binary)
+            self.assertEqual(device("inspect"), b"BASE NONE EMPTY DEEPSEEK 156")
             device("DEEPSEEK", good=False)
             key = data / "lx06-full/api_key"
             self.assertFalse(key.exists())
@@ -262,19 +369,30 @@ sh() {
             self.assertEqual(key.stat().st_mode & 0o777, 0o600)
             device("DEEPSEEK", b"do-not-replace\n", False)
             self.assertEqual(key.read_bytes(), b"dummy-deepseek-test")
-            self.assertEqual(device("inspect"), b"BASE NONE EMPTY DOUBAO")
+            self.assertEqual(device("inspect"), b"BASE NONE EMPTY DOUBAO 156")
             device("DOUBAO", b"dummy-doubao\n", False)
             device("DOUBAO", b"dummy-doubao")
             self.assertEqual((data / "lx06-doubao/voice.key").read_bytes(), b"dummy-doubao")
-            self.assertTrue(device("inspect").endswith(b" START"))
+            self.assertTrue(device("inspect").endswith(b" START 156"))
             device("START")
-            self.assertTrue(device("inspect").endswith(b" READY"))
+            self.assertTrue(device("inspect").endswith(b" READY 156"))
             account = data / "lx06-muse"
             account.mkdir(0o700)
+            token = account / "sdk_token"
+            token.write_bytes(b"synthetic")
+            token.chmod(0o600)
+            test_token = b"mgst_" + b"a" * 42 + b"A"
+            self.assertEqual(device("REPLACE 6", test_token), b"KEY_STORED")
+            self.assertEqual(token.read_bytes(), test_token)
+            identity = account / "identity.json"
+            identity.write_bytes(b"fixture")
+            identity.chmod(0o600)
+            device("REPLACE 6", test_token[:-1] + b"E", False)
+            self.assertEqual(token.read_bytes(), test_token)
             for name in ("sdk_token", "identity.json", "pairing.json"):
                 (account / name).write_bytes(b"synthetic")
                 (account / name).chmod(0o600)
-            self.assertEqual(device("inspect"), b"BASE NONE BOUND READY")
+            self.assertEqual(device("inspect"), b"BASE NONE BOUND READY 156")
             for name in ("lx06-muse", "standby.sh", "boot.before-muse", "enabled"):
                 (account / name).write_bytes(b"earlier")
                 device("inspect", good=False)
@@ -285,11 +403,39 @@ sh() {
             target.mkdir(0o700)
             for name, contents in voice.items():
                 (target / name).write_bytes(contents)
-            self.assertEqual(device("inspect"), b"BASE STAGED BOUND READY")
+            self.assertEqual(device("inspect"), b"BASE STAGED BOUND READY 156")
             (data / "lx06-voice/voice-start.sh").write_bytes(voice["boot.voice"])
-            self.assertEqual(device("inspect"), b"VOICE STAGED BOUND READY")
-            # 直接执行安装包中的启动资格检查。只替换文件根目录、设备命令和属主。
-            # 启动前不应需要按键标记、按键程序或按键设备。仍必须有完整账号和原版程序。
+            self.assertEqual(device("inspect"), b"VOICE STAGED BOUND READY 156")
+            # 换钥后保留原身份。忙碌、错选、格式不对、权限不对或链接都不能覆盖密钥。
+            replacement = b"test-rotated-key-1"
+            for op, value in (("REPLACE 1", b""), ("REPLACE 1", replacement + b"\n"),
+                              ("REPLACE 1", b"tiny"), ("REPLACE 2", replacement),
+                              ("REPLACE 6", b"mgst_" + b"a"*42 + b"A")):
+                device(op, value, False)
+            (root / "tmp").mkdir(exist_ok=True)
+            busy = root / "tmp/native_first_busy"
+            busy.touch()
+            device("REPLACE 1", replacement, False)
+            busy.unlink()
+            key.chmod(0o644)
+            device("REPLACE 1", replacement, False)
+            key.chmod(0o600)
+            self.assertEqual(key.read_bytes(), b"dummy-deepseek-test")
+            alias = key.with_name("test-link")
+            key.rename(alias)
+            key.symlink_to(alias)
+            device("REPLACE 1", replacement, False)
+            key.unlink()
+            alias.rename(key)
+            before = key.stat().st_ino
+            self.assertEqual(device("REPLACE 1", replacement), b"KEY_STORED")
+            self.assertNotEqual(key.stat().st_ino, before)
+            self.assertEqual(key.read_bytes(), replacement)
+            self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(device("REPLACE 5", b"dummy-replace-b"), b"KEY_STORED")
+            self.assertEqual((account / "sdk_token").read_bytes(), b"synthetic")
+            self.assertEqual((account / "pairing.json").read_bytes(), b"synthetic")
+            # 直接执行启动资格检查。只替换文件根目录、设备命令和属主。
             loader = voice["voice.sh"].decode().replace("/tmp/", "./tmp/").replace("/data/", str(data) + "/")
             def eligible(expected):
                 r = subprocess.run(["sh", "-c", mocks + loader, "voice", "eligible"], cwd=root,
@@ -459,15 +605,25 @@ state() { cat state; }
 save() { echo "$*" > state; }
 [ "$op" != "$fail" ] || exit 25
 take() { [ "$(wc -c | awk '{print $1}')" = "$1" ]; }
+models=156
+if [ -f models ]; then models=$(cat models); fi
+progress() {
+    n=0
+    for name in DEEPSEEK MINIMAX GLM KIMI DOUBAO; do
+        n=$((n+1))
+        case "$models" in *"$n"*) if [ ! -f "$name" ]; then save BASE NONE EMPTY "$name"; return; fi;; esac
+    done
+    save BASE NONE EMPTY START
+}
 case "$op" in
   device) case "$1" in
-      inspect) state ;;
-      DEEPSEEK) take 5; save BASE NONE EMPTY DOUBAO ;;
-      DOUBAO) take 5; save BASE NONE EMPTY START ;;
+      inspect) echo "$(state) $models" ;;
+      DEEPSEEK|MINIMAX|GLM|KIMI|DOUBAO) take 5; touch "$1"; progress ;;
+      REPLACE) take 5; echo KEY_STORED ;;
       START) save BASE NONE EMPTY READY ;;
       *) exit 55 ;;
     esac ;;
-  stage) take "$base_bytes"; save BASE NONE EMPTY DEEPSEEK ;;
+  stage) take "$base_bytes"; models=$1; echo "$models" >models; progress ;;
   input) echo test ;;
   gateway)
     if [ "$fail" = drop ]; then echo 'MemAvailable: 34000 kB' > meminfo; fi
@@ -564,7 +720,7 @@ class Flow(DeviceFixture):
 
     def test_reject_before_changes(self):
         for params in ({"mem": 34999}, {"tmp": 23000}, {"data": 3000}, {"mem": "invalid"}):
-            calls = self.run_menu("2\nBASE", False, **params)
+            calls = self.run_menu("2\n156\nBASE", False, **params)
             self.assertNotIn("stage", calls)
             self.assertNotIn("input", calls)
         self.state.write_text("BASE NONE EMPTY READY\n")
@@ -594,8 +750,44 @@ class Flow(DeviceFixture):
         self.assertIn("pair-off", self.run_menu(answers, profile="pair", fail="dip", mem=34501, tmp=23001))
         self.assertIn("最低 MemAvailable 18000 KiB", self.output)
 
+    def test_only_muse(self):
+        calls = self.run_menu("2\n6\nBASE\nSTART\nREADY\nSDK\nPAIR\nINSTALL")
+        self.assertEqual([line for line in calls.splitlines() if line.startswith("input ")], ["input sdk"])
+        self.assertIn("pair-off", calls)
+        self.assertIn("voice-install", calls)
+        self.assertIn("VOICE_STANDBY_READY", self.output)
+        self.assertNotIn("input", self.run_menu("10\n6\nCHANGE", False, profile="manage"))
+        self.assertNotIn("input", self.run_menu("10\n1\nCHANGE", False, profile="manage"))
+
+    def test_selection_and_key_maintenance(self):
+        calls = self.run_menu("2\n4235\nBASE\nKEY\nKEY\nKEY\nKEY\nSTART")
+        self.assertIn("默认文字问答使用 Kimi", self.output)
+        for key in ("minimax", "glm", "kimi", "doubao"):
+            self.assertEqual(calls.count("input " + key), 1)
+        for op in ("deepseek", "gateway", "input sdk", "voice-stage", "pair-off", "pair-pause"):
+            self.assertNotIn(op, calls)
+        self.assertTrue((self.d / ".installed").exists())
+        self.assertNotIn("gateway", self.run_menu("8", False, profile="manage"))
+        self.assertNotIn("input", self.run_menu("10\n4\n", profile="manage"))
+        calls = self.run_menu("10\n4\nCHANGE", profile="manage")
+        self.assertIn("input kimi", calls)
+        self.assertIn("device REPLACE 4", calls)
+        self.assertNotIn("stage", calls)
+        self.assertNotIn("START", calls)
+
+    def test_resume_partial_selection(self):
+        for digits in ("11", "7", "1,5", "1 6", "0", "a", "*"):
+            self.assertNotIn("stage", self.run_menu("2\n" + digits, False))
+        self.assertNotIn("stage", self.run_menu("2\n"))
+        calls = self.run_menu("2\n26\nBASE\nKEY\n")
+        self.assertIn("input minimax", calls)
+        calls = self.run_menu("2\nSTART\nREADY\nSDK\nPAUSE\nINSTALL", gateway="active")
+        self.assertNotIn("input minimax", calls)
+        self.assertIn("pair-pause", calls)
+        self.assertIn("voice-install", calls)
+
     def test_new_and_restore(self):
-        calls = self.run_menu("2\nBASE\nKEY\nKEY\nSTART\nREADY\nSDK\nPAIR\nINSTALL")
+        calls = self.run_menu("2\n156\nBASE\nKEY\nKEY\nSTART\nREADY\nSDK\nPAIR\nINSTALL")
         self.assertIn("pair-off", calls)
         self.assertNotIn("pair-pause", calls)
         self.assertNotIn("mail-save", calls)
@@ -619,7 +811,7 @@ class Flow(DeviceFixture):
         self.assertEqual(self.state.read_text().strip(), "BASE NONE BOUND READY")
 
     def test_small_packages(self):
-        self.run_menu("2\nBASE\nKEY\nKEY\nSTART", profile="base")
+        self.run_menu("2\n156\nBASE\nKEY\nKEY\nSTART", profile="base")
         self.assertTrue(self.state.read_text().startswith("BASE "))
         calls = self.run_menu("2\nREADY\nSDK\nPAUSE", profile="pair", gateway="active")
         self.assertIn("pair-pause", calls)
@@ -767,14 +959,14 @@ cleanup_upload """)
 
     def test_complete(self):
         amount = (OUTPUT / build.PROBE).stat().st_size
-        out = self.install("full", "2\nBASE\nKEY\nKEY\nSTART\nREADY\nSDK\nPAIR\nINSTALL", removed=True)
+        out = self.install("full", "2\n156\nBASE\nKEY\nKEY\nSTART\nREADY\nSDK\nPAIR\nINSTALL", removed=True)
         self.assertFalse(self.probe.exists())
         self.assertIn("当前余量", out.split("已自动清理")[-1])
         self.assertIn(f"共 {self.upload_bytes + amount} 字节", out)
 
     def test_flash_resume_and_cleanup(self):
         # 只上传一次。模拟验证开机后重进菜单，首次退出时原包不变。
-        start = self.install("full", "2\nBASE\nKEY\nKEY\nSTART\n", flash=True)
+        start = self.install("full", "2\n156\nBASE\nKEY\nKEY\nSTART\n", flash=True)
         self.assertIn("完整包暂存在", start)
         self.assertIn("BASE", self.state.read_text())
         result = self.install("full", "2\nREADY\nSDK\nPAIR\nINSTALL", flash=True, removed=True)
@@ -792,7 +984,7 @@ cleanup_upload """)
         self.assertFalse(self.calls.exists())
 
     def test_each_step_only(self):
-        self.install("base", "2\nBASE\nKEY\nKEY\nSTART", removed=True)
+        self.install("base", "2\n156\nBASE\nKEY\nKEY\nSTART", removed=True)
         self.assertTrue(self.probe.exists())
         self.install("pair", "2\nREADY\nSDK\nPAIR", removed=True)
         self.assertTrue(self.probe.exists())
@@ -804,7 +996,7 @@ cleanup_upload """)
 
     def test_keep_on_cancel_failure_or_no_action(self):
         self.install("full", "1")
-        self.install("full", "2\nBASE\nKEY\nKEY\nSTART\nREADY\nSDK\n")
+        self.install("full", "2\n156\nBASE\nKEY\nKEY\nSTART\nREADY\nSDK\n")
         self.install("pair", "2\nREADY\nPAIR", fail="pair-off", success=False)
         self.install("pair", "2\nREADY\nPAIR", fail="changed", success=False)
         self.install("pair", "2\nREADY")

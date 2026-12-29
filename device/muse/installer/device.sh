@@ -5,7 +5,7 @@ umask 077
 ulimit -c 0
 if [ "$1" = inspect ] && [ ! -e /data/lx06-voice ] && [ ! -L /data/lx06-voice ]; then
     sh ./stock.sh >/dev/null
-    echo 'NEW NONE EMPTY NONE'
+    echo 'NEW NONE EMPTY NONE -'
     exit 0
 fi
 @PUBLIC@
@@ -39,28 +39,47 @@ if [ "$stage" = STAGED ]; then
 fi
 [ "$entry" != VOICE ] || [ "$stage" = STAGED ] || exit 45
 
+@MODELS@
+secret "$F/models" && [ "$(wc -c <"$F/models")" -le 6 ] &&
+    models=$(cat "$F/models") && valid_models "$models" &&
+    [ "$(wc -c <"$F/models")" -eq "${#models}" ] || exit 46
+selected 6 || [ "$account:$stage" = EMPTY:NONE ] || exit 46
 need=READY
-if [ "$entry" = BASE ]; then
-    if absent "$F/api_key"; then need=DEEPSEEK
-    elif absent "$B/voice.key"; then need=DOUBAO
+for number in 1 2 3 4 5; do
+    model_info "$number"
+    if ! selected "$number"; then
+        absent "$dest" || exit 46
+    elif absent "$dest"; then
+        [ "$entry:$stage:$account" = BASE:NONE:EMPTY ] || exit 46
+        if [ "$need" = READY ]; then need=$model; fi
     else
-        secret "$F/api_key" && secret "$B/voice.key" || exit 46
-        if ! sh "$O/manager.sh" status 2>/dev/null | grep -qx FULL_READY; then need=START; fi
+        secret "$dest" || exit 46
     fi
-fi
+done
+if [ "$need:$entry" = READY:BASE ] &&
+    ! sh "$O/manager.sh" status 2>/dev/null | grep -qx FULL_READY; then need=START; fi
 if [ "$1" = inspect ]; then
-    echo "$entry $stage $account $need"
+    echo "$entry $stage $account $need $models"
     exit 0
 fi
-[ "$entry" = BASE ] && [ "$stage" = NONE ] && [ "$need" = "$1" ] &&
-    [ "$(fw_env -g board_id)" = 3 ] && [ "$(fw_env -g boot_part)" = boot0 ] &&
-    idle && absent /tmp/lx06-route-package && absent /tmp/lx06-full || exit 47
+entry_hash=$(digest "$S")
+[ "$(fw_env -g board_id)" = 3 ] && [ "$(fw_env -g boot_part)" = boot0 ] && idle || exit 47
 exec 8<"$M"
-flock -n 8 && idle && [ "$(digest "$S")" = @INITIAL@ ] || exit 48
-case "$1" in
-    DEEPSEEK) dest=$F/api_key ;;
-    DOUBAO) dest=$B/voice.key ;;
-    START)
+flock -n 8 && idle && [ "$(digest "$S")" = "$entry_hash" ] || exit 48
+replace=no
+if [ "$1" = REPLACE ]; then
+    # 仅限本次安装选中的密钥。配对后更换 SDK 令牌会使账号刷新失效。
+    model_info "$2" && selected "$2" && secret "$dest" || exit 51
+    if [ "$2" = 6 ]; then
+        [ "$account" = TOKEN ] && absent "$D/pairing.json" && absent "$D/identity.json" || exit 51
+        exec 9<"$D"
+        flock -n 9 || exit 51
+    fi
+    replace=yes
+else
+    [ "$entry:$stage:$need" = "BASE:NONE:$1" ] &&
+        absent /tmp/lx06-route-package && absent /tmp/lx06-full || exit 47
+    if [ "$1" = START ]; then
         [ ! -e /tmp/mipns/mute ] || exit 49
         sh "$O/manager.sh" start 8<&- || exit 49
         i=0
@@ -70,18 +89,41 @@ case "$1" in
             sleep 1
         done
         echo FULL_READY
-        exit 0 ;;
-    *) exit 50 ;;
-esac
-absent "$dest" && [ "$account" = EMPTY ] || exit 51
+        exit 0
+    fi
+    for number in 1 2 3 4 5; do
+        model_info "$number"
+        if [ "$model" = "$1" ]; then break; fi
+    done
+    [ "$model" = "$1" ] && selected "$number" && absent "$dest" &&
+        [ "$account" = EMPTY ] || exit 51
+fi
+
+# 同目录临时文件。验证完成前不截断原密钥。不回显内容，也不产生旧密钥副本。
 tmp=$(mktemp "$dest.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 trap 'exit 130' HUP INT TERM
 cat >"$tmp"
-secret "$tmp" && [ "$(wc -c <"$tmp")" -le 512 ] &&
-    [ "$(wc -l <"$tmp")" -eq 0 ] && absent "$dest" || exit 52
-ln "$tmp" "$dest"
-rm "$tmp"
+secret "$tmp" && [ "$(wc -c <"$tmp")" -le 511 ] &&
+    [ "$(wc -l <"$tmp")" -eq 0 ] || exit 52
+case "$model" in
+    MUSE) [ "$(wc -c <"$tmp")" -eq 48 ] &&
+        grep -Eq '^mgst_[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$' "$tmp" || exit 52 ;;
+    DOUBAO) [ "$(wc -c <"$tmp")" -ge 8 ] && grep -Eq '^[!-~]+$' "$tmp" || exit 52 ;;
+    *) [ "$(wc -c <"$tmp")" -ge 16 ] && [ "$(wc -c <"$tmp")" -le 256 ] &&
+        grep -Eq '^[A-Za-z0-9_.-]+$' "$tmp" || exit 52 ;;
+esac
+idle && [ "$(digest "$S")" = "$entry_hash" ] && secret "$F/models" &&
+    [ "$(cat "$F/models")" = "$models" ] || exit 52
+if [ "$replace" = yes ]; then
+    if [ "$model" = MUSE ]; then
+        absent "$D/pairing.json" && absent "$D/identity.json" || exit 52
+    fi
+    secret "$dest" && mv -f "$tmp" "$dest" || exit 52
+else
+    absent "$dest" && ln "$tmp" "$dest" || exit 52
+    rm "$tmp"
+fi
 trap - EXIT
 sync
 secret "$dest" && echo KEY_STORED || exit 53
