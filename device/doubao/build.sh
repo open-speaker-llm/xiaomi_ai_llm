@@ -116,6 +116,7 @@ if [ "$#" -gt 0 ]; then
         cc -Wall -Wextra -Werror -DNATIVE_LX06_ROUTE_EVENTS=1 -DCONTROL_DIR='"."' "$stage/device/native_asr/native_asr_ctl.c" -o "$testdir/route-ctl"
         python3 route/test_route.py "$stage" "$testdir/route-ctl"
         python3 route/test_led.py "$stage"
+        python3 route/test_thinking.py "$stage"
     fi
     if [ "$check_only" = 1 ]; then
         echo LX06_DOUBAO_CHECK_OK

@@ -23,8 +23,8 @@ class Layout:
                 .replace("ssh-start.sh", self.entry.rsplit("/", 1)[1]))
 
 
-PUBLIC_LAUNCHER = "e29b944808268e0524d4fb83ea1079c570c9c26f6eb8375ab2d22d0aeda90ea4"
-PUBLIC_VOICE = "7aaf7f6db46c6e82726a93636ab3c7d06f9f7b8efe86a496b57188933a884f1c"
+PUBLIC_LAUNCHER = "16416a7d338363796f450f4ce19c832a35a2479ac363bd2c7c1e670b33ef6d39"
+PUBLIC_VOICE = "f9dfd94c33fe17c6c948985d8a2ddf0a70ec4480f1cc987003c746a17d183c6f"
 
 
 def launcher_guard(layout):
@@ -48,11 +48,11 @@ LEGACY = Layout(
 )
 PUBLIC = Layout(
     "/data/lx06-voice/voice-start.sh",
-    "86bc79d42d9f3917ccaa244269e3bed066a397737c23cc242b5755d2f3b40e1f",
-    "7028f388eb7a55fa0df02d7da4b9dc43655ad99670bc14c9663612332c009066",
+    "09302973527e3f0c61f1bef6abf8ae78ca31c2966bfd48080d93d7a973593389",
+    "38c98dad79da3358cdf46efce3e36d12c77b4805d7598c6277d86e941d816848",
     "ff1f2186b0400db4b3c5f08ece1a08079e613cb778ff5e294ae36ba341d405ec",
-    "f29cb5b6a5616f9e6e3b574bbd45dc9c4e1ac8c83d21dacd0cebbbbb23df1e7f",
-    "2307458f13dc84434031bd55756e2e4d32539136e08307626426e975da2bc049",
+    "b0ba7a14b38d82c47e806f1f12957e60beed86f2ba459d042e2abec2c1a17f19",
+    "ec9a0df4ea3c671113f28c673d80f357d4c2f43a535ad910ecc3bb473c0e62b1",
     "53055b56e54302d46a61f01c7643276a3fc606ccc22f6269b8e09db95254ca44",
 )
 

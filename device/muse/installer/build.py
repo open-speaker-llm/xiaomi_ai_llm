@@ -18,6 +18,7 @@ import stage_public
 from pairing import pair
 
 VERSION = 8
+REVISION = 2
 NAME = f"lx06-multimodel-persistent-v{VERSION}.run"
 PROBE = "lx06-memory-check.sh"
 MAIL = r"""
@@ -112,6 +113,11 @@ def resources(parts):
     return script
 
 
+def versioned(filename):
+    return ((HERE / filename).read_text().replace("@VERSION@", str(VERSION))
+            .replace("@REVISION@", str(REVISION)))
+
+
 def contents(inputs, doubao, folder):
     kit.check_kit(folder)
     if kit.installed_kit(folder) is not kit.PUBLIC:
@@ -123,7 +129,7 @@ def contents(inputs, doubao, folder):
     entry = entry.replace("@INITIAL@", kit.PUBLIC.boot).replace("@VOICE@", values["AFTER"])
     payload = {"base.tar": stage_public.bundle(inputs, doubao)}
     scripts = {
-        "assistant": (HERE / "assistant.sh").read_text().replace("@VERSION@", str(VERSION)),
+        "assistant": versioned("assistant.sh"),
         "cleanup": (HERE / "cleanup.sh").read_text(),
         "device": entry,
         "stage": stage_public.command(payload["base.tar"]),
@@ -194,7 +200,7 @@ def wrap(parts, profile="full", *, probe_sha, direct=""):
 
 def preflight(parts, packages):
     # 按实际文件向上取整到 4 KiB，再预留 1 MiB 展开控制文件。
-    script = (HERE / "preflight.sh").read_text().replace("@NAME@", NAME).replace("@VERSION@", str(VERSION))
+    script = versioned("preflight.sh").replace("@NAME@", NAME)
     for profile in ("full", "base", "pair", "voice", "manage"):
         name = filename(profile)
         overhead = (len(packages[name]) + 4095) // 4096 * 4 + 1024

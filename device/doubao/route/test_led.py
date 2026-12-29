@@ -23,6 +23,7 @@ def main(stage):
             led = led.replace(src, dst)
             duplex = duplex.replace(src, dst)
         duplex = duplex.replace("/tmp/native_followup/duplex.", "./duplex.")
+        duplex = duplex.replace("/tmp/native_followup", ".").replace("/tmp/mico_aivs_lab", ".")
         duplex = duplex.replace("/proc/uptime", "./uptime")
         (base / "full/runtime").mkdir(parents=True)
         (base / "full/run").mkdir()

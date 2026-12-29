@@ -20,9 +20,9 @@ valid_dir /data/lx06-voice || exit 1
         END{exit !(n==1 && ok)}' /proc/mounts || exit 1
 route=/data/lx06-route
 valid_dir "$route" &&
-    valid_file "$route/manager.sh" f29cb5b6a5616f9e6e3b574bbd45dc9c4e1ac8c83d21dacd0cebbbbb23df1e7f &&
+    valid_file "$route/manager.sh" b0ba7a14b38d82c47e806f1f12957e60beed86f2ba459d042e2abec2c1a17f19 &&
     [ ! -L "$route/install.sha256" ] && [ -f "$route/install.sha256" ] &&
-    [ "$(sha256sum "$route/install.sha256" | cut -d' ' -f1)" = 7028f388eb7a55fa0df02d7da4b9dc43655ad99670bc14c9663612332c009066 ] &&
+    [ "$(sha256sum "$route/install.sha256" | cut -d' ' -f1)" = 38c98dad79da3358cdf46efce3e36d12c77b4805d7598c6277d86e941d816848 ] &&
     (cd "$route" && sha256sum -c install.sha256 >/dev/null) || exit 1
 (
     trap "" HUP

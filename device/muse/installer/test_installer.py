@@ -131,7 +131,7 @@ class Preflight(unittest.TestCase):
 
 class Archive(unittest.TestCase):
     def test_release_identity(self):
-        label = f"持久安装版 V{build.VERSION} 修订 1"
+        label = f"持久安装版 V{build.VERSION} 修订 {build.REVISION}"
         self.assertEqual(build.NAME, f"lx06-multimodel-persistent-v{build.VERSION}.run")
         self.assertIn(label, (OUTPUT / build.PROBE).read_text())
         for profile in ("full", "base", "pair", "voice", "manage"):
