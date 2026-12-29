@@ -57,7 +57,7 @@ export MUSE_SDK_DIR="$WORK/pair-retry/sdk"
 
 在同一终端按[公开持久版的电脑构建步骤](../doubao/PUBLIC.md#在电脑上构建)下载 XZ 源码，获取 `device/ettsc` 的 Rust 依赖，构建共享文件和豆包。运行到 `test_public.py` 即可，先不要上传。已经构建过的机主直接复用工作目录。公开流程不读取 `diagnostics-v1` 或 `package-v27`。具体替代方法和适用范围见[原有材料说明](../doubao/PUBLIC.md#公开构建怎样替代原有材料)。
 
-## 构建全双工和四键回退程序
+## 构建全双工语音程序
 
 下列步骤只使用本机文件和回环地址。输出目录必须是新目录。始终使用同一终端或重新设置上面的环境变量。
 
@@ -71,7 +71,7 @@ python3 device/muse/dialogue/trial/test_sleep_probe.py
 python3 device/muse/dialogue/test_wait_led.py "$WORK/build/dialogue/out/persistent"
 ```
 
-预期输出包含 `LX06_MUSE_DIALOGUE_OFFLINE_OK` 和 `LX06_MUSE_FULL_DUPLEX_OK`。新工具默认使用原厂全双工，启用等待灯、提示语和可选邮件唤醒逻辑。只有机主配置邮件后才可发信。待机守护、开机切换和凭据管理都由安装工具负责。
+预期输出包含 `LX06_MUSE_DIALOGUE_OFFLINE_OK` 和 `LX06_MUSE_FULL_DUPLEX_OK`。公开构建在独立副本中启用 Rust 的 `voice-only` 特性。全双工客户端不再包含 `wait-once` 命令，启动检查不打开音量按键设备。安装包不构建独立按键客户端。新工具使用原厂全双工，启用等待灯、提示语和可选邮件唤醒逻辑。只有机主配置邮件后才可发信。待机守护、开机切换和凭据管理都由安装工具负责。
 
 ## 生成多模型语音助手持久安装版
 
@@ -88,16 +88,16 @@ python3 -I device/muse/dialogue/permanent/test_deploy.py --kit "$WORK/kit"
 )
 ```
 
-`kit.py pack` 只复制列入清单的管理源码、公开启动脚本基线、2 个配对文件、四键客户端和 7 个运行文件。不会复制整个构建目录。核对代码来源后再运行工具。包内的 `SHA256SUMS` 可检测意外变化，不能替代可信分发渠道。
+`kit.py pack` 只复制列入清单的管理源码、公开启动脚本基线、2 个配对文件和 7 个全双工运行文件。不会复制整个构建目录。核对代码来源后再运行工具。包内的 `SHA256SUMS` 可检测意外变化，不能替代可信分发渠道。
 
 | 公开第七版校验项 | SHA-256 |
 |---|---|
-| `voice/install.sha256` | `af99757fa5e2e525d75edc76e2c876d481115a803c89368a432ab92a091cffad` |
-| `voice/lx06-muse-dialogue` | `1021423cb2e1191dfd11e9300a15a23608de98d04f82ddba8e031fb2c1641578` |
-| 新编译的 `lx06-muse-keys` | `a8890b0c14af46707089ea725c893c2e948846badb8e2917e7b2ec24d4d5bcac` |
+| `voice/install.sha256` | `43cc5203911e4e468a8386201ecbd529cd02d0c19ccd35a9c9c2375ad97fff33` |
+| `voice/lx06-muse-dialogue` | `53055b56e54302d46a61f01c7643276a3fc606ccc22f6269b8e09db95254ca44` |
+| 全双工 `boot.voice` | `69dba24422f78dc1ca3701e9047101ebcdc711326af863636ab3138174570b7d` |
 
 `KIT_OK` 表示本地包及由它生成的启动入口均通过校验。下一步先[上传豆包、配置密钥并验证开机](../doubao/PUBLIC.md#首次上传)，再做 [Muse 安装与回退](INSTALL.md)。不要向其他人发送工具包或个人配置。
 
 ## 保留旧设备的维护方式
 
-原维护者仍可用[原 6 个输入](../doubao/BUILD.md#重建稳定版)和 `python3 device/muse/build_release.py "$WORK/legacy" --inputs "$HOME/lx06-build-inputs"` 复现旧运行包。旧包的 `voice/install.sha256` 摘要为 `6b05860d8ab863e924a73a550b36eafe4f211ea8131deb19e5ef11cd934bfabd`。工具按程序清单选择维护路径。早期实机使用的四键程序有独立摘要，变更和回退请继续使用[旧版管理工具](dialogue/permanent/README.md)。无需迁移或重新绑定。
+原维护者仍可用[原 6 个输入](../doubao/BUILD.md#重建稳定版)和 `python3 device/muse/build_release.py "$WORK/legacy" --inputs "$HOME/lx06-build-inputs"` 复现旧运行包。旧包的 `voice/install.sha256` 摘要为 `6b05860d8ab863e924a73a550b36eafe4f211ea8131deb19e5ef11cd934bfabd`。本版 `kit.py pack` 仅接收纯语音公开版清单。已有设备按[原安装方式](INSTALL.md#已有安装)维护。早期实机使用的四键程序有独立摘要，变更和回退请继续使用[旧版管理工具](dialogue/permanent/README.md)。无需迁移或重新绑定。

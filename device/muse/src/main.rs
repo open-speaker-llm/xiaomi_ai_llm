@@ -306,6 +306,7 @@ fn main() {
         Some("cue-test") => exclusive().and_then(|_lock| speaker::cue_test()),
         Some("check-link") => check_link(),
         Some("inspect") => speaker::inspect().and_then(|_| speaker::simulate_resampling()),
+        #[cfg(not(feature = "voice-only"))]
         Some("wait-once") => one_call(),
         _ => Err("mode"),
     };
@@ -347,6 +348,7 @@ fn check_link() -> R<()> {
     println!("TRANSPORT_AUTH_OK NO_CALL");
     Ok(())
 }
+#[cfg(not(feature = "voice-only"))]
 fn one_call() -> R<()> {
     let _lock = exclusive()?;
     speaker::wait()?;

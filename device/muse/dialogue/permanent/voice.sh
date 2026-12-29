@@ -1,6 +1,12 @@
+# @legacy
 # 装载已验证的语音程序。公共校验、锁、按键交接和原版恢复函数由 deploy.py 加入。
+# @public
+# 公开版直接从豆包切换到全双工。停用或切换失败时恢复豆包。
+# @end
 V=/data/lx06-muse-voice-v@RELEASE@
+# @legacy
 PREV=/data/lx06-muse-voice-v4
+# @end
 S=$M/ssh-start.sh
 T=/tmp/lx06-muse-switch
 XZ=/data/lx06-full/xzdec
@@ -10,8 +16,12 @@ BOOT_SHA=${2:-}
 installation() {
     private "$V" && hash_is "$OFF" @BOOT@ && hash_is "$V/voice.tar.xz" @PACK@ &&
         hash_is "$XZ" @XZ@ && private "$M" && private "$D" &&
+# @legacy
         package "$O" @OLD_INSTALL@ && hash_is "$D/standby.sh" @KEYS@ &&
         hash_is "$D/lx06-muse" @ORIGINAL@ && hash_is "$D/enabled" @ENABLED@
+# @public
+        package "$O" @OLD_INSTALL@ && absent "$K" && ! pidof lx06-muse >/dev/null
+# @end
 }
 base() { installation; }
 account() {
@@ -36,8 +46,12 @@ audit() {
     installation && preview "$N" && ready "$N" "$TRIAL" &&
         [ "$(cat "$R/run/ready")" = "@NEW_PAYLOAD@" ] &&
         (cd "$R/runtime" && sha256sum -c manifest.sha256 >/dev/null) &&
+# @legacy
         ! pidof lx06-muse >/dev/null &&
         ! sh "$D/standby.sh" status 8<&- | grep -qx STANDBY_RUNNING
+# @public
+        absent "$K" && ! pidof lx06-muse >/dev/null
+# @end
 }
 online() {
     audit && hash_is "$FLAG" @FLAG@ && account && note VOICE_STANDBY_READY
@@ -139,7 +153,11 @@ restore_original() {
             start_stable || return 68
         fi
     fi
+# @legacy
     launch_keys && ready "$O" "$STABLE" || return 69
+# @public
+    ready "$O" "$STABLE" || return 69
+# @end
     note ORIGINAL_READY
 }
 tidy() {
@@ -168,7 +186,11 @@ transition() {
     if [ "$action" = install ]; then
         hash_is "$S" @BOOT@ && hash_is "$ON" "$BOOT_SHA" &&
             ready "$O" "$STABLE" && idle && native_audio && absent "$N" &&
+# @legacy
             sh "$D/standby.sh" status 8<&- | grep -qx WAITING_FOR_KEYS || return 21
+# @public
+            absent "$K" && ! pidof lx06-muse >/dev/null || return 21
+# @end
     else
         if online; then return 0; fi
         absent "$R" && absent "$N" || return 22
@@ -177,7 +199,11 @@ transition() {
     trap recover_on_error EXIT
     trap 'exit 24' TERM INT
     if [ "$action" = install ]; then
+# @legacy
         pause_keys && idle && ready "$O" "$STABLE" || return 25
+# @public
+        installation && idle && ready "$O" "$STABLE" || return 25
+# @end
         note SWITCHING
         sh "$O/manager.sh" stop 8<&- && clean "$STABLE" && mv "$R" "$T/stable" || return 26
     fi
@@ -197,6 +223,7 @@ rollback() {
     restore_original || return $?
     tidy || note CHECK_TEMPORARY
 }
+# @legacy
 # 闪存中的恢复入口固定为第四版。替换闪存副本时，内存中的现用版本仍在待机。
 previous_digest() {
     if hash_is "$1/install.sha256" @LIVE_INSTALL@; then echo @LIVE_INSTALL@; else echo @PREVIOUS_INSTALL@; fi
@@ -259,10 +286,15 @@ upgrade() {
         rm -rf "$T/previous" && rm -f "$T/enabled" && rmdir "$T" || note CHECK_TEMPORARY
     return 0
 }
+# @end
 ACTION=$1
 private "$M" || exit 1
 if [ "$ACTION" = eligible ]; then
+# @legacy
     # 查看安装状态，不操作服务。异常时原开机入口继续启动豆包和按键版。
+# @public
+    # 只检查安装和绑定。失败时，启动入口继续加载豆包。
+# @end
     installation && account || exit 1
     exit 0
 fi
@@ -270,7 +302,9 @@ trap '' HUP
 exec 8<"$M"
 flock -n 8 || exit 2
 case "$ACTION" in
+# @legacy
     upgrade|verify-upgrade) upgrade || exit $? ;;
+# @end
     install|boot) transition "$ACTION" || exit $? ;;
     rollback) rollback || exit $? ;;
     recover) private "$T" && hash_is "$S" @BOOT@ && restore_original && tidy || exit 49 ;;

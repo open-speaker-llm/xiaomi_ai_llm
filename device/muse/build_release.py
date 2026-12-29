@@ -11,11 +11,14 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE / "dialogue"))
-from trial.ram import stage_sources
+from trial.ram import edit, stage_sources
 
 
-def prepare(work):
+def prepare(work, public=False):
     dialogue = stage_sources(work, native=True)
+    if public:
+        # 只修改构建副本。旧机维护用的历史客户端仍可从原源码复现。
+        edit(dialogue.parent / "Cargo.toml", "default = []", 'default = ["voice-only"]')
     build = work / "dialogue"
     build.mkdir(mode=0o700)
     doubao = ROOT / "device/doubao"
@@ -62,7 +65,7 @@ def main():
     if args.inputs and not args.inputs.is_dir():
         p.error("找不到固件构建材料目录")
     work.mkdir(mode=0o700, parents=True)
-    dialogue, build = prepare(work)
+    dialogue, build = prepare(work, public)
     env = dict(os.environ, DIALOGUE_SRC=str(dialogue), PYTHONDONTWRITEBYTECODE="1",
                CARGO_NET_OFFLINE="true", PIP_NO_INDEX="1", UV_OFFLINE="1", GIT_NO_LAZY_FETCH="1")
     for k in ("DOUBAO_ROUTE_ARCHIVE", "DOUBAO_KEY_FILE", "DOUBAO_SYNTH_DIR", "DOUBAO_REAL_AUDIO",
@@ -88,16 +91,6 @@ def main():
                ZIG_GLOBAL_CACHE_DIR=str(work / "zig"), ZIG_LOCAL_CACHE_DIR=str(work / "zig-local"),
                CARGO_ZIGBUILD_CACHE_DIR=str(work / "zigbuild"), XDG_CACHE_HOME=str(work / "cache"))
     subprocess.run(["sh", dialogue / "voice.sh", build], cwd=build, env=env, check=True)
-    # 兼容四键回退。程序摘要在组装安装包时固定，不能从音箱直接复制。
-    key = work / "keys"
-    key.mkdir()
-    for file in ("Cargo.toml", "Cargo.lock", "build.sh", "testwire.py"):
-        shutil.copyfile(HERE / file, key / file)
-    shutil.copytree(HERE / "src", key / "src")
-    env["CARGO_TARGET_DIR"] = str(build / "voice-target")
-    subprocess.run(["sh", "build.sh"], cwd=key, env=env, check=True)
-    shutil.copyfile(build / "voice-target/aarch64-unknown-linux-musl/release/lx06-muse",
-                    work / "lx06-muse-keys")
     print("LX06_MUSE_FULL_DUPLEX_OK", build / "out/persistent")
 
 

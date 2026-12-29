@@ -6,27 +6,22 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import time
 import warnings
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "dialogue/permanent")]
 import deploy
-import install
 import provision_mail
 import provision_sdk
-import standby
 from ssh_stream import frame
-from speaker_layout import (PUBLIC, LEGACY, PUBLIC_KEYS, PUBLIC_VOICE,
+from speaker_layout import (PUBLIC, PUBLIC_VOICE,
                             installed_kit, launcher_guard, select)
 
 manage = deploy.manage
 sha = manage.sha
 CONNECT = HERE / "connect.sh"
-KEY_PIN = "a8890b0c14af46707089ea725c893c2e948846badb8e2917e7b2ec24d4d5bcac"
-KEY_NAME = "lx06-muse-keys"
 TOOLS = (
-    "speaker_layout.py", "ssh_stream.py", "kit.py", "connect.sh", "standby.sh", "standby.py", "install.py",
+    "speaker_layout.py", "ssh_stream.py", "kit.py", "connect.sh",
     "provision_mail.py", "provision_sdk.py", "pairing/pair.py", "pairing/session.sh",
     "dialogue/permanent/deploy.py", "dialogue/permanent/voice.sh",
     "dialogue/trial/manage.py", "dialogue/trial/guard.sh",
@@ -58,12 +53,12 @@ def pack(work, pair, dest):
     from pairing.pair import PINS, prepare
     package = work / "dialogue/out/persistent"
     layout = select(verify(package)["NEW_INSTALL"])
+    if layout is not PUBLIC:
+        raise ValueError("新工具只用于公开版。旧设备请保留原安装包和维护工具。")
     prepare(pair, layout=layout)
     entries = {name: read(HERE / name) for name in TOOLS}
-    if layout is PUBLIC:
-        entries["voice-start.sh"] = read(HERE.parent / "doubao/releases/voice-start.sh", PUBLIC.boot)
+    entries["voice-start.sh"] = read(HERE.parent / "doubao/releases/voice-start.sh", PUBLIC.boot)
     entries.update({"voice/" + name: read(package / name) for name in manage.FILES})
-    entries[KEY_NAME] = read(work / KEY_NAME, KEY_PIN)
     for name, pin in PINS.items():
         entries["pairing/" + name] = read(pair / name, pin)
     dest.mkdir(mode=0o700)
@@ -81,50 +76,30 @@ def pack(work, pair, dest):
 
 def check_kit(folder):
     from pairing.pair import PINS, prepare
-    names = [*TOOLS, KEY_NAME, *("voice/" + k for k in manage.FILES),
+    names = [*TOOLS, *("voice/" + k for k in manage.FILES),
              *("pairing/" + k for k in PINS)]
     layout = installed_kit(folder)
-    if layout is PUBLIC:
-        read(folder / "voice-start.sh", layout.boot)
-        names.append("voice-start.sh")
+    if layout is not PUBLIC:
+        raise ValueError("请用与旧版配套的维护工具")
+    base = read(folder / "voice-start.sh", layout.boot)
+    names.append("voice-start.sh")
     expected = "".join(f"{sha(read(folder / k))}  {k}\n" for k in sorted(names))
     if expected.encode() != read(folder / "SHA256SUMS"):
         raise ValueError("本地工具包有变动")
-    read(folder / KEY_NAME, KEY_PIN)
     prepare(folder / "pairing", layout=layout)
     verify(folder / "voice")
-    if layout is PUBLIC:
-        assemble(folder, read(folder / "voice-start.sh", layout.boot))
+    assemble(folder, base)
 
 
-def assemble(folder, base, legacy=False):
-    layout = installed_kit(folder)
-    if legacy and layout is PUBLIC:
-        raise ValueError("旧版四键程序不能与公开入口混装")
-    expected = PUBLIC.boot if layout is PUBLIC else standby.ORIGINAL
-    if sha(base) != expected or not base.endswith(b"\nexit 0\n"):
-        raise ValueError("duplex10 启动脚本不匹配")
+def assemble(folder, base):
+    if installed_kit(folder) is not PUBLIC or sha(base) != PUBLIC.boot:
+        raise ValueError("公开豆包启动入口不匹配")
     v = verify(folder / "voice")
-    key = read(folder / KEY_NAME, KEY_PIN)
-    script = read(folder / "standby.sh", manage.KEYS)
-    if layout is PUBLIC:
-        if script.count(LEGACY.manager.encode()) != 1:
-            raise ValueError("待机脚本缺少管理器校验")
-        script = script.replace(LEGACY.manager.encode(), PUBLIC.manager.encode())
-    if not legacy:
-        match = f"CLIENT={manage.ORIGINAL}\n".encode()
-        if script.count(match) != 1:
-            raise ValueError("四键客户端校验字段不唯一")
-        script = script.replace(match, f"CLIENT={sha(key)}\n".encode())
-    boot = base[:-7] + standby.HOOK.replace("@SCRIPT@", sha(script)).encode() + b"exit 0\n"
-    if legacy and sha(boot) != manage.BOOT:
-        raise ValueError("旧版启动入口不匹配")
-    if not legacy:
-        v.update(KEYS=sha(script), ORIGINAL=sha(key), BOOT=sha(boot))
-    files, v = deploy.assemble(folder / "voice", boot, v)
-    if layout is PUBLIC and (v["BOOT"], v["AFTER"]) != (PUBLIC_KEYS, PUBLIC_VOICE):
+    v["BOOT"] = PUBLIC.boot
+    files, values = deploy.assemble(folder / "voice", base, v)
+    if values["AFTER"] != PUBLIC_VOICE:
         raise ValueError("生成的语音入口与公开启动器清单不一致")
-    return files, v, script
+    return files, values
 
 
 def remote(script, data=b"", *, timeout=150):
@@ -168,48 +143,46 @@ private "$M" && private "$O" && [ "$(digest "$O/install.sha256")" = @OLD_INSTALL
     (cd "$O" && sha256sum -c install.sha256 >/dev/null) || exit 11
 @LAUNCHER@
 """
-INSPECT = BASE + r"""
+# 旧目录由旧版维护包管理。不接管、删除或修改旧入口和旧文件。
+DIRECT_ONLY = r"""
+no_previous_client() {
+    absent "$D/lx06-muse" && absent "$D/standby.sh" &&
+        absent "$D/boot.before-muse" && absent "$D/enabled" &&
+        absent /tmp/lx06-muse-standby && ! pidof lx06-muse >/dev/null
+}
+if ! absent "$D"; then private "$D" || exit 13; fi
+no_previous_client || exit 13
+"""
+INSPECT = BASE + DIRECT_ONLY + r"""
 s=$(digest "$S")
-if [ "$s" = @BASE@ ]; then b="$S"
-else
-    private "$D" && [ "$(digest "$D/boot.before-muse")" = @BASE@ ] || exit 12
-    b=$D/boot.before-muse
-fi
-key=none
-if ! absent "$D"; then
-    private "$D" || exit 13
-    if ! absent "$D/lx06-muse"; then key=$(digest "$D/lx06-muse"); fi
-fi
+case "$s" in
+    @BASE@|@VOICE@) ;;
+    *) exit 12 ;;
+esac
 if absent "$V"; then staged=no; elif private "$V"; then staged=yes; else exit 14; fi
-printf '%s %s %s\n' "$s" "$key" "$staged"
-cat "$b"
+printf '%s %s\n' "$s" "$staged"
 """
 
 
 def entry_script(script, layout):
     return (layout.render(script).replace("@LAUNCHER@", launcher_guard(layout))
             .replace("@OLD_INSTALL@", layout.route)
-            .replace("@BASE@", layout.boot))
+            .replace("@BASE@", layout.boot).replace("@VOICE@", PUBLIC_VOICE))
 
 
 def inspect():
     layout = installed_kit(HERE)
-    header, _, base = remote(entry_script(INSPECT, layout)).partition(b"\n")
-    if not re.fullmatch(rb"[a-f0-9]{64} (none|[a-f0-9]{64}) (yes|no)", header):
+    if layout is not PUBLIC:
+        raise ValueError("旧版请用原工具维护")
+    files, values = assemble(HERE, read(HERE / "voice-start.sh", PUBLIC.boot))
+    header = remote(entry_script(INSPECT, layout)).strip()
+    if not re.fullmatch(rb"[a-f0-9]{64} (yes|no)", header):
         raise ValueError("音箱状态响应格式异常")
-    boot, key, staged = header.decode().split()
-    if key not in ("none", manage.ORIGINAL, KEY_PIN):
-        raise ValueError("不支持这台音箱的四键客户端")
-    files, v, script = assemble(HERE, base, key == manage.ORIGINAL)
-    state = {layout.boot: "BASE", v["BOOT"]: "KEYS", v["AFTER"]: "VOICE"}.get(boot)
-    if not state or (state != "BASE" and key == "none"):
-        raise ValueError("未知启动入口，停止操作")
-    return state, key, staged == "yes", files, v, base, script
-
-
-def keys(action, base, script):
-    payload, _ = standby.compose(action, base, script)
-    return remote(payload.decode())
+    boot, staged = header.decode().split()
+    state = {PUBLIC.boot: "BASE", PUBLIC_VOICE: "VOICE"}.get(boot)
+    if not state or (state == "VOICE" and staged != "yes"):
+        raise ValueError("未知启动入口或语音包缺失，停止操作")
+    return state, staged == "yes", files, values
 
 
 def voice(action, files, values):
@@ -254,27 +227,12 @@ done
             raise ValueError("原语音服务未恢复")
 
 
-def install_voice(state, key, staged, files, v, base, script):
+def install_voice(state, staged, files, v):
     if state == "VOICE":
         expect(voice("status", files, v), b"VOICE_AUTO_ENABLED")
         return
-    if staged and state == "BASE":
-        raise ValueError("发现未清理的旧版文件。先执行 uninstall 核对。")
-    if state == "BASE":
-        if key == "none":
-            program = read(HERE / KEY_NAME, KEY_PIN)
-            expect(remote(install.CMD.replace("@SHA@", KEY_PIN), program), b"INSTALLED_NO_AUTOSTART")
-        expect(keys("check", base, script), b"BASE_VERIFIED_SCRIPT_VERIFIED")
-        expect(keys("install", base, script), b"HOOK_INSTALLED_DISABLED")
-    status = keys("status", base, script)
-    if b"STANDBY_RUNNING" not in status.splitlines():
-        expect(keys("enable", base, script), b"BOOT_HOOK_INVOKED")
-    for _ in range(12):
-        if b"WAITING_FOR_KEYS" in keys("status", base, script).splitlines():
-            break
-        time.sleep(1)
-    else:
-        raise ValueError("四键待机未就绪，未切换服务")
+    if state != "BASE":
+        raise ValueError("仅支持从已就绪的公开豆包入口安装")
     if not staged:
         expect(voice("stage", files, v), b"PERSISTENT_STAGED")
     verified = voice("verify", files, v)
@@ -347,7 +305,7 @@ fi
 
 
 def uninstall_check(layout):
-    check = BASE + MAIL_GUARD + r"""
+    check = BASE + DIRECT_ONLY + MAIL_GUARD + r"""
 if absent "$D"; then echo NO_DIRECTORY
 elif private "$D" && idle && safe_mail; then echo SAFE_TO_REMOVE
 else echo CHECK_MAIL_OR_BUSY; fi
@@ -356,18 +314,15 @@ else echo CHECK_MAIL_OR_BUSY; fi
 
 
 def uninstall_command(files, layout):
-    cmd = BASE + MAIL_GUARD + r"""
+    cmd = BASE + DIRECT_ONLY + MAIL_GUARD + r"""
 private "$D" && idle && [ "$(digest "$S")" = @BASE@ ] &&
-    absent "$D/enabled" && absent "$D/standby.sh" && absent "$D/boot.before-muse" &&
     absent /tmp/lx06-route-package && ! pidof lx06-muse >/dev/null &&
     sh "$O/manager.sh" status | grep -qx FULL_READY || exit 33
 exec 8<"$M"
 flock -n 8 && idle && [ "$(digest "$S")" = @BASE@ ] || exit 34
 exec 9<"$D"
 flock -n 9 || exit 35
-if ! absent "$D/lx06-muse"; then
-    [ "$(digest "$D/lx06-muse")" = @KEY@ ] || exit 36
-fi
+no_previous_client || exit 36
 if ! absent "$V"; then
     private "$V" && [ "$(ls -A "$V" | wc -l)" = 4 ] || exit 37
 """
@@ -378,29 +333,23 @@ if ! absent "$V"; then
     rm "$V/voice.sh" "$V/voice.tar.xz" "$V/boot.before" "$V/boot.voice"
     rmdir "$V"
 fi
-if ! absent "$D/lx06-muse"; then rm "$D/lx06-muse"; fi
 sync
 absent "$mail" || exit 39
 echo PROGRAM_REMOVED_PAIRING_RETAINED
 """
-    return entry_script(cmd, layout).replace("@KEY@", KEY_PIN)
+    return entry_script(cmd, layout)
 
 
-def uninstall(state, key, staged, files, v, base, script):
+def uninstall(state, staged, files, v):
     layout = select(v["NEW_INSTALL"])
     marker = remote(uninstall_check(layout)).strip()
-    if marker == b"NO_DIRECTORY" and key == "none" and not staged and state == "BASE":
+    if marker == b"NO_DIRECTORY" and not staged and state == "BASE":
         print("NO_PROGRAM")
         return
     if marker != b"SAFE_TO_REMOVE":
         raise SystemExit("音箱忙或邮件授权文件不安全。请先核对文件和权限，未开始卸载。")
     if state == "VOICE":
         change("rollback", files, v)
-        state = "KEYS"
-    if state == "KEYS":
-        if staged:
-            expect(voice("status", files, v), b"ORIGINAL_BOOT")
-        expect(keys("remove", base, script), b"ORIGINAL_BOOT_RESTORED")
     result = remote(uninstall_command(files, layout))
     expect(result, b"PROGRAM_REMOVED_PAIRING_RETAINED")
     if b"MAIL_REMOVED" in result.splitlines():
@@ -433,20 +382,14 @@ def main():
     if action == "verify":
         print("KIT_OK")
         return
-    state, key, staged, files, v, base, script = info = inspect()
+    state, staged, files, v = info = inspect()
     print("ENTRY", state, "STAGED" if staged else "NO_STAGE", flush=True)
     if action == "status":
-        if state != "BASE" and staged:
+        if staged:
             show(voice("status", files, v))
-        elif state == "KEYS":
-            show(keys("status", base, script))
-        elif state == "VOICE":
-            raise ValueError("开机入口缺少语音包")
         else:
             expect(remote(entry_script(BASE, select(v["NEW_INSTALL"])) + 'sh "$O/manager.sh" status | grep -x FULL_READY\n'), b"FULL_READY")
         return
-    if key == manage.ORIGINAL:
-        raise ValueError("早期安装仅支持查询，保留原有维护和回退方式")
     if action == "sdk" and state == "BASE" and not staged:
         provision_sdk.CONNECT = CONNECT
         provision_sdk.main([])
@@ -454,7 +397,7 @@ def main():
         install_voice(*info)
     elif action == "rollback" and state == "VOICE":
         change(action, files, v)
-    elif action == "recover" and state == "KEYS" and staged:
+    elif action == "recover" and state == "BASE" and staged:
         change(action, files, v)
     elif action == "uninstall":
         uninstall(*info)

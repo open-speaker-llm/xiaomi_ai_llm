@@ -5,7 +5,7 @@ umask 077
 ulimit -c 0
 if [ "$1" = inspect ] && [ ! -e /data/lx06-voice ] && [ ! -L /data/lx06-voice ]; then
     sh ./stock.sh >/dev/null
-    echo 'NEW NONE NONE EMPTY NONE'
+    echo 'NEW NONE EMPTY NONE'
     exit 0
 fi
 @PUBLIC@
@@ -18,12 +18,10 @@ secret() {
 }
 case "$(digest "$S")" in
     @INITIAL@) entry=BASE ;;
-    @KEYS@) entry=KEYS ;;
     @VOICE@) entry=VOICE ;;
     *) exit 41 ;;
 esac
 stage=NONE
-key=NONE
 account=EMPTY
 if ! absent "$V"; then private "$V" || exit 42; stage=STAGED; fi
 if ! absent "$D"; then
@@ -34,15 +32,10 @@ if ! absent "$D"; then
         secret "$D/pairing.json" && secret "$D/identity.json" || exit 43
         account=BOUND
     fi
-    if ! absent "$D/lx06-muse"; then
-        [ "$(digest "$D/lx06-muse")" = @KEYPIN@ ] || exit 44
-        key=PRESENT
-    fi
 fi
-if [ "$entry" != BASE ]; then
-    [ "$key" = PRESENT ] && [ "$account" = BOUND ] &&
-        [ "$(digest "$D/boot.before-muse")" = @INITIAL@ ] &&
-        [ "$(digest "$D/standby.sh")" = @STANDBY@ ] || exit 45
+if [ "$stage" = STAGED ]; then
+    [ "$account" = BOUND ] && [ "$(digest "$V/boot.before")" = @INITIAL@ ] &&
+        [ "$(digest "$V/boot.voice")" = @VOICE@ ] || exit 45
 fi
 [ "$entry" != VOICE ] || [ "$stage" = STAGED ] || exit 45
 
@@ -56,7 +49,7 @@ if [ "$entry" = BASE ]; then
     fi
 fi
 if [ "$1" = inspect ]; then
-    echo "$entry $stage $key $account $need"
+    echo "$entry $stage $account $need"
     exit 0
 fi
 [ "$entry" = BASE ] && [ "$stage" = NONE ] && [ "$need" = "$1" ] &&

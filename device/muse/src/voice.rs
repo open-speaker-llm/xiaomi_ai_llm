@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const FRAME: usize = 1920;
 const ANSWER_LIMIT: usize = 48000 * 15;
+#[cfg(any(test, not(feature = "voice-only")))]
 pub trait Audio {
     fn valid(&self) -> R<()>;
     fn listen(&mut self) -> R<()>;
@@ -86,12 +87,14 @@ struct Reply {
     confirmed: bool,
     answer: Vec<u8>,
     pending: Vec<u8>,
+    #[cfg(any(test, not(feature = "voice-only")))]
     lines: Vec<u8>,
     last_sound: Option<Instant>,
     sent: u32,
     speech: bool,
 }
 impl Reply {
+    #[cfg(any(test, not(feature = "voice-only")))]
     fn receive(&mut self, incoming: Input, id: &str) -> R<()> {
         if incoming.id != 1 {
             return Err("stream_id");
@@ -231,6 +234,7 @@ impl Reply {
         Ok(())
     }
 }
+#[cfg(any(test, not(feature = "voice-only")))]
 fn exchange(
     w: &mut impl Channel,
     a: &mut impl Audio,
@@ -310,6 +314,7 @@ fn exchange(
     }
     Ok(())
 }
+#[cfg(any(test, not(feature = "voice-only")))]
 pub fn run(w: &mut impl Channel, a: &mut impl Audio, node: &str) -> R<()> {
     let call = uuid()?;
     let started = millis()?;

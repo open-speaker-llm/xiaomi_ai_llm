@@ -1,7 +1,9 @@
-//! 仅在机主按键、音箱空闲、未静音、Muse 已确认本次会话时调用原有 listen-pcm。
+//! 语音版使用已授权的对话通路。按键触发仅供旧版客户端使用。
 //! 不修改豆包、不打开硬件采集设备、不保存录音和转写。
 use super::*;
-use crate::voice::{Audio, FRAME};
+#[cfg(not(feature = "voice-only"))]
+use crate::voice::Audio;
+use crate::voice::FRAME;
 use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
 use std::io::ErrorKind;
@@ -106,9 +108,13 @@ pub(super) fn idle() -> R<()> {
     Ok(())
 }
 // LX06 板号 3 的设备树。114 在这台设备上是播放键。
+#[cfg(not(feature = "voice-only"))]
 const MINUS: u16 = 115;
+#[cfg(not(feature = "voice-only"))]
 const PLUS: u16 = 139;
+#[cfg(not(feature = "voice-only"))]
 const KEYS: [u16; 4] = [102, PLUS, 114, MINUS];
+#[cfg(not(feature = "voice-only"))]
 fn layout(names: &[u8], codes: &[u8]) -> bool {
     names == b"mute\0vol+\0play\0vol-\0"
         && codes.len() == 4 * KEYS.len()
@@ -117,10 +123,13 @@ fn layout(names: &[u8], codes: &[u8]) -> bool {
             .zip(KEYS)
             .all(|(b, k)| b == u32::from(k).to_be_bytes())
 }
+#[cfg(not(feature = "voice-only"))]
 fn has_bit(bits: &[u64; 12], code: u16) -> bool {
     bits[usize::from(code / 64)] & (1u64 << (code % 64)) != 0
 }
+#[cfg(not(feature = "voice-only"))]
 struct Keys(File);
+#[cfg(not(feature = "voice-only"))]
 impl Keys {
     fn open() -> R<Self> {
         let dt = Path::new("/proc/device-tree/adc_keypad");
@@ -166,12 +175,14 @@ impl Keys {
         }
     }
 }
+#[cfg(not(feature = "voice-only"))]
 #[derive(Default)]
 struct Combo {
     stage: usize,
     held: Option<u16>,
     at: Option<Duration>,
 }
+#[cfg(not(feature = "voice-only"))]
 impl Combo {
     fn event(&mut self, now: Duration, event: &[u8; 24]) -> R<bool> {
         let kind = u16::from_le_bytes([event[16], event[17]]);
@@ -217,10 +228,16 @@ impl Combo {
 }
 pub fn inspect() -> R<()> {
     idle()?;
-    Keys::open()?.pressed()?;
-    println!("CONTROL_OK KEYPAD_OK PLAYBACK_BINARY_OK");
+    #[cfg(not(feature = "voice-only"))]
+    {
+        Keys::open()?.pressed()?;
+        println!("CONTROL_OK KEYPAD_OK PLAYBACK_BINARY_OK");
+    }
+    #[cfg(feature = "voice-only")]
+    println!("CONTROL_OK PLAYBACK_BINARY_OK");
     Ok(())
 }
+#[cfg(not(feature = "voice-only"))]
 pub fn wait() -> R<()> {
     idle()?;
     let mut keys = Keys::open()?;
@@ -329,6 +346,7 @@ fn stop_process(mut child: Child) {
     }
     let _ = child.wait();
 }
+#[cfg(not(feature = "voice-only"))]
 pub struct Speaker<'a> {
     session: &'a Session,
     path: String,
@@ -343,6 +361,7 @@ pub struct Speaker<'a> {
     audio_deadline: Option<Instant>,
     closed: bool,
 }
+#[cfg(not(feature = "voice-only"))]
 impl<'a> Speaker<'a> {
     pub fn acquire(session: &'a Session) -> R<Self> {
         idle()?;
@@ -489,6 +508,7 @@ fn play_checked_started(
     }
     result
 }
+#[cfg(not(feature = "voice-only"))]
 impl Audio for Speaker<'_> {
     fn valid(&self) -> R<()> {
         stop_guard()?;
@@ -603,6 +623,7 @@ impl Audio for Speaker<'_> {
         self.play(&padded)
     }
 }
+#[cfg(not(feature = "voice-only"))]
 impl Drop for Speaker<'_> {
     fn drop(&mut self) {
         self.silence();
@@ -617,6 +638,7 @@ impl Drop for Speaker<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(feature = "voice-only"))]
     fn ev(kind: u16, code: u16, value: i32) -> [u8; 24] {
         let mut event = [0; 24];
         event[16..18].copy_from_slice(&kind.to_le_bytes());
@@ -625,6 +647,7 @@ mod tests {
         event
     }
     #[test]
+    #[cfg(not(feature = "voice-only"))]
     fn lx06_layout_and_timed_key_events() {
         let names = b"mute\0vol+\0play\0vol-\0";
         let codes = [0, 0, 0, 102, 0, 0, 0, 139, 0, 0, 0, 114, 0, 0, 0, 115];
@@ -650,6 +673,7 @@ mod tests {
         assert!(has_bit(&bits, MINUS) && has_bit(&bits, PLUS) && !has_bit(&bits, 114));
     }
     #[test]
+    #[cfg(not(feature = "voice-only"))]
     fn require_deliberate_sequence() {
         let mut c = Combo::default();
         for (i, (k, v)) in [
@@ -677,6 +701,7 @@ mod tests {
         }
     }
     #[test]
+    #[cfg(not(feature = "voice-only"))]
     fn missed_release_wrong_key_and_dropped_events() {
         for seq in [
             [115, 139, 115, 139],

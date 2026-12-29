@@ -55,11 +55,11 @@ def stage(work):
         raise ValueError("转发模块与构建不匹配")
     change(
         src / "main.rs",
-        '        Some("wait-once") => one_call(),',
+        '        Some("check-link") => check_link(),',
         '        Some("dialogue") => speaker::duplex_audio::call(),\n'
         '        Some("mail-setup") => mail::setup(),\n'
         '        Some("mail-check") => mail::check(),\n'
-        '        Some("wait-once") => one_call(),',
+        '        Some("check-link") => check_link(),',
     )
     change(src / "main.rs", "mod resume;", "mod mail;\nmod resume;")
     shutil.copyfile(HERE / "mail.rs", src / "mail.rs")

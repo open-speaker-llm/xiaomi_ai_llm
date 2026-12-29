@@ -5,7 +5,7 @@
 | 设备现状 | 操作 |
 | --- | --- |
 | LX06，板号 3，固件 1.94.14，当前和下次启动均为 boot0，根分区为只读的 `/dev/mtdblock4` | 接着核对下面的维护条件 |
-| 已有旧版持久包、四键程序或 Muse 绑定 | 保留原始工具包、启动文件和备份。走[原豆包部署流程](DEPLOY.md)或[原 Muse 维护入口](../muse/dialogue/permanent/README.md)。不要叠加第二个启动命令 |
+| 已有旧版持久包、四键程序或 Muse 绑定 | 保留原始工具包、启动文件和备份。走[原豆包部署流程](DEPLOY.md)或[原 Muse 维护路径](../muse/INSTALL.md#已有安装)。不要叠加第二个启动命令 |
 | 其他固件、现有文件来源不明或缺少恢复通道 | 只做离线构建。不要改写摘要或复制别人的设备文件 |
 
 需要有权管理这台音箱、已固定主机密钥的 root SSH 连接，以及能在 `/data` 挂载后以 root 执行一条命令的开机机制。先验证自己的维护和恢复通道，备份自己的开机配置。本文不安装 SSH，不修改分区、启动槽或固件。只有原厂系统时，先看[机型与维护入口](../../docs/getting-started/bringup.md#lx06)。**只有临时 SSH 时不能保证断电恢复。**
@@ -35,7 +35,7 @@ python3 -I device/doubao/stage_public.py "$INPUTS" "$WORK/doubao" --check
 python3 -I device/doubao/test_public.py "$INPUTS" "$WORK/doubao"
 ```
 
-要同时构建 Muse，请回到 [Muse 的全双工构建步骤](../muse/BUILD.md#构建全双工和四键回退程序)。两套程序使用同一份 `INPUTS`。准备好本机工具包后再开始上传。
+要同时构建 Muse，请回到 [Muse 的全双工构建步骤](../muse/BUILD.md#构建全双工语音程序)。两套程序使用同一份 `INPUTS`。准备好本机工具包后再开始上传。
 
 ### 公开构建怎样替代原有材料
 
@@ -88,13 +88,13 @@ speaker 'sh /data/lx06-route/manager.sh status'
 
 ## 设置唯一的开机入口
 
-在自己已有的开机机制里，等 `/data` 挂载后执行一次下列命令。保留原有的网络和维护流程。不要同时启动 `manager.sh boot`、四键程序或 Muse。
+在自己已有的开机机制里，等 `/data` 挂载后执行一次下列命令。保留原有的网络和维护流程。不要同时启动 `manager.sh boot` 或 Muse。
 
 ```sh
 sh /data/lx06-voice/boot.sh
 ```
 
-若机主的启动机制要求固定校验值，`boot.sh` 的 SHA-256 为 `d48819220a72da55369f2ebcc1fb1072bd49c5a7a44d2ebf3286becb2053120d`。它只接受公开豆包、四键回退、Muse 语音三种已知的 `voice-start.sh`。安装和卸载 Muse 都沿用这条命令。工具不读取或改写自定义 SSH 脚本。
+若机主的启动机制要求固定校验值，`boot.sh` 的 SHA-256 为 `af2634fb59d3b109a3c3d06dc4a178cae64af98314afdf0be4e9a74e97d29ce3`。它只接受本版的豆包基础入口和全双工入口。旧启动器无法识别新入口，请勿混用。安装和卸载 Muse 都沿用这条命令。工具不读取或改写自定义 SSH 脚本。
 
 安排可中断语音和米家网关的时段，确认写盘完成后再做断电测试。恢复供电、解除静音，确认 SSH 可用、网关状态与原来一致、管理器显示 `FULL_READY`。再按 [Muse 安装步骤](../muse/INSTALL.md)绑定。启用 Muse 后用 `kit.py status` 检查新入口。
 

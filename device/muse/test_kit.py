@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit
+from speaker_layout import LEGACY
 
 FOLDER = None
 
@@ -62,15 +63,10 @@ class Kit(unittest.TestCase):
             raise unittest.SkipTest("需传入独立构建包")
         kit.check_kit(FOLDER)
         # 仅在测试中替换模拟基线的摘要。安装代码仍使用固定的真实摘要。
-        cls.base = BASE
-        cls.public = kit.installed_kit(FOLDER) is kit.PUBLIC
-        if cls.public:
-            cls.base = (FOLDER / "voice-start.sh").read_bytes()
-        else:
-            cls.enterClassContext(patch.object(kit.standby, "ORIGINAL", kit.sha(BASE)))
+        cls.base = (FOLDER / "voice-start.sh").read_bytes()
         cls.enterClassContext(patch.object(kit, "HERE", FOLDER))
-        cls.files, cls.v, cls.script = kit.assemble(FOLDER, cls.base)
-        cls.info = ("BASE", "none", False, cls.files, cls.v, cls.base, cls.script)
+        cls.files, cls.v = kit.assemble(FOLDER, cls.base)
+        cls.info = ("BASE", False, cls.files, cls.v)
 
     def setUp(self):
         self.remote_patch = patch.object(kit, "remote", side_effect=AssertionError("禁止联网"))
@@ -79,7 +75,7 @@ class Kit(unittest.TestCase):
 
     def test_pairing_command_budget(self):
         from pairing import pair
-        for layout in (kit.PUBLIC, kit.LEGACY):
+        for layout in (kit.PUBLIC, LEGACY):
             for mode in ("--gateway-off", "--pause-gateway-once"):
                 args = ["pair.py", str(FOLDER / "pairing"), mode]
                 script, archive = pair.prepare(FOLDER / "pairing", mode.endswith("once"), layout)
@@ -96,71 +92,39 @@ class Kit(unittest.TestCase):
 
     def test_syntax_and_preservation(self):
         self.assertEqual(kit.sha(self.files["boot.voice"]), self.v["AFTER"])
-        if self.public:
-            self.assertIn(b'/bin/sh "$route/manager.sh" boot', self.files["boot.voice"])
-            self.assertNotIn(b"ssh-start.sh", self.files["voice.sh"])
-            self.assertIn(kit.PUBLIC.manager.encode(), self.script)
-        else:
-            self.assertIn(b'/bin/sh "$core"\n', self.files["boot.voice"])
-        for action in kit.standby.ACTIONS:
-            _, digest = kit.standby.compose(action, self.base, self.script)
-            self.assertEqual(self.v["BOOT"], digest)
+        self.assertIn(b'/bin/sh "$route/manager.sh" boot', self.files["boot.voice"])
+        self.assertNotIn(b"ssh-start.sh", self.files["voice.sh"])
+        self.assertEqual(self.files["boot.before"], self.base)
+        for name in ("standby.sh", "standby.py", "install.py", "lx06-muse-keys"):
+            self.assertFalse((FOLDER / name).exists())
         for action in ("stage", "verify", "install", "rollback", "recover", "status"):
-            kit.deploy.command(action, self.files, self.v)
+            cmd, _ = kit.deploy.command(action, self.files, self.v)
+            self.assertNotIn("standby.sh", cmd)
 
-    def test_install_and_restore_entry_on_disk(self):
-        # 运行安装器实际生成的脚本。硬件检查和 ARM 子进程留给实机验收。
-        layout = kit.installed_kit(FOLDER)
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp).resolve()
-            entry = root / "entry"
-            entry.mkdir(0o700)
-            start = entry / Path(layout.entry).name
-            start.write_bytes(self.base)
-            start.chmod(0o700)
-            account = root / "account"
-            account.mkdir(0o700)
-            for action, target in (("check", self.base), ("install", self.files["boot.before"]),
-                                   ("remove", self.base)):
-                code = kit.standby.compose(action, self.base, self.script)[0].decode()
-                code = code.replace("D=/data/lx06-muse\n", 'D="$PWD/account"\n', 1)
-                code = code.replace("M=" + layout.directory + "\n", 'M="$PWD/entry"\n', 1)
-                before = code.index('[ "$(id -u)"')
-                end = code.index('safe_dir "$D" && safe_dir "$M"')
-                code = code[:before] + SIMULATE_OWNER + """
-flock() { :; }
-sync() { :; }
-pidof() { return 1; }
-df() { echo disk 10000 0 10000; }
-""" + code[end:]
-                code = code.replace('(cd /data/lx06-route && sha256sum -c install.sha256 >/dev/null)', ':', 1)
-                code = code.replace('/bin/sh "$temp/script" check </dev/null', ':', 1)
-                code = code.replace('/bin/sh "$A" disable 8<&-', ':', 1)
-                result = subprocess.run(["sh", "-c", code], cwd=root, capture_output=True, timeout=5)
-                self.assertEqual(result.returncode, 0, (action, result.stderr))
-                self.assertEqual(start.read_bytes(), target)
-                self.assertEqual(start.stat().st_mode & 0o777, 0o700)
-                if action == "install":
-                    self.assertEqual((account / "standby.sh").read_bytes(), self.script)
-                else:
-                    self.assertEqual(list(account.iterdir()), [])
+    def test_base_resume_and_bound_voice(self):
+        for pin, staged, expected in ((kit.PUBLIC.boot, "no", "BASE"),
+                                      (kit.PUBLIC.boot, "yes", "BASE"),
+                                      (kit.PUBLIC_VOICE, "yes", "VOICE")):
+            with patch.object(kit, "remote", return_value=f"{pin} {staged}\n".encode()):
+                self.assertEqual(kit.inspect()[:2], (expected, staged == "yes"))
+        with patch.object(kit, "remote", return_value=f"{kit.PUBLIC_VOICE} no\n".encode()):
+            with self.assertRaises(ValueError):
+                kit.inspect()
 
     def test_entry_selection(self):
         from pairing.pair import prepare
         from speaker_layout import PUBLIC_LAUNCHER
         layout = kit.installed_kit(FOLDER)
-        opposite = kit.LEGACY if self.public else kit.PUBLIC
+        opposite = LEGACY
         inspect = kit.entry_script(kit.INSPECT, layout)
         pair, _ = prepare(FOLDER / "pairing", layout=layout)
         for command in (inspect, pair):
             self.assertIn(layout.directory, command)
             self.assertIn(layout.route, command)
             self.assertIn(layout.boot, command)
-            self.assertEqual(PUBLIC_LAUNCHER in command, self.public)
+            self.assertIn(PUBLIC_LAUNCHER, command)
             self.assertNotIn(opposite.directory, command)
             self.assertNotIn("@LAUNCHER@", command)
-        if not self.public:
-            return
         launcher = (Path(__file__).resolve().parent.parent / "doubao/releases/boot.sh").read_bytes()
         self.assertEqual(kit.sha(launcher), PUBLIC_LAUNCHER)
         # 仅在副本中映射临时目录和机主身份，绝不执行设备服务。
@@ -205,7 +169,7 @@ df() { echo disk 10000 0 10000; }
     def test_unsafe_prevents_rollback(self):
         with patch.object(kit, "remote", return_value=b"CHECK_MAIL_OR_BUSY") as invoke:
             with self.assertRaises(SystemExit):
-                kit.uninstall("VOICE", kit.KEY_PIN, True, *self.info[3:])
+                kit.uninstall("VOICE", True, self.files, self.v)
             invoke.assert_called_once()
 
     def test_mismatch(self):
@@ -239,15 +203,8 @@ df() { echo disk 10000 0 10000; }
 
         def simulate(cmd, data=b"", **kwargs):
             subprocess.run(["/bin/sh", "-n"], input=cmd.encode(), check=True)
-            if "INSTALLED_NO_AUTOSTART" in cmd:
-                self.assertEqual(kit.sha(data), kit.KEY_PIN)
-                return b"INSTALLED_NO_AUTOSTART"
-            if "MODE=" in cmd and "MUSE_STANDBY_FILE" in cmd:
-                mode = cmd.split("MODE=", 1)[1].splitlines()[0]
-                calls.append(mode)
-                return {"check": b"BASE_VERIFIED_SCRIPT_VERIFIED", "install": b"HOOK_INSTALLED_DISABLED",
-                        "enable": b"BOOT_HOOK_INVOKED", "remove": b"ORIGINAL_BOOT_RESTORED",
-                        "status": (b"WAITING_FOR_KEYS" if "enable" in calls else b"STANDBY_STOPPED")}[mode]
+            self.assertNotIn("MUSE_STANDBY_FILE", cmd)
+            self.assertNotIn("INSTALLED_NO_AUTOSTART", cmd)
             if "PERSISTENT_STAGED" in cmd:
                 self.assertTrue(data)
                 calls.append("stage")
@@ -276,9 +233,15 @@ df() { echo disk 10000 0 10000; }
 
         with patch.object(kit, "remote", side_effect=simulate):
             kit.install_voice(*self.info)
-            kit.uninstall("VOICE", kit.KEY_PIN, True, *self.info[3:])
-        self.assertEqual(calls, ["check", "install", "status", "enable", "status",
-                                 "stage", "verify", "job-install", "job-rollback", "remove"])
+            kit.uninstall("VOICE", True, self.files, self.v)
+        self.assertEqual(calls, ["stage", "verify", "job-install", "job-rollback"])
+
+    def test_resume_staged_without_installing_files(self):
+        with patch.object(kit, "voice", return_value=b"1 EXPANSION_VERIFIED") as voice, \
+             patch.object(kit, "change") as change:
+            kit.install_voice("BASE", True, self.files, self.v)
+        voice.assert_called_once_with("verify", self.files, self.v)
+        change.assert_called_once_with("install", self.files, self.v)
 
     def test_sender_is_private_and_exclusive(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(sys.stdin, "isatty", return_value=True), \

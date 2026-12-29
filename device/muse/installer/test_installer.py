@@ -132,9 +132,9 @@ class Preflight(unittest.TestCase):
 class Archive(unittest.TestCase):
     def test_layout(self):
         path, size, parts = package("full")
-        self.assertEqual(set(parts), {"base.tar", "keys", "voice.tar", "pair.tar", "tasks.tar"})
+        self.assertEqual(set(parts), {"base.tar", "voice.tar", "pair.tar", "tasks.tar"})
         self.assertEqual(path.read_bytes(), build.wrap(parts, probe_sha=build.sha((OUTPUT / build.PROBE).read_bytes())))
-        self.assertLess(size, 7 * 1024 * 1024)
+        self.assertLess(size, 5 * 1024 * 1024)
         self.assertLess(len(parts["tasks.tar"]), 384 * 1024)
         tasks = unpack(parts["tasks.tar"])
         self.assertTrue({"input", "stream"}.issubset(tasks))
@@ -145,20 +145,37 @@ class Archive(unittest.TestCase):
                 self.assertEqual(build.shell(data), data)
         self.assertEqual(set(unpack(parts["pair.tar"])), {"radio", "probe.tgz"})
         self.assertEqual(set(unpack(parts["voice.tar"])), {"boot.before", "boot.voice", "voice.sh", "voice.tar.xz"})
-        self.assertEqual(build.sha(parts["keys"]), build.kit.KEY_PIN)
+        self.assertFalse(any(n.startswith(("keys-", "key-save")) for n in tasks))
+        self.assertNotIn("四键", tasks["assistant.sh"].decode())
+        voice = unpack(parts["voice.tar"])
+        self.assertEqual(voice["boot.before"], unpack(parts["base.tar"])["lx06-voice/voice-start.sh"])
+        for data in [voice["boot.voice"], voice["voice.sh"], tasks["voice-status.sh"]]:
+            for obsolete in (b"standby.sh", b"WAITING_FOR_KEYS", b"launch_keys", b"pause_keys"):
+                self.assertNotIn(obsolete, data)
         self.assertIn(build.sha(parts["voice.tar"]).encode(), tasks["voice-stage.sh"])
         self.assertIn(build.sha(parts["pair.tar"]).encode(), tasks["pair-off.sh"])
         self.assertIn(build.sha(parts["base.tar"]).encode(), tasks["stage.sh"])
         self.assertIn(b"disabled", tasks["gateway.sh"])
         self.assertNotIn(b"GATEWAY_ACTIVE", tasks["gateway.sh"])
         for profile, names in (("base", ["base.tar"]), ("pair", ["pair.tar"]),
-                               ("voice", ["keys", "voice.tar"]), ("manage", [])):
+                               ("voice", ["voice.tar"]), ("manage", [])):
             small, _, subset = package(profile)
             self.assertEqual(subset, {k: parts[k] for k in ["tasks.tar", *names]})
             direct = (build.direct_args((OUTPUT / "lx06-pair.run").read_bytes(), parts["pair.tar"])
                       if profile == "manage" else "")
             self.assertEqual(small.read_bytes(), build.wrap(
                 subset, profile, probe_sha=build.sha((OUTPUT / build.PROBE).read_bytes()), direct=direct))
+
+    def test_dialogue_binary_is_voice_only(self):
+        _, _, parts = package("voice")
+        voice = unpack(parts["voice.tar"])
+        with tarfile.open(fileobj=io.BytesIO(voice["voice.tar.xz"]), mode="r:xz") as package_files:
+            self.assertNotIn("lx06-muse", package_files.getnames())
+            binary = package_files.extractfile("lx06-muse-dialogue").read()
+        self.assertEqual(build.sha(binary), build.kit.PUBLIC.client)
+        for marker in (b"/dev/input/event0", b"WAIT_PHYSICAL_TRIGGER", b"wait-once",
+                       b"KEYPAD_OK", b"LOCAL_TRIGGER_OK"):
+            self.assertFalse(marker in binary, marker.decode())
 
     def test_native_payload_only(self):
         path, _, parts = package("pair")
@@ -221,7 +238,7 @@ sh() {
                                    input=stdin, capture_output=True, timeout=8)
                 self.assertEqual(r.returncode == 0, good, (action, r.returncode, r.stderr))
                 return r.stdout.strip()
-            self.assertEqual(device("inspect"), b"BASE NONE NONE EMPTY DEEPSEEK")
+            self.assertEqual(device("inspect"), b"BASE NONE EMPTY DEEPSEEK")
             device("DEEPSEEK", good=False)
             key = data / "lx06-full/api_key"
             self.assertFalse(key.exists())
@@ -229,11 +246,47 @@ sh() {
             self.assertEqual(key.stat().st_mode & 0o777, 0o600)
             device("DEEPSEEK", b"do-not-replace\n", False)
             self.assertEqual(key.read_bytes(), b"dummy-deepseek\n")
-            self.assertEqual(device("inspect"), b"BASE NONE NONE EMPTY DOUBAO")
+            self.assertEqual(device("inspect"), b"BASE NONE EMPTY DOUBAO")
             device("DOUBAO", b"dummy-doubao\n")
             self.assertTrue(device("inspect").endswith(b" START"))
             device("START")
             self.assertTrue(device("inspect").endswith(b" READY"))
+            account = data / "lx06-muse"
+            account.mkdir(0o700)
+            for name in ("sdk_token", "identity.json", "pairing.json"):
+                (account / name).write_bytes(b"synthetic")
+                (account / name).chmod(0o600)
+            self.assertEqual(device("inspect"), b"BASE NONE BOUND READY")
+            for name in ("lx06-muse", "standby.sh", "boot.before-muse", "enabled"):
+                (account / name).write_bytes(b"earlier")
+                device("inspect", good=False)
+                self.assertEqual((account / name).read_bytes(), b"earlier")
+                (account / name).unlink()
+            voice = unpack(parts["voice.tar"])
+            target = data / "lx06-muse-voice-v7"
+            target.mkdir(0o700)
+            for name, contents in voice.items():
+                (target / name).write_bytes(contents)
+            self.assertEqual(device("inspect"), b"BASE STAGED BOUND READY")
+            (data / "lx06-voice/voice-start.sh").write_bytes(voice["boot.voice"])
+            self.assertEqual(device("inspect"), b"VOICE STAGED BOUND READY")
+            # 直接执行安装包中的启动资格检查。只替换文件根目录、设备命令和属主。
+            # 启动前不应需要按键标记、按键程序或按键设备。仍必须有完整账号和原版程序。
+            loader = voice["voice.sh"].decode().replace("/tmp/", "./tmp/").replace("/data/", str(data) + "/")
+            def eligible(expected):
+                r = subprocess.run(["sh", "-c", mocks + loader, "voice", "eligible"], cwd=root,
+                                   capture_output=True, timeout=8)
+                self.assertEqual(r.returncode, expected, r.stderr)
+            eligible(0)
+            (account / "pairing.json").chmod(0o644)
+            eligible(1)
+            (account / "pairing.json").chmod(0o600)
+            (target / "boot.before").write_bytes(b"untrusted")
+            eligible(1)
+            (target / "boot.before").write_bytes(voice["boot.before"])
+            eligible(0)
+            self.assertEqual(sorted(f.name for f in account.iterdir()),
+                             ["identity.json", "pairing.json", "sdk_token"])
             (data / "lx06-voice/boot.sh").write_bytes(b"mismatch")
             device("inspect", good=False)
 
@@ -391,17 +444,17 @@ take() { [ "$(wc -c | awk '{print $1}')" = "$1" ]; }
 case "$op" in
   device) case "$1" in
       inspect) state ;;
-      DEEPSEEK) take 5; save BASE NONE NONE EMPTY DOUBAO ;;
-      DOUBAO) take 5; save BASE NONE NONE EMPTY START ;;
-      START) save BASE NONE NONE EMPTY READY ;;
+      DEEPSEEK) take 5; save BASE NONE EMPTY DOUBAO ;;
+      DOUBAO) take 5; save BASE NONE EMPTY START ;;
+      START) save BASE NONE EMPTY READY ;;
       *) exit 55 ;;
     esac ;;
-  stage) take "$base_bytes"; save BASE NONE NONE EMPTY DEEPSEEK ;;
+  stage) take "$base_bytes"; save BASE NONE EMPTY DEEPSEEK ;;
   input) echo test ;;
   gateway)
     if [ "$fail" = drop ]; then echo 'MemAvailable: 34000 kB' > meminfo; fi
     if [ "$fail" = changed ] && grep -q BOUND state; then echo unknown; else echo "$gateway"; fi ;;
-  sdk-save) take 5; save BASE NONE NONE TOKEN READY ;;
+  sdk-save) take 5; save BASE NONE TOKEN READY ;;
   pair-off|pair-pause)
     case "$#" in
         1) take "$pair_bytes" ;;
@@ -413,24 +466,21 @@ case "$op" in
         sleep 2
         echo 'MemAvailable: 36000 kB' > meminfo
     fi
-    save BASE NONE NONE BOUND READY ;;
-  key-save) take "$key_bytes"; save BASE NONE PRESENT BOUND READY ;;
-  keys-install) save KEYS NONE PRESENT BOUND READY ;;
-  keys-status) echo STANDBY_RUNNING; echo WAITING_FOR_KEYS ;;
-  voice-stage) take "$voice_bytes"; save KEYS STAGED PRESENT BOUND READY ;;
+    save BASE NONE BOUND READY ;;
+  voice-stage) take "$voice_bytes"; save BASE STAGED BOUND READY ;;
   voice-verify) echo '1 EXPANSION_VERIFIED' ;;
   voice-status) case "$(state)" in
       VOICE*) echo VOICE_AUTO_ENABLED
         if [ "$fail" != unready ]; then echo '1 VOICE_STANDBY_READY'; fi ;;
       *) echo ORIGINAL_BOOT; echo FULL_READY ;;
     esac ;;
-  voice-install) save VOICE STAGED PRESENT BOUND READY; echo 'JOB 9999999 /tmp/lx06-voice-change.abc123' ;;
-  voice-rollback|voice-recover) save KEYS STAGED PRESENT BOUND READY; echo 'JOB 9999999 /tmp/lx06-voice-change.abc123' ;;
+  voice-install) save VOICE STAGED BOUND READY; echo 'JOB 9999999 /tmp/lx06-voice-change.abc123' ;;
+  voice-rollback|voice-recover) save BASE STAGED BOUND READY; echo 'JOB 9999999 /tmp/lx06-voice-change.abc123' ;;
   mail-save) take 5; touch mail; echo MAIL_CONFIGURED_NO_MESSAGE ;;
   mail-remove) rm mail ;;
   uninstall-check) echo SAFE_TO_REMOVE ;;
-  uninstall) rm -f mail; save BASE NONE NONE BOUND READY; echo PROGRAM_REMOVED_PAIRING_RETAINED ;;
-  mail-check|sdk-check|keys-check|keys-remove|keys-enable) : ;;
+  uninstall) rm -f mail; save BASE NONE BOUND READY; echo PROGRAM_REMOVED_PAIRING_RETAINED ;;
+  mail-check|sdk-check) : ;;
   *) exit 56 ;;
 esac
 """
@@ -442,7 +492,7 @@ class DeviceFixture(unittest.TestCase):
         self.d = Path(temp.name).resolve()
         _, _, parts = package("full")
         self.sizes = {k + "_bytes": str(len(parts[v])) for k, v in
-                      (("base","base.tar"), ("pair","pair.tar"), ("voice","voice.tar"), ("key","keys"))}
+                      (("base","base.tar"), ("pair","pair.tar"), ("voice","voice.tar"))}
         for name, data in unpack(parts["tasks.tar"]).items():
             f = self.d / name
             if name == "assistant.sh":
@@ -457,7 +507,7 @@ class DeviceFixture(unittest.TestCase):
             f.chmod(0o700)
         self.state = self.d / "state"
         self.calls = self.d / "calls"
-        self.state.write_text("NEW NONE NONE EMPTY NONE\n")
+        self.state.write_text("NEW NONE EMPTY NONE\n")
 
 class Flow(DeviceFixture):
     def run_menu(self, answers, success=True, profile="full", gateway="disabled", mem=50000, fail="",
@@ -482,22 +532,25 @@ class Flow(DeviceFixture):
             calls = self.run_menu("2\nBASE", False, **params)
             self.assertNotIn("stage", calls)
             self.assertNotIn("input", calls)
-        self.state.write_text("BASE NONE NONE EMPTY READY\n")
+        self.state.write_text("BASE NONE EMPTY READY\n")
         for params in ({"mem": 34500}, {"tmp": 23000}, {"data": 1023}):
             calls = self.run_menu("2\nREADY\nSDK", False, profile="pair", **params)
             self.assertNotIn("sdk-", calls)
             self.assertNotIn("gateway", calls)
-        self.state.write_text("BASE NONE NONE BOUND READY\n")
-        for params in ({"mem": 26000}, {"tmp": 12000}, {"data": 4608}):
+        self.state.write_text("BASE NONE BOUND READY\n")
+        required = 2200 + 300 + 128 + (int(self.sizes["voice_bytes"]) + 1023) // 1024
+        for params in ({"mem": 26000}, {"tmp": 12000}, {"data": required - 1}):
             calls = self.run_menu("2\nREADY\nINSTALL", False, profile="voice", **params)
-            self.assertNotIn("key-save", calls)
+            self.assertNotIn("voice-stage", calls)
+        calls = self.run_menu("2\nREADY\nINSTALL", profile="voice", data=required)
+        self.assertIn("voice-stage", calls)
         self.assertIn("device inspect", self.run_menu("1", mem=12000))
         self.assertIn("MemAvailable 12000", self.output)
-        self.state.write_text("KEYS STAGED PRESENT BOUND READY\n")
+        self.state.write_text("BASE STAGED BOUND READY\n")
         self.assertIn("voice-recover", self.run_menu("7\nRECOVER", profile="manage", mem=24000))
 
     def test_after_confirmation_and_sampling(self):
-        self.state.write_text("BASE NONE NONE TOKEN READY\n")
+        self.state.write_text("BASE NONE TOKEN READY\n")
         answers = "2\nREADY\nPAIR"
         calls = self.run_menu(answers, False, fail="drop", mem=34501, tmp=23001)
         self.assertIn("gateway", calls)
@@ -513,7 +566,10 @@ class Flow(DeviceFixture):
         self.assertNotIn("mail-save", calls)
         self.assertTrue(self.state.read_text().startswith("VOICE "))
         self.assertNotIn("voice-install", self.run_menu("2"))
+        self.assertNotIn("keys-", calls)
+        self.assertNotIn("key-save", calls)
         self.assertIn("voice-rollback", self.run_menu("5\nBACK"))
+        self.assertEqual(self.state.read_text().strip(), "BASE STAGED BOUND READY")
         calls = self.run_menu("2\nINSTALL", profile="manage")
         self.assertIn("voice-install", calls)
         self.assertNotIn("voice-stage", calls)
@@ -525,7 +581,7 @@ class Flow(DeviceFixture):
         self.run_menu("3\nMAIL")
         self.run_menu("6\nREMOVE")
         self.assertFalse((self.d / "mail").exists())
-        self.assertEqual(self.state.read_text().strip(), "BASE NONE NONE BOUND READY")
+        self.assertEqual(self.state.read_text().strip(), "BASE NONE BOUND READY")
 
     def test_small_packages(self):
         self.run_menu("2\nBASE\nKEY\nKEY\nSTART", profile="base")
@@ -538,7 +594,7 @@ class Flow(DeviceFixture):
         self.assertNotIn("pair-", self.run_menu("1", profile="manage"))
 
     def test_direct_pairing(self):
-        self.state.write_text("BASE NONE NONE EMPTY READY\n")
+        self.state.write_text("BASE NONE EMPTY READY\n")
         self.assertNotIn("sdk-", self.run_menu("8\nREADY\nSDK", False, profile="manage", mem=35524))
         self.assertNotIn("sdk-", self.run_menu("8\nREADY\nSDK", False, profile="pair"))
         calls = self.run_menu("8\nREADY\nSDK\nPAIR", profile="manage", mem=35525, tmp=23001)
@@ -559,7 +615,7 @@ class Flow(DeviceFixture):
             ("disabled", "PAIR", "changed", False, "pair-off"),
             ("active", "PAUSE", "", True, "pair-pause"),
         ):
-            self.state.write_text("BASE NONE NONE TOKEN READY\n")
+            self.state.write_text("BASE NONE TOKEN READY\n")
             calls = self.run_menu("8\nREADY\n" + word, ok, profile="manage", gateway=gateway, fail=fail)
             if action:
                 self.assertIn(action, calls)
@@ -571,16 +627,16 @@ class Flow(DeviceFixture):
     def test_confirmation_and_reject(self):
         self.assertEqual(self.run_menu(""), "")
         self.assertNotIn("stage", self.run_menu("2\n"))
-        self.state.write_text("BASE NONE NONE TOKEN READY\n")
+        self.state.write_text("BASE NONE TOKEN READY\n")
         for gateway, word, ok in (("unknown", "PAIR", False), ("active", "PAIR", True),
                                   ("disabled", "PAUSE", True)):
             calls = self.run_menu("2\nREADY\n" + word, ok, gateway=gateway)
             self.assertNotIn("pair-", calls)
         self.assertNotIn("pair-", self.run_menu("2\nREADY\nPAIR", False, mem=28000))
-        self.assertNotIn("key-save", self.run_menu("2\nREADY\nPAIR\nINSTALL", False, fail="pair-off"))
+        self.assertNotIn("voice-stage", self.run_menu("2\nREADY\nPAIR\nINSTALL", False, fail="pair-off"))
         self.assertNotIn("voice-install", self.run_menu("2\nREADY\nPAIR\nINSTALL", False, fail="voice-verify"))
         self.assertIn("voice-recover", self.run_menu("7\nRECOVER"))
-        self.state.write_text("VOICE STAGED PRESENT BOUND READY\n")
+        self.state.write_text("VOICE STAGED BOUND READY\n")
         self.assertNotIn("voice-rollback", self.run_menu("6\nREMOVE", False, fail="uninstall-check"))
 
 
@@ -650,9 +706,9 @@ cleanup_upload """)
 
     def test_manual_base_cleanup(self):
         self.install("base", "9\nCLEAN", success=False)
-        self.state.write_text("BASE NONE NONE EMPTY START\n")
+        self.state.write_text("BASE NONE EMPTY START\n")
         self.install("base", "9\nCLEAN", success=False)
-        self.state.write_text("BASE NONE NONE EMPTY READY\n")
+        self.state.write_text("BASE NONE EMPTY READY\n")
         self.install("base", "2")
         self.install("base", "9\n")
         self.install("manage", "9\nCLEAN", success=False)
@@ -661,7 +717,7 @@ cleanup_upload """)
         self.assertTrue(self.probe.exists())
         self.install("manage", "8\nREADY\nSDK\nPAIR")
         self.assertTrue(self.probe.exists())
-        self.assertTrue(self.state.read_text().startswith("BASE NONE NONE BOUND"))
+        self.assertTrue(self.state.read_text().startswith("BASE NONE BOUND"))
 
     def test_complete(self):
         amount = (OUTPUT / build.PROBE).stat().st_size
@@ -714,19 +770,19 @@ cleanup_upload """)
     def test_keep_if_upload_changes(self):
         for failure in ("swap", "edit", "linked", "redirect", "signal"):
             with self.subTest(failure=failure):
-                self.state.write_text("BASE NONE NONE TOKEN READY\n")
+                self.state.write_text("BASE NONE TOKEN READY\n")
                 self.install("pair", "2\nREADY\nPAIR", fail=failure, success=failure != "signal")
                 # 隔离下一轮的测试副本，避免跟随上一轮模拟的链接。
                 (self.setup / "lx06-pair.run").unlink()
         self.assertTrue(self.probe.exists())
 
     def test_unsafe_directory_and_probe_link(self):
-        self.state.write_text("BASE NONE NONE BOUND READY\n")
+        self.state.write_text("BASE NONE BOUND READY\n")
         self.setup.chmod(0o755)
         self.install("voice", "2\nREADY\nINSTALL")
         self.assertTrue(self.probe.exists())
         self.setup.chmod(0o700)
-        self.state.write_text("BASE NONE NONE BOUND READY\n")
+        self.state.write_text("BASE NONE BOUND READY\n")
         original = self.setup / "keep.sh"
         self.probe.rename(original)
         self.probe.symlink_to(original)
@@ -735,10 +791,10 @@ cleanup_upload """)
         self.assertEqual(original.read_bytes(), (OUTPUT / build.PROBE).read_bytes())
 
     def test_only_known_names_and_matching_probe(self):
-        self.state.write_text("BASE NONE NONE BOUND READY\n")
+        self.state.write_text("BASE NONE BOUND READY\n")
         self.install("voice", "2\nREADY\nINSTALL", name="renamed.run")
         self.assertTrue(self.probe.exists())
-        self.state.write_text("BASE NONE NONE BOUND READY\n")
+        self.state.write_text("BASE NONE BOUND READY\n")
         self.probe.write_bytes(b"another version")
         self.install("voice", "2\nREADY\nINSTALL", removed=True)
         self.assertEqual(self.probe.read_bytes(), b"another version")

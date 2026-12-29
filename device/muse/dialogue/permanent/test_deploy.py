@@ -63,21 +63,15 @@ sha256sum() { shasum -a 256 "$@"; }
 """
 
 
-class Deployment(unittest.TestCase):
+class Fixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if KIT is None:
             cls.files, cls.values = deploy.build()
             return
         import kit
-        from test_kit import BASE
-        from unittest.mock import patch
         kit.check_kit(KIT)
-        if kit.installed_kit(KIT) is kit.PUBLIC:
-            cls.files, cls.values, _ = kit.assemble(KIT, (KIT / "voice-start.sh").read_bytes())
-        else:
-            with patch.object(kit.standby, "ORIGINAL", kit.sha(BASE)):
-                cls.files, cls.values, _ = kit.assemble(KIT, BASE)
+        cls.files, cls.values = kit.assemble(KIT, (KIT / "voice-start.sh").read_bytes())
 
     def setUp(self):
         d = tempfile.TemporaryDirectory()
@@ -93,6 +87,9 @@ class Deployment(unittest.TestCase):
             arch.extractall(self.root / "seed", filter="data")
         self.keys = self.root / "keys"
         self.flag = self.root / "tmp/voice/dialogue.enabled"
+        if KIT is not None:
+            for command in (b"pause_keys", b"launch_keys", b"standby.sh", b"WAITING_FOR_KEYS"):
+                self.assertNotIn(command, self.files["voice.sh"])
         self.boot.write_bytes(self.files["boot.before"])
         self.shell = self.files["voice.sh"].decode().replace("/tmp/", "./tmp/").replace(
             "export PATH=/bin:/usr/bin:/sbin:/usr/sbin", "").replace(
@@ -105,7 +102,8 @@ class Deployment(unittest.TestCase):
         return ret.stdout
 
     def start_old(self):
-        self.keys.touch()
+        if KIT is None:
+            self.keys.touch()
         runtime = self.root / "tmp/current"
         (runtime / "run").mkdir(parents=True)
         (runtime / "package.id").write_text("LX06_ROUTE_PERSISTENT_V1 " + self.values["OLD_PAYLOAD"] + "\n")
@@ -113,10 +111,12 @@ class Deployment(unittest.TestCase):
 
     def check_previous(self):
         self.assertEqual(self.boot.read_bytes(), self.files["boot.before"])
-        self.assertTrue(self.keys.exists())
+        self.assertEqual(self.keys.exists(), KIT is None)
         self.assertFalse(self.flag.exists())
         self.assertTrue((self.root / "tmp/current/run/ready").exists())
 
+
+class Deployment(Fixture):
     def test_swap_and_rollback(self):
         self.start_old()
         self.invoke("verify")
@@ -149,7 +149,7 @@ class Deployment(unittest.TestCase):
         self.start_old()
         self.boot.write_bytes(b"other")
         self.invoke("install", code=21)
-        self.assertTrue(self.keys.exists())
+        self.assertEqual(self.keys.exists(), KIT is None)
         self.assertEqual(self.boot.read_bytes(), b"other")
 
     def test_busy(self):
@@ -157,6 +157,41 @@ class Deployment(unittest.TestCase):
         (self.root / "busy").touch()
         self.invoke("install", code=21)
         self.check_previous()
+
+    def test_reject_legacy_upgrade_in_public_kit(self):
+        if KIT is not None:
+            for op in ("upgrade", "verify-upgrade", "resume-upgrade", "replace-live", "check-live"):
+                with self.assertRaises(ValueError):
+                    deploy.command(op, self.files, self.values)
+
+    def test_cold_boot_inspection_failure(self):
+        self.boot.write_bytes(self.files["boot.voice"])
+        self.assertIn("ORIGINAL_READY", self.invoke("boot", "failed_inspect", 27))
+        self.assertTrue((self.root / "tmp/current/run/ready").exists())
+        self.assertFalse(self.flag.exists())
+        self.assertEqual(self.keys.exists(), KIT is None)
+
+    def test_boot_preserves_maintenance(self):
+        before, after = self.files["boot.before"], self.files["boot.voice"]
+        injected = deploy.template(deploy.HOOK, self.values).encode()
+        self.assertEqual(after.replace(injected, b""), before)
+        self.assertEqual(after.count(injected), 1)
+        if self.values["NEW_INSTALL"] == deploy.speaker_layout.PUBLIC.voice:
+            self.assertNotIn(b"ssh-start.sh", after)
+            self.assertLess(after.index(injected), after.index(b'route=/data/lx06-route'))
+        else:
+            self.assertGreater(after.index(injected), after.index(b'/bin/sh "$core"'))
+        actions = ["stage", "install", "verify", "rollback", "status", "recover", "boot-test"]
+        # 只有原维护机具有四、六版归档。公开工具包不提供这两种原地替换操作。
+        if KIT is None:
+            actions.extend(["check-live", "replace-live", "verify-upgrade", "upgrade", "resume-upgrade"])
+        for action in actions:
+            deploy.command(action, self.files, self.values)
+
+
+
+class OriginalUpgrades(Fixture):
+    """仅旧版机主的归档兼容性回放。"""
 
     def start_installed_voice(self):
         prev = self.root / "data/prev"
@@ -300,27 +335,8 @@ class Deployment(unittest.TestCase):
         for name in ("doubao-voice", "core.tar.xz"):
             self.assertEqual((self.flag.parent / name).read_bytes(), (self.root / "seed" / name).read_bytes())
 
-    def test_boot_preserves_maintenance(self):
-        before, after = self.files["boot.before"], self.files["boot.voice"]
-        injected = deploy.template(deploy.HOOK, self.values).encode()
-        self.assertEqual(after.replace(injected, b""), before)
-        self.assertEqual(after.count(injected), 1)
-        if self.values["NEW_INSTALL"] == deploy.speaker_layout.PUBLIC.voice:
-            self.assertNotIn(b"ssh-start.sh", after)
-            self.assertLess(after.index(injected), after.index(b'route=/data/lx06-route'))
-        else:
-            self.assertGreater(after.index(injected), after.index(b'/bin/sh "$core"'))
-        actions = ["stage", "install", "verify", "rollback", "status", "recover", "boot-test",
-                   "verify-upgrade", "upgrade", "resume-upgrade"]
-        # 只有原维护机具有四、六版归档。公开工具包不提供这两种原地替换操作。
-        if KIT is None:
-            actions.extend(["check-live", "replace-live"])
-        for action in actions:
-            deploy.command(action, self.files, self.values)
-
-
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--kit":
         KIT = Path(sys.argv[2]).resolve()
         del sys.argv[1:]
-    unittest.main(verbosity=2)
+    unittest.main(verbosity=2, defaultTest="Deployment" if KIT is not None else None)

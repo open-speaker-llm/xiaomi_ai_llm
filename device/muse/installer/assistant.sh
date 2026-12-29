@@ -72,8 +72,8 @@ stop_watch() {
 inspect() {
     state=$(sh ./device.sh inspect) || die "无法确认型号、原厂文件、剩余空间或公开版状态。旧版请用原工具维护。"
     set -- $state
-    [ "$#" = 5 ] || die "无法确认音箱状态。"
-    entry=$1 stage=$2 key=$3 account=$4 need=$5
+    [ "$#" = 4 ] || die "无法确认音箱状态。"
+    entry=$1 stage=$2 account=$3 need=$4
 }
 status() {
     case "$entry" in
@@ -87,7 +87,6 @@ status() {
                 READY) echo "豆包持久版已就绪。" ;;
                 *) die "密钥或服务状态不明。" ;;
             esac ;;
-        KEYS) echo "开机入口为豆包和 Muse 四键待机。" ;;
         VOICE) echo "开机入口为 Muse 全双工语音和豆包。" ;;
         *) die "未识别的开机入口。" ;;
     esac
@@ -98,8 +97,6 @@ status() {
     esac
     if [ "$entry" != BASE ] && [ "$stage" = STAGED ]; then
         sh ./voice-status.sh || die "运行状态未确认。请勿重复安装或断电。"
-    elif [ "$entry" = KEYS ]; then
-        sh ./keys-status.sh || die "四键程序未就绪。"
     fi
 }
 change() {
@@ -134,7 +131,11 @@ base_setup() {
         inspect
     fi
     [ "$entry" = BASE ] || return 0
-    [ "$stage" = NONE ] || die "发现未清理的程序包。请先检查状态。"
+    if [ "$stage" = STAGED ]; then
+        [ "$account:$need" = BOUND:READY ] || die "请先确认绑定和豆包状态。"
+        sh ./voice-status.sh | grep -qx ORIGINAL_BOOT || die "请核对同版语音包和豆包入口。"
+        return
+    fi
     if [ "$need" != READY ]; then check_space start 启动豆包; fi
     if [ "$need" = DEEPSEEK ]; then
         confirm "写入自己的 DeepSeek 密钥，仅保存在音箱私有目录。设备管理员可读取。" KEY
@@ -215,25 +216,11 @@ install_voice() {
     if [ "$stage" = NONE ]; then need_part voice; fi
     confirm "安装 Muse 并短暂切换语音服务。知情后再使用，任何说出口令的人都可使用账号，通话时可能上传周围声音。邮件唤醒默认关闭。" INSTALL
     if [ "$stage" = NONE ]; then check_space voice 安装语音; else check_space staged 恢复语音; fi
-    if [ "$entry" = BASE ]; then
-        if [ "$key" = NONE ]; then
-            part keys | sh ./key-save.sh || die "四键程序未确认写入。"
-        fi
-        sh ./keys-check.sh && sh ./keys-install.sh || die "未确认四键入口，已停止切换。"
-    fi
     inspect
-    [ "$entry" = KEYS ] || die "四键入口未确认。"
-    if ! sh ./keys-status.sh | grep -qx STANDBY_RUNNING; then
-        sh ./keys-enable.sh || die "四键待机启用失败。"
-    fi
-    i=0
-    until sh ./keys-status.sh | grep -qx WAITING_FOR_KEYS; do
-        i=$((i+1))
-        [ "$i" -lt 12 ] || die "四键程序未就绪。请先解除静音，再查状态。"
-        sleep 1
-    done
+    [ "$entry:$account:$need" = BASE:BOUND:READY ] || die "请先核对豆包和绑定状态。"
     if [ "$stage" = NONE ]; then
-        part voice.tar | sh ./voice-stage.sh || die "无法暂存语音包。请保留四键回退文件。"
+        need_part voice
+        part voice.tar | sh ./voice-stage.sh || die "无法暂存语音包，保留原豆包入口。"
     fi
     result=$(sh ./voice-verify.sh) || die "语音包展开验证失败。"
     echo "$result" | grep -Eq '^[0-9]+ EXPANSION_VERIFIED$' || die "未确认语音包完整性。"
@@ -243,21 +230,15 @@ install_voice() {
     case "$profile" in full|voice) installed ;; esac
 }
 uninstall() {
-    confirm "将恢复豆包，移除两个 Muse 入口和本地邮件授权。保留身份、SDK 令牌和配对。切换时请勿断电。" REMOVE
+    confirm "将恢复豆包，移除 Muse 语音入口和本地邮件授权。保留身份、SDK 令牌和配对。切换时请勿断电。" REMOVE
     [ "$(sh ./uninstall-check.sh)" = SAFE_TO_REMOVE ] || die "音箱忙、邮件授权异常或没有可移除的程序。"
     if [ "$entry" = VOICE ]; then change rollback; fi
-    if [ "$entry" = KEYS ]; then
-        if [ "$stage" = STAGED ]; then
-            sh ./voice-status.sh | grep -qx ORIGINAL_BOOT || die "原入口未就绪。"
-        fi
-        sh ./keys-remove.sh || die "无法恢复豆包开机入口。"
-    fi
     cleared=$(sh ./uninstall.sh) && echo "$cleared" | grep -qx PROGRAM_REMOVED_PAIRING_RETAINED ||
         die "未确认清理完成。请查状态和本机授权文件。"
     echo "已恢复豆包。如曾启用邮件，请在 Google 撤销对应的应用专用密码。"
 }
 
-echo "LX06 多模型语音助手 · 持久安装版 V7 ($profile) · 实机首装待验证"
+echo "LX06 多模型语音助手 · 持久安装版 V7 纯语音版 ($profile) · 实机首装待验证"
 case "$profile" in
     full|voice)
         case "$run" in
@@ -268,7 +249,7 @@ case "$profile" in
 esac
 echo "1  检查状态                 2  首次安装或继续安装"
 echo "3  配置邮件唤醒（可选）     4  清除邮件授权"
-echo "5  回退至豆包和四键待机     6  卸载 Muse，保留配对"
+echo "5  停用 Muse，仅保留豆包     6  卸载 Muse，保留配对"
 echo "7  恢复中断的切换           0  退出"
 case "$profile" in
     manage) echo "8  用电脑直传配对包（需另开一个终端）" ;;
@@ -323,12 +304,12 @@ case "$option" in
         fi ;;
     5)
         [ "$entry" = VOICE ] || die "当前不在语音待机。"
-        confirm "切换至豆包和四键待机，仍可调用个人 Muse。保留邮件授权。" BACK
+        confirm "停用 Muse，恢复豆包入口。保留绑定和邮件授权，选 2 可重新启用。" BACK
         change rollback ;;
     6) uninstall ;;
     7)
-        [ "$entry" = KEYS ] && [ "$stage" = STAGED ] || die "不适用恢复操作。"
-        confirm "仅用于切换中断。尝试恢复豆包与四键待机。" RECOVER
+        [ "$entry" = BASE ] && [ "$stage" = STAGED ] || die "不适用恢复操作。"
+        confirm "仅用于切换中断。尝试恢复豆包服务，保留 Muse 绑定。" RECOVER
         change recover ;;
 esac
 echo "操作结束。需要其他功能时请再次运行本文件。请清空剪贴板。"

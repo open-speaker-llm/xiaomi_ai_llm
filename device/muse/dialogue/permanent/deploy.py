@@ -13,7 +13,6 @@ import tarfile
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "trial"), str(HERE.parents[1])]
 import manage
-import standby
 import speaker_layout
 
 sha = manage.sha
@@ -76,6 +75,7 @@ def archive(files):
 
 
 def boot_before():
+    import standby  # 仅原机旧版维护需要
     with tarfile.open(standby.BASE, "r") as tar:
         old = tar.extractfile("lx06-maintenance/ssh-start.sh").read()
     if sha(old) != standby.ORIGINAL or not old.endswith(b"exit 0\n"):
@@ -93,8 +93,29 @@ def build():
     return assemble(PACKAGE, boot_before(), v)
 
 
+def variant(source, public):
+    """从共享的服务切换脚本中选择公开版或原机旧版，禁止嵌套或遗漏结束标记。"""
+    active = None
+    output = []
+    for line in source.splitlines(keepends=True):
+        tag = line.strip()
+        if tag in ("# @legacy", "# @public"):
+            if active is not None and (tag, active) != ("# @public", "# @legacy"):
+                raise ValueError("语音模板分支嵌套")
+            active = tag
+        elif tag == "# @end":
+            if active is None:
+                raise ValueError("语音模板缺少分支")
+            active = None
+        elif active is None or (active == "# @public") == public:
+            output.append(line)
+    if active is not None:
+        raise ValueError("语音模板分支未结束")
+    return "".join(output)
+
+
 def assemble(package, boot, v):
-    """只接受与清单一致的程序和与待机脚本一致的启动入口。"""
+    """只接受与运行清单一致的程序和基础启动入口。"""
     if sha(boot) != v["BOOT"]:
         raise ValueError("启动入口和待机校验值不符")
     data = archive({f: (package / f).read_bytes() for f in manage.FILES})
@@ -106,10 +127,13 @@ def assemble(package, boot, v):
     v.update(PACK=sha(packed), XZ=XZ, **PREVIOUS, **LIVE, RELEASE=str(RELEASE), LIVE_VERSION=str(LIVE_VERSION))
     common = (manage.HERE / "guard.sh").read_text()
     prefix = "#!/bin/sh\n" + common[common.index("set -u\n"):common.index("base() {")]
-    prefix += common[common.index("preview() {"):common.index("preflight() {")]
-    prefix += common[common.index("disarm() {"):common.index("restore() {")]
     layout = speaker_layout.select(v["NEW_INSTALL"])
-    loader = template(layout.render(prefix + (HERE / "voice.sh").read_text()), v).encode()
+    public = layout is speaker_layout.PUBLIC
+    end = "keys_wait() {" if public else "preflight() {"
+    prefix += common[common.index("preview() {"):common.index(end)]
+    prefix += common[common.index("disarm() {"):common.index("restore() {")]
+    service = variant((HERE / "voice.sh").read_text(), public)
+    loader = template(layout.render(prefix + service), v).encode()
     v["LOADER"] = sha(loader)
     anchor = b"route=/data/lx06-route\n"
     if boot.count(anchor) != 1:
@@ -148,6 +172,7 @@ if hash_is "$S" @BOOT@; then
     absent "$N" && sh "$O/manager.sh" status | grep -qx FULL_READY || exit 12
     current=@BOOT@
     reserve=2200
+# @legacy
 elif hash_is "$S" @PREVIOUS_BOOT@; then
     old=/data/lx06-muse-voice-v4
     private "$old" && hash_is "$old/voice.sh" @PREVIOUS_LOADER@ &&
@@ -155,6 +180,7 @@ elif hash_is "$S" @PREVIOUS_BOOT@; then
         sh "$old/voice.sh" status | grep -q ' VOICE_STANDBY_READY$' || exit 12
     current=@PREVIOUS_BOOT@
     reserve=1100
+# @end
 else exit 12; fi
 exec 8<"$M"
 flock -n 8 || exit 13
@@ -207,7 +233,9 @@ case "$action" in
         echo ORIGINAL_BOOT
         sh "$O/manager.sh" status | grep -x FULL_READY
     else exit 22; fi
+# @legacy
     sh /data/lx06-muse/standby.sh status | grep -E '^(STANDBY_RUNNING|STANDBY_STOPPED|WAITING_FOR_KEYS|MUTED)$' || :
+# @end
     if [ ! -e /tmp/native_followup/duplex.lease ] && [ ! -e /tmp/native_first_busy ] &&
         [ ! -e /tmp/native_followup/route.pending ] && ! pidof lx06-muse-dialogue >/dev/null; then
         echo MUSE_IDLE_NO_LEASE
@@ -278,7 +306,13 @@ def command(action, files, values):
         first = header.index('[ "$(fw_env -g board_id)"')
         last = header.index('[ "$(uci -c /usr/share/mico')
         header = header[:first] + header[last:]
-    script = header + speaker_layout.select(values["NEW_INSTALL"]).render(PREFIX)
+    layout = speaker_layout.select(values["NEW_INSTALL"])
+    public = layout is speaker_layout.PUBLIC
+    if public and action in (*running, "resume-upgrade"):
+        raise ValueError("旧版原地升级不适用于公开语音入口")
+    script = header + layout.render(PREFIX)
+    if public:
+        script += speaker_layout.launcher_guard(layout)
     if action in running:
         script += r"""
 private "$N" && { hash_is "$N/install.sha256" @LIVE_INSTALL@ ||
@@ -290,7 +324,7 @@ private "$N" && { hash_is "$N/install.sha256" @LIVE_INSTALL@ ||
     sh "$N/manager.sh" status | grep -qx FULL_READY || exit 30
 """
     if action == "stage":
-        script += STAGE
+        script += variant(STAGE, public)
     elif action in ("replace-live", "check-live"):
         verify_archives(values)
         script += "action=" + action + "\n" + (HERE / "replace_live.sh").read_text()
@@ -315,7 +349,7 @@ echo "JOB $! $log"
 """
     elif action in ("install", "rollback", "recover", "verify", "boot-test", "status",
                     "verify-upgrade"):
-        script += "action=" + action + "\n" + RUN
+        script += "action=" + action + "\n" + variant(RUN, public)
     else:
         raise ValueError("无效操作")
     script = template(script, dict(values, UPLOAD=sha(payload), SIZE_KIB=str(300 + len(payload)//1024)))

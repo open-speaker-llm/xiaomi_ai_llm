@@ -98,11 +98,11 @@ def build_stream(temp, payload, *, native=False):
 
 
 def resources(parts):
-    # 预留四键文件、语音归档、部署脚本的 2200 + 300 KiB 余量和目录开销。
+    # 全双工部署仍保留 2200 + 300 KiB 余量和 128 KiB 目录开销。
     base = parts["base.tar"]
     base_data = stage_public.minimum_data_kib(base)
-    voice_kib = (len(parts["keys"]) + len(parts["voice.tar"]) + 1023) // 1024
-    voice_data = max(4609, 2200 + 300 + 128 + voice_kib)
+    voice_kib = (len(parts["voice.tar"]) + 1023) // 1024
+    voice_data = 2200 + 300 + 128 + voice_kib
     sizes = {"BASE_DATA": base_data, "VOICE_DATA": voice_data,
              "NEW_DATA": max(base_data, len(base) // 1024 + 256 + voice_data)}
     script = (HERE / "resources.sh").read_text()
@@ -116,15 +116,11 @@ def contents(inputs, doubao, folder, prompt):
     if kit.installed_kit(folder) is not kit.PUBLIC:
         raise ValueError("本机助手仅支持公开版")
     base = kit.read(folder / "voice-start.sh", kit.PUBLIC.boot)
-    files, values, standby = kit.assemble(folder, base)
+    files, values = kit.assemble(folder, base)
     entry = (HERE / "device.sh").read_text().replace("\n@PUBLIC@\n", "\n" + kit.entry_script(
-        kit.BASE, kit.PUBLIC) + "\n")
-    for name, value in {"INITIAL": kit.PUBLIC.boot, "KEYS": values["BOOT"],
-                        "VOICE": values["AFTER"], "KEYPIN": kit.KEY_PIN,
-                        "STANDBY": kit.sha(standby)}.items():
-        entry = entry.replace("@" + name + "@", value)
-    payload = {"base.tar": stage_public.bundle(inputs, doubao),
-               "keys": kit.read(folder / kit.KEY_NAME, kit.KEY_PIN)}
+        kit.BASE + kit.DIRECT_ONLY, kit.PUBLIC) + "\n")
+    entry = entry.replace("@INITIAL@", kit.PUBLIC.boot).replace("@VOICE@", values["AFTER"])
+    payload = {"base.tar": stage_public.bundle(inputs, doubao)}
     scripts = {
         "assistant": (HERE / "assistant.sh").read_text(),
         "cleanup": (HERE / "cleanup.sh").read_text(),
@@ -134,7 +130,6 @@ def contents(inputs, doubao, folder, prompt):
         "gateway": pair.gateway_query(),
         "sdk-check": kit.provision_sdk.CHECK,
         "sdk-save": kit.provision_sdk.CHECK + kit.provision_sdk.INSTALL,
-        "key-save": kit.install.CMD.replace("@SHA@", kit.KEY_PIN),
         "mail-check": kit.mail_check(values),
         "mail-save": kit.mail_check(values) + MAIL,
         "mail-remove": kit.mail_remove_command(values),
@@ -147,8 +142,6 @@ def contents(inputs, doubao, folder, prompt):
         if payload.setdefault("pair.tar", data) != data:
             raise ValueError("配对程序不一致")
         scripts["pair-" + mode] = cmd
-    for action in ("check", "install", "enable", "status", "remove"):
-        scripts["keys-" + action] = kit.standby.compose(action, base, standby)[0]
     for action in ("stage", "verify", "install", "status", "rollback", "recover"):
         cmd, data = kit.deploy.command(action, files, values)
         scripts["voice-" + action] = cmd
@@ -216,7 +209,7 @@ def build(inputs, doubao, work, pairing):
         profiles = {"full": parts}
         # 可选分步包，减小 /tmp 在配对、切换和日常维护期间的常驻占用。
         for profile, files in (("base", ["base.tar"]), ("pair", ["pair.tar"]),
-                               ("voice", ["keys", "voice.tar"]), ("manage", [])):
+                               ("voice", ["voice.tar"]), ("manage", [])):
             profiles[profile] = {k: parts[k] for k in ["tasks.tar", *files]}
         # 预检脚本依赖各包的长度。先按固定宽度预留摘要，再写入同版预检脚本的 SHA-256。
         placeholder = "00000000 00000000 " + "0" * 64
