@@ -153,9 +153,60 @@ impl Trigger {
     }
 }
 
+// 只在全双工插话时保存正在退出的播放器。通话循环负责回收，不另开线程。
+struct Retiring {
+    child: Child,
+    since: Instant,
+    forced: bool,
+}
+impl Retiring {
+    fn start(mut child: Child) -> Option<Self> {
+        match child.try_wait() {
+            Ok(Some(_)) => return None,
+            Ok(None) => unsafe {
+                libc::kill(child.id() as i32, libc::SIGTERM);
+            },
+            Err(_) => {} // 在下次检查时处理等待错误，不向状态不明的进程发信号。
+        }
+        drop(child.stdin.take());
+        Some(Self {
+            child,
+            since: Instant::now(),
+            forced: false,
+        })
+    }
+    fn reaped(&mut self) -> R<bool> {
+        match self.child.try_wait() {
+            Ok(Some(_)) => return Ok(true),
+            Ok(None) => {}
+            Err(e) if e.kind() == ErrorKind::Interrupted => return Ok(false),
+            Err(_) => return Err("player_wait"),
+        }
+        let age = self.since.elapsed();
+        if !self.forced && age >= MS * 200 {
+            self.child.kill().map_err(|_| "player_kill")?;
+            self.forced = true;
+        } else if self.forced && age > Duration::from_secs(3) {
+            return Err("player_stall");
+        }
+        // kill 返回时仍可能占有音频设备。下一次确认退出后才允许开播。
+        Ok(false)
+    }
+}
+impl Drop for Retiring {
+    fn drop(&mut self) {
+        // 正常路径已回收。通话提前结束时，先释放收音，再收掉尚未退出的子进程。
+        if matches!(self.child.try_wait(), Ok(None)) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+}
+
 #[derive(Default)]
 struct Output {
     child: Option<Child>,
+    retiring: Option<Retiring>,
     first_write: Option<Instant>,
     reference: echo::Reference,
     cancelled_at: Option<Instant>,
@@ -178,6 +229,14 @@ impl Output {
             self.quiet_since = Some(Instant::now());
         }
     }
+    fn barge_in(&mut self) {
+        if let Some(child) = self.child.take() {
+            debug_assert!(self.retiring.is_none());
+            self.retiring = Retiring::start(child);
+        }
+        // 已取走播放器。沿用原来的队列清空、尾音保护和灯环交接。
+        self.cancel();
+    }
     fn cancel(&mut self) {
         if self.first_write.is_some() {
             self.cancelled_at = Some(Instant::now());
@@ -187,7 +246,9 @@ impl Output {
         self.quiet_since = None;
     }
     fn gated(&self) -> bool {
-        self.marker.is_some() || self.child.is_some() || !self.queue.is_empty()
+        // 下一轮只是在排队时，不应提前暂停上行或再次触发打断。
+        self.retiring.is_none()
+            && (self.marker.is_some() || self.child.is_some() || !self.queue.is_empty())
     }
     fn reference(&self) -> Option<&echo::Reference> {
         (self.gated() || self.cancelled_at.is_some_and(|t| t.elapsed() < ECHO_TAIL))
@@ -227,6 +288,13 @@ impl Output {
         }
         if self.marker.is_some_and(|ino| !current(PLAYING, ino)) {
             return Err("playback_indicator_lost");
+        }
+        if let Some(old) = self.retiring.as_mut() {
+            if !old.reaped()? {
+                // 只等播放。外层仍会检查静音和会话归属、接收消息、处理麦克风帧。
+                return Ok(());
+            }
+            self.retiring = None;
         }
         if let Some(play) = self.child.as_mut() {
             if let Some(status) = play.try_wait().map_err(|_| "player_wait")? {
@@ -658,7 +726,7 @@ impl Duplex for Live<'_> {
         if self.playing() && !self.input_paused() {
             self.overlap.interrupted(Instant::now());
             // 人已开口。立即停播，保留此时的上行，避免尾音保护吞掉后半句话。
-            self.out.cancel();
+            self.out.barge_in();
             println!(
                 "DIALOGUE_BARGE count={} overlap_frames={}",
                 self.overlap.interruptions, self.overlap.frames
@@ -678,6 +746,7 @@ impl Duplex for Live<'_> {
         self.waiting.take();
         release(LEASE, &mut self.lease);
         self.out.cancel();
+        drop(self.out.retiring.take());
         self.finish_indicator();
         self.frames.clear();
         self.echo.flush();
@@ -824,5 +893,46 @@ mod tests {
         }
         guard.interrupted(now + Duration::from_secs(29));
         assert!(!guard.enabled);
+    }
+
+    #[test]
+    fn next_reply_waits_for_the_old_player_but_capture_does_not() {
+        // 用忽略 TERM 的本地子进程模拟慢退出。就绪信号确保处理器已安装。
+        let mut child = std::process::Command::new("/bin/sh")
+            .args(["-c", "trap '' TERM; printf R; exec sleep 10"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut ready = [0; 1];
+        std::io::Read::read_exact(&mut child.stdout.take().unwrap(), &mut ready).unwrap();
+        assert_eq!(ready, *b"R");
+        let mut output = Output {
+            child: Some(child),
+            first_write: Some(Instant::now()),
+            ..Output::default()
+        };
+        output.enqueue(&[1; FRAME]).unwrap();
+        output.barge_in();
+        assert!(output.child.is_none() && output.queue.is_empty());
+        assert!(output.cancelled_at.is_some());
+        output.enqueue(&[2; FRAME]).unwrap();
+        assert!(!output.block_input(true) && !output.gated());
+        output.barge_in();
+        assert!(output.queue.is_empty() && output.retiring.is_some());
+        // 模拟已等 200 毫秒。发出强制停止后仍须等到确认退出才释放播放器。
+        let old = output.retiring.as_mut().unwrap();
+        assert!(old.child.stdin.is_none());
+        old.since = Instant::now() - MS * 201;
+        assert!(!old.reaped().unwrap() && old.forced);
+        let limit = Instant::now() + Duration::from_secs(2);
+        while output.retiring.is_some() {
+            assert!(Instant::now() < limit);
+            output.pump(true).unwrap();
+            sleep(MS);
+        }
+        output.enqueue(&[3; FRAME]).unwrap();
+        assert!(output.gated() && output.block_input(true));
+        output.cancel();
     }
 }

@@ -77,7 +77,7 @@ python3 device/muse/dialogue/test_wait_led.py "$WORK/build/dialogue/out/persiste
 
 完成上面的公开构建后，维护者可按[本机安装助手的打包步骤](installer/README.md#维护者打包)生成上传前的容量预检脚本、独立运行的 `.run` 和带校验清单、说明、[迁移实测记录](../../docs/testing/2026-12-29-lx06-muse-migration.md)及对应源码的预览 ZIP。无需下文的电脑端安装工具包。
 
-V8 修订 2 沿用完整包和 ZIP 文件名。预检与安装菜单标明批次。豆包程序变化会使运行清单、开机文件和校验值一起变化。已装原版 V8 或修订 1 的设备继续使用同批次的维护包。
+V8 修订 3 沿用完整包和 ZIP 文件名。预检与安装菜单标明批次。豆包沿用修订 2 的程序。Muse 客户端变化会使运行清单、开机文件和校验值一起变化。旧设备继续使用原批次的维护包，避免跨批次覆盖。
 
 ## 生成私有安装工具包
 
@@ -94,9 +94,9 @@ python3 -I device/muse/dialogue/permanent/test_deploy.py --kit "$WORK/kit"
 
 | V8 纯语音版校验项 | SHA-256 |
 |---|---|
-| `voice/install.sha256` | `ec9a0df4ea3c671113f28c673d80f357d4c2f43a535ad910ecc3bb473c0e62b1` |
-| `voice/lx06-muse-dialogue` | `53055b56e54302d46a61f01c7643276a3fc606ccc22f6269b8e09db95254ca44` |
-| 全双工 `boot.voice` | `f9dfd94c33fe17c6c948985d8a2ddf0a70ec4480f1cc987003c746a17d183c6f` |
+| `voice/install.sha256` | `92b258149abc5dfb6f8714964a397f39b8b196f3795166026d3cc7c27b78900a` |
+| `voice/lx06-muse-dialogue` | `04078926a11706b88f8f3a082230df8ecfe71813d9e9051108a24daac14911da` |
+| 全双工 `boot.voice` | `5663233029f98bee5fd91ee43abb27a865fd14607fc26867442ab8a1133a772d` |
 
 `KIT_OK` 表示本地包及由它生成的启动入口均通过校验。下一步先[上传豆包、配置密钥并验证开机](../doubao/PUBLIC.md#首次上传)，再做 [Muse 安装与回退](INSTALL.md)。不要向其他人发送工具包或个人配置。
 

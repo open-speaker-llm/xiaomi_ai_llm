@@ -81,6 +81,14 @@ echo OK
         self.exercise("./session start", True)
         self.assertEqual((self.d / "called").read_text().strip(), "./device.sh START")
 
+    def test_install_survives_hangup(self):
+        self.exercise("./session install", True)
+        self.assertEqual((self.d / "called").read_text().strip(), "./voice-install.sh")
+
+    def test_recovery_survives_hangup(self):
+        self.exercise("./session recover", True)
+        self.assertEqual((self.d / "called").read_text().strip(), "./voice-recover.sh")
+
     def test_switch_survives_hangup(self):
         self.exercise("./session rollback", True)
         self.assertEqual((self.d / "called").read_text().strip(), "./voice-rollback.sh")

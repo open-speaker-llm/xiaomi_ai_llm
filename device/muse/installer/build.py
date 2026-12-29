@@ -18,7 +18,7 @@ import stage_public
 from pairing import pair
 
 VERSION = 8
-REVISION = 2
+REVISION = 3
 NAME = f"lx06-multimodel-persistent-v{VERSION}.run"
 PROBE = "lx06-memory-check.sh"
 MAIL = r"""

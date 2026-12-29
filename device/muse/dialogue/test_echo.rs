@@ -51,6 +51,7 @@ fn main() {
             });
             passed += usize::from(gate.filter(data, Some(&reference)).is_some());
         }
+        gate.flush();
         print!("{label} ");
         gate.report();
         assert_eq!(passed > 0, near.is_some(), "{label}");
