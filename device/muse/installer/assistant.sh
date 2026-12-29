@@ -101,7 +101,7 @@ status() {
 }
 change() {
     echo "正在切换语音服务，最多等待约两分钟。请勿断电。"
-    job=$(sh "./voice-$1.sh") || die "切换请求被拒绝，请确认音箱空闲。"
+    job=$(./session "$1") || die "切换请求被拒绝，请确认音箱空闲。"
     echo "$job" | grep -Eq '^JOB [1-9][0-9]* /tmp/lx06-voice-change\.[A-Za-z0-9]{6}$' ||
         die "未识别的切换任务。请检查状态。"
     pid=$(echo "$job" | cut -d' ' -f2)
@@ -150,7 +150,7 @@ base_setup() {
     if [ "$need" = START ]; then
         confirm "启动豆包持久版。小爱会短暂停止。请确认空闲并解除静音。" START
         check_space start 启动豆包
-        sh ./device.sh START || die "未确认启动成功。请先核对状态，不要重复启动。"
+        ./session start || die "未确认启动成功。请先核对状态，不要重复启动。"
         inspect
         if [ "$profile" = base ] && [ "$entry" = BASE ] && [ "$need" = READY ] && [ "$stage" = NONE ]; then
             installed pair
@@ -238,7 +238,7 @@ uninstall() {
     echo "已恢复豆包。如曾启用邮件，请在 Google 撤销对应的应用专用密码。"
 }
 
-echo "LX06 多模型语音助手 · 持久安装版 V@VERSION@ 纯语音版 ($profile) · 实机首装待验证"
+echo "LX06 多模型语音助手 · 持久安装版 V@VERSION@ 修订 1 纯语音版 ($profile) · 实机首装待验证"
 case "$profile" in
     full|voice)
         case "$run" in

@@ -14,8 +14,8 @@ from ssh_stream import frame
 
 RELEASE = ROOT / "device/doubao/releases"
 BOOT = {
-    "boot.sh": "af2634fb59d3b109a3c3d06dc4a178cae64af98314afdf0be4e9a74e97d29ce3",
-    "voice-start.sh": "0a0072bf8b73f6664d88ce691ecbaa87487ba1c7fcbfa75abca928c3876fbd6f",
+    "boot.sh": "e29b944808268e0524d4fb83ea1079c570c9c26f6eb8375ab2d22d0aeda90ea4",
+    "voice-start.sh": "86bc79d42d9f3917ccaa244269e3bed066a397737c23cc242b5755d2f3b40e1f",
 }
 ROUTE = {"manager.sh", "doubao-voice", "core.tar.xz", "payload.sha256", "install.sha256", "shared.sha256"}
 

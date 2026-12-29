@@ -30,7 +30,7 @@ flock -n 7 || { echo "已有安装助手在运行。"; exit 4; }
 work=$(mktemp -d /tmp/lx06-setup.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 130' HUP INT TERM
-# 只展开控制脚本、输入程序和配对接收器。大文件按需读取。
+# 只展开控制脚本、输入程序、服务启动程序和配对接收器。大文件按需读取。
 tail -c "$size" "$run" | tar -xOf - tasks.tar >"$work/tasks.tar"
 [ "$(checksum <"$work/tasks.tar" | cut -d' ' -f1)" = @TASK_SHA@ ] || exit 6
 tar -xf "$work/tasks.tar" -C "$work"

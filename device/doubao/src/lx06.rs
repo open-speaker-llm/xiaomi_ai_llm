@@ -211,11 +211,14 @@ impl Capture {
         // The LED worker can check its owner. The PCM forwarder requires
         // four numeric fields and will reject this pending record.
         c.publish_lease(false)?;
+        if !LEGACY {
+            return c.start_after_cue();
+        }
         c.led = Some(
             Command::new("/bin/sh")
                 .args([
                     "-c",
-                    include_str!("../route/duplex_led.sh"),
+                    include_str!("../releases/duplex10-led.sh"),
                     "duplex-led",
                     &process::id().to_string(),
                 ])
@@ -389,7 +392,9 @@ impl super::duplex::Input for Capture {
     }
     fn check_live(&mut self) -> Result<()> {
         self.check()?;
-        if self
+        if !LEGACY {
+            self.check_indicator()?;
+        } else if self
             .led
             .as_mut()
             .ok_or("no duplex LED")?
@@ -536,3 +541,8 @@ fn chat_stop_only_from_final() {
     assert_eq!(native_stop("退出淘宝"), Some("exit"));
     assert_eq!(native_stop("退出淘宝。"), Some("exit"));
 }
+
+// The archived duplex10 kit pins its original LED-first handshake.
+const LEGACY: bool = option_env!("LX06_DUPLEX10_LEGACY").is_some();
+#[path = "entry.rs"]
+mod entry;

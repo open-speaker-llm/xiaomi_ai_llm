@@ -85,7 +85,9 @@ def stage(work):
     shutil.copyfile(HERE / "echo.rs", src / "speaker/echo.rs")
     shutil.copyfile(HERE / "wake.rs", src / "speaker/wake.rs")
     shutil.copyfile(HERE / "wake_wait.pcm", src / "speaker/wake_wait.pcm")
-    led = muse_led((work / "device/doubao/route/duplex_led.sh").read_text())
+    # Muse retains its tested one-byte LED handshake, including for older archives.
+    frozen = work / "device/doubao/releases/duplex10-led.sh"
+    led = muse_led((frozen if frozen.exists() else work / "device/doubao/route/duplex_led.sh").read_text())
     test_indicator(work, common, led)
     (src / "speaker/muse_led.sh").write_text(led)
     shutil.copyfile(HERE / "wake_led.sh", src / "speaker/wake_led.sh")

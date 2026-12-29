@@ -83,7 +83,7 @@ def notices(pairing, xz):
     for name in ("build.sh", "fixtures.py", "pack.py", "probe.c", "replay.py", "vault.h"):
         yield "source/stage/" + name, read(stage / name)
     for name in ("assistant.sh", "header.sh", "cleanup.sh", "device.sh", "resources.sh", "preflight.sh",
-                 "input.c", "stream.zig", "receive.sh", "build.py", "release.py"):
+                 "input.c", "session.c", "stream.zig", "receive.sh", "build.py", "release.py"):
         yield "source/installer/" + name, read(HERE / name)
     for name in ("build.sh", "pair.py", "session.sh", "README.md", "native/Cargo.toml",
                  "native/Cargo.lock", "native/src/main.rs", "native/src/network.rs",

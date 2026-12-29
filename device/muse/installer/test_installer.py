@@ -131,7 +131,7 @@ class Preflight(unittest.TestCase):
 
 class Archive(unittest.TestCase):
     def test_release_identity(self):
-        label = f"持久安装版 V{build.VERSION}"
+        label = f"持久安装版 V{build.VERSION} 修订 1"
         self.assertEqual(build.NAME, f"lx06-multimodel-persistent-v{build.VERSION}.run")
         self.assertIn(label, (OUTPUT / build.PROBE).read_text())
         for profile in ("full", "base", "pair", "voice", "manage"):
@@ -151,9 +151,9 @@ class Archive(unittest.TestCase):
         self.assertLess(size, 5 * 1024 * 1024)
         self.assertLess(len(parts["tasks.tar"]), 384 * 1024)
         tasks = unpack(parts["tasks.tar"])
-        self.assertTrue({"input", "stream"}.issubset(tasks))
+        self.assertTrue({"input", "session", "stream"}.issubset(tasks))
         for name, data in tasks.items():
-            if name in ("input", "stream"):
+            if name in ("input", "session", "stream"):
                 self.assertEqual(data[18:20], b"\xb7\x00")
             else:
                 self.assertEqual(build.shell(data), data)
@@ -326,7 +326,7 @@ sh() {
         last = header.index('work=$(mktemp')
         header = header[:first] + header[last:].replace("/tmp/lx06-setup", "./lx06-setup")
         header = header[:header.index(". ./cleanup.sh")] + """
-test -x ./input && test -x ./stream && test -s ./assistant.sh && test ! -e pair.tar && echo ONLY_TASKS
+test -x ./input && test -x ./session && test -x ./stream && test -s ./assistant.sh && test ! -e pair.tar && echo ONLY_TASKS
 cd ..
 exit 0
 """
@@ -500,6 +500,14 @@ esac
 """
 
 class DeviceFixture(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        local = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(local.cleanup)
+        cls.launcher = Path(local.name) / "session"
+        subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", str(HERE / "session.c"),
+                        "-o", str(cls.launcher)], check=True)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -511,6 +519,8 @@ class DeviceFixture(unittest.TestCase):
             f = self.d / name
             if name == "assistant.sh":
                 f.write_bytes(data)
+            elif name == "session":
+                f.write_bytes(self.launcher.read_bytes())
             elif name == "resources.sh":
                 f.write_text(mock_resources(data).replace("./meminfo", '"${sandbox:-.}/meminfo"'))
             elif name == "cleanup.sh":
@@ -685,7 +695,7 @@ ls() {
 }
 """ + header[last:].replace("/tmp/lx06-setup.", "$sandbox/lx06-setup.")
         header = header.replace(". ./cleanup.sh", r"""
-for f in *.sh input; do cp "$sandbox/$f" "$f"; done
+for f in *.sh input session; do cp "$sandbox/$f" "$f"; done
 ln -s "$sandbox/state" state
 . ./cleanup.sh""")
         header = header.replace("cleanup_upload ", r"""

@@ -1,6 +1,6 @@
 # 构建 LX06 Muse V8 纯语音版
 
-[使用方法](README.md) · [安装和回退](INSTALL.md) · [V8 运行文件实测](../../docs/testing/2026-12-29-lx06-muse-migration.md)
+[使用方法](README.md) · [安装和回退](INSTALL.md) · [原版 V8 实测和修订 1 离线验证](../../docs/testing/2026-12-29-lx06-muse-migration.md)
 
 新装请先构建公开豆包持久版和 Muse 工具包。旧设备使用原包和原维护命令。两套程序清单不可互换。
 
@@ -77,7 +77,7 @@ python3 device/muse/dialogue/test_wait_led.py "$WORK/build/dialogue/out/persiste
 
 完成上面的公开构建后，维护者可按[本机安装助手的打包步骤](installer/README.md#维护者打包)生成上传前的容量预检脚本、独立运行的 `.run` 和带校验清单、说明、[迁移实测记录](../../docs/testing/2026-12-29-lx06-muse-migration.md)及对应源码的预览 ZIP。无需下文的电脑端安装工具包。
 
-V8 统一了完整包、ZIP、安装菜单和预检脚本的版本号。运行文件与提交 `e01d1c1` 的纯语音过渡包相同。目录名和启动脚本内的版本标记沿用原值，改动会使已验证的文件摘要失效。
+V8 修订 1 沿用完整包和 ZIP 文件名。预检与安装菜单标明批次。豆包程序变化会使运行清单、开机文件和校验值一起变化。已装原版 V8 的设备继续使用同批次的维护包。
 
 ## 生成私有安装工具包
 
@@ -94,9 +94,9 @@ python3 -I device/muse/dialogue/permanent/test_deploy.py --kit "$WORK/kit"
 
 | V8 纯语音版校验项 | SHA-256 |
 |---|---|
-| `voice/install.sha256` | `43cc5203911e4e468a8386201ecbd529cd02d0c19ccd35a9c9c2375ad97fff33` |
+| `voice/install.sha256` | `2307458f13dc84434031bd55756e2e4d32539136e08307626426e975da2bc049` |
 | `voice/lx06-muse-dialogue` | `53055b56e54302d46a61f01c7643276a3fc606ccc22f6269b8e09db95254ca44` |
-| 全双工 `boot.voice` | `69dba24422f78dc1ca3701e9047101ebcdc711326af863636ab3138174570b7d` |
+| 全双工 `boot.voice` | `7aaf7f6db46c6e82726a93636ab3c7d06f9f7b8efe86a496b57188933a884f1c` |
 
 `KIT_OK` 表示本地包及由它生成的启动入口均通过校验。下一步先[上传豆包、配置密钥并验证开机](../doubao/PUBLIC.md#首次上传)，再做 [Muse 安装与回退](INSTALL.md)。不要向其他人发送工具包或个人配置。
 

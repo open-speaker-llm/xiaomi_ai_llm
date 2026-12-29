@@ -41,7 +41,7 @@ def archive(parts):
                 raise ValueError("不支持的文件名")
             entry = tarfile.TarInfo(name)
             entry.size = len(data)
-            entry.mode = 0o700 if name in ("input", "stream") else 0o600
+            entry.mode = 0o700 if name in ("input", "session", "stream") else 0o600
             tar.addfile(entry, io.BytesIO(data))
     return output.getvalue()
 
@@ -54,14 +54,14 @@ def shell(code):
     return data
 
 
-def build_input(temp):
-    output = temp / "input"
+def build_helper(temp, name):
+    output = temp / name
     subprocess.run(["zig", "cc", "-target", "aarch64-linux-musl", "-static", "-Oz", "-s",
-                    "-Wall", "-Wextra", "-Werror", str(HERE / "input.c"), "-o", str(output)],
+                    "-Wall", "-Wextra", "-Werror", str(HERE / f"{name}.c"), "-o", str(output)],
                    check=True)
     data = output.read_bytes()
     if data[:6] != b"\x7fELF\x02\x01" or data[18:20] != b"\xb7\x00":
-        raise ValueError("输入助手的架构不符")
+        raise ValueError(f"{name} 的架构不符")
     return data
 
 
@@ -112,7 +112,7 @@ def resources(parts):
     return script
 
 
-def contents(inputs, doubao, folder, prompt):
+def contents(inputs, doubao, folder):
     kit.check_kit(folder)
     if kit.installed_kit(folder) is not kit.PUBLIC:
         raise ValueError("本机助手仅支持公开版")
@@ -150,7 +150,8 @@ def contents(inputs, doubao, folder, prompt):
             payload["voice.tar"] = data
     scripts["resources"] = resources(payload)
     tasks = {name + ".sh": shell(code) for name, code in scripts.items()}
-    tasks["input"] = prompt
+    for helper in ("input", "session"):
+        tasks[helper] = build_helper(folder.parent, helper)
     tasks["stream"] = build_stream(folder.parent, payload["pair.tar"])
     payload["tasks.tar"] = archive(tasks)
     return payload
@@ -206,7 +207,7 @@ def build(inputs, doubao, work, pairing):
         temp = Path(td)
         # 从源代码和已固定的程序重新组装。绝不复制用户配置或已有工具包。
         kit.pack(work, pairing, temp / "kit")
-        parts = contents(inputs, doubao, temp / "kit", build_input(temp))
+        parts = contents(inputs, doubao, temp / "kit")
         profiles = {"full": parts}
         # 可选分步包，减小 /tmp 在配对、切换和日常维护期间的常驻占用。
         for profile, files in (("base", ["base.tar"]), ("pair", ["pair.tar"]),

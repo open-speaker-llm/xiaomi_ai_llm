@@ -10,7 +10,7 @@ export CARGO_TARGET_DIR="$PWD/target"
 export ZIG_GLOBAL_CACHE_DIR="$PWD/target/zig" ZIG_LOCAL_CACHE_DIR="$PWD/target/zig-local"
 export CARGO_ZIGBUILD_CACHE_DIR="$PWD/target/zigbuild" XDG_CACHE_HOME="$PWD/target/cache"
 export RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/build/doubao/.cargo --remap-path-prefix=$root=/build/doubao"
-unset LX06_ADAPTER_SHA LX06_CTL_SHA LX06_PAYLOAD_SHA LX06_LED_SHA
+unset LX06_DUPLEX10_LEGACY LX06_ADAPTER_SHA LX06_CTL_SHA LX06_PAYLOAD_SHA LX06_LED_SHA
 mkdir -p target
 package=ram-package
 out=
@@ -34,6 +34,12 @@ case "$#" in
        esac ;;
     *) usage ;;
 esac
+
+# Preserve both archived maintenance builds. Public packages and --check
+# exercise the audio-first entry and independent indicator.
+if [ "$package" = persistent ] && [ -z "$public_route" ] && [ "$check_only" = 0 ]; then
+    export LX06_DUPLEX10_LEGACY=1
+fi
 
 # Keep the route ABI fixed even in a source-only restore without Git history.
 export_route() {

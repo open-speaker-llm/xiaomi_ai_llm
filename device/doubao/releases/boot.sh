@@ -10,8 +10,8 @@ entry=$root/voice-start.sh
     [ "$(ls -ln "$entry" | awk '{print $1,$2,$3,$4}')" = '-rwx------ 1 0 0' ] || exit 1
 # 分别是公开豆包基线和第七版全双工语音待机。
 case "$(sha256sum "$entry" | cut -d' ' -f1)" in
-    0a0072bf8b73f6664d88ce691ecbaa87487ba1c7fcbfa75abca928c3876fbd6f|\
-    69dba24422f78dc1ca3701e9047101ebcdc711326af863636ab3138174570b7d)
+    86bc79d42d9f3917ccaa244269e3bed066a397737c23cc242b5755d2f3b40e1f|\
+    7aaf7f6db46c6e82726a93636ab3c7d06f9f7b8efe86a496b57188933a884f1c)
         exec /bin/sh "$entry" ;;
     *) echo LX06_VOICE_ENTRY_MISMATCH >&2; exit 1 ;;
 esac
