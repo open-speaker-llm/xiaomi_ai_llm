@@ -58,8 +58,15 @@ class Prompt(unittest.TestCase):
     def test_keys(self):
         fake = "test-credential-only"
         for name in ("deepseek", "doubao"):
-            self.assertEqual(self.prompt(name, [fake, fake]), (fake + "\n").encode())
+            self.assertEqual(self.prompt(name, [fake, fake]), fake.encode())
             self.prompt(name, [fake, "different"], False)
+
+    def test_deepseek_uses_full_profile_format(self):
+        for n in (16, 256):
+            fake = "ab-CD_0." * (n // 8)
+            self.assertEqual(self.prompt("deepseek", [fake, fake]), fake.encode())
+        for fake in ("k" * 15, "k" * 257, "k" * 16 + "/"):
+            self.prompt("deepseek", [fake, fake], False)
 
     def test_interrupt_and_blank(self):
         self.prompt("sdk", [None], False)

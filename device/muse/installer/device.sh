@@ -78,7 +78,8 @@ tmp=$(mktemp "$dest.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 trap 'exit 130' HUP INT TERM
 cat >"$tmp"
-secret "$tmp" && [ "$(wc -c <"$tmp")" -le 512 ] && absent "$dest" || exit 52
+secret "$tmp" && [ "$(wc -c <"$tmp")" -le 512 ] &&
+    [ "$(wc -l <"$tmp")" -eq 0 ] && absent "$dest" || exit 52
 ln "$tmp" "$dest"
 rm "$tmp"
 trap - EXIT

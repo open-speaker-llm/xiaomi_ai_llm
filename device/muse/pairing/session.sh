@@ -81,14 +81,19 @@ restore() {
         rm -f advertising
     fi
     if [ "$gateway" = active ] && [ -f restart ]; then
-        if ! pidof mibt_mesh_rtl >/dev/null; then
-            timeout -t 8 "$G" start </dev/null >/dev/null 2>&1 8<&- || :
-        fi
-        i=0
-        while ! pidof mibt_mesh_rtl >/dev/null; do
-            i=$((i+1))
-            [ "$i" -lt 10 ] || return 1
+        # 原厂服务由 procd 异步管理。只恢复本轮暂停的网关。
+        # 若第一次启动后仍无进程，最多补一次。不能把正在退出的旧进程当作恢复成功。
+        local tries=0
+        while :; do
+            if ! pidof mibt_mesh_rtl >/dev/null; then
+                case "$tries" in
+                    0|4) timeout -t 5 "$G" start </dev/null >/dev/null 2>&1 8<&- || : ;;
+                esac
+            fi
             sleep 1
+            if pidof mibt_mesh_rtl >/dev/null && [ "$(gateway_state)" = active ]; then break; fi
+            tries=$((tries+1))
+            [ "$tries" -lt 10 ] || return 1
         done
         rm -f restart
     fi
@@ -155,7 +160,14 @@ idle && radio_free && [ "$(gateway_state)" = "$gateway" ] || exit 20
 if [ "$gateway" = active ]; then
     : >restart
     timeout -t 6 "$G" stop </dev/null >/dev/null 2>&1 8<&- || exit 21
-    ! pidof mibt_mesh_rtl >/dev/null || exit 22
+    # stop 返回时进程和蓝牙资源可能还在释放，等待期间不广播。
+    i=0
+    while pidof mibt_mesh_rtl >/dev/null || ! radio_free; do
+        idle && [ "$i" -lt 4 ] || exit 22
+        i=$((i+1))
+        sleep 1
+    done
+    echo "GATEWAY_RELEASE_WAIT_S=$i"
 else
     [ "$(gateway_state)" = disabled ] || exit 22
 fi

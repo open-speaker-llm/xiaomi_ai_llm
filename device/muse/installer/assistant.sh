@@ -96,7 +96,19 @@ status() {
         BOUND) echo "已有绑定记录，保留原账号。" ;;
     esac
     if [ "$entry" != BASE ] && [ "$stage" = STAGED ]; then
-        sh ./voice-status.sh || die "运行状态未确认。请勿重复安装或断电。"
+        # 切换完成后有时只能读到入口标记。只复查状态，不重发安装或启动命令。
+        checks=0
+        while :; do
+            if snapshot=$(sh ./voice-status.sh) &&
+                printf '%s\n' "$snapshot" | grep -qx VOICE_AUTO_ENABLED &&
+                printf '%s\n' "$snapshot" | grep -Eq '^[0-9]+ VOICE_STANDBY_READY$'; then
+                printf '%s\n' "$snapshot"
+                break
+            fi
+            checks=$((checks+1))
+            [ "$checks" -lt 3 ] || die "运行状态未确认。请勿重复安装或断电。"
+            sleep 1
+        done
     fi
 }
 change() {

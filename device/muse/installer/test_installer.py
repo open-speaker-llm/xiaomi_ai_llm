@@ -256,12 +256,16 @@ sh() {
             device("DEEPSEEK", good=False)
             key = data / "lx06-full/api_key"
             self.assertFalse(key.exists())
-            device("DEEPSEEK", b"dummy-deepseek\n")
+            device("DEEPSEEK", b"dummy-deepseek-test\n", False)
+            self.assertFalse(key.exists())
+            device("DEEPSEEK", b"dummy-deepseek-test")
             self.assertEqual(key.stat().st_mode & 0o777, 0o600)
             device("DEEPSEEK", b"do-not-replace\n", False)
-            self.assertEqual(key.read_bytes(), b"dummy-deepseek\n")
+            self.assertEqual(key.read_bytes(), b"dummy-deepseek-test")
             self.assertEqual(device("inspect"), b"BASE NONE EMPTY DOUBAO")
-            device("DOUBAO", b"dummy-doubao\n")
+            device("DOUBAO", b"dummy-doubao\n", False)
+            device("DOUBAO", b"dummy-doubao")
+            self.assertEqual((data / "lx06-doubao/voice.key").read_bytes(), b"dummy-doubao")
             self.assertTrue(device("inspect").endswith(b" START"))
             device("START")
             self.assertTrue(device("inspect").endswith(b" READY"))
@@ -485,6 +489,13 @@ case "$op" in
   voice-verify) echo '1 EXPANSION_VERIFIED' ;;
   voice-status) case "$(state)" in
       VOICE*) echo VOICE_AUTO_ENABLED
+        if [ "$fail" = transient_status ] || [ "$fail" = lost_status ]; then
+            n=$(grep -c '^voice-status ' calls)
+            # 第一次检查就绪，之后打印入口标记但尚未确认待机。
+            if [ "$n" -eq 2 ] || { [ "$n" -gt 2 ] && [ "$fail" = lost_status ]; }; then
+                exit 50
+            fi
+        fi
         if [ "$fail" != unready ]; then echo '1 VOICE_STANDBY_READY'; fi ;;
       *) echo ORIGINAL_BOOT; echo FULL_READY ;;
     esac ;;
@@ -742,6 +753,17 @@ cleanup_upload """)
         self.install("manage", "8\nREADY\nSDK\nPAIR")
         self.assertTrue(self.probe.exists())
         self.assertTrue(self.state.read_text().startswith("BASE NONE BOUND"))
+
+    def test_check_again_before_cleanup(self):
+        self.state.write_text("BASE NONE BOUND READY\n")
+        result = self.install("full", "2\nREADY\nINSTALL", fail="transient_status", removed=True)
+        self.assertIn("VOICE_STANDBY_READY", result)
+        self.assertEqual(result.count("VOICE_AUTO_ENABLED"), 1)
+
+    def test_keep_package_if_final_check_still_fails(self):
+        self.state.write_text("BASE NONE BOUND READY\n")
+        self.install("full", "2\nREADY\nINSTALL", fail="lost_status", success=False)
+        self.assertTrue(self.probe.exists())
 
     def test_complete(self):
         amount = (OUTPUT / build.PROBE).stat().st_size

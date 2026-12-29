@@ -24,7 +24,13 @@ hcitool() { echo Connections:; }
 timeout() { shift 2; "$@"; }
 mock_gateway() {
     echo "$1" >>gateway-ops
-    if [ "$1" = stop ]; then rm -f mesh
+    if [ "$1" = stop ]; then
+        if [ "$mode" = late_stop ]; then
+            (command sleep 0.065; rm -f mesh) &
+        else
+            rm -f mesh
+        fi
+    elif [ "${mode:-}" = retry_start ] && [ ! -e tried ]; then touch tried
     elif [ "${mode:-}" != failed_restore ]; then touch mesh; fi
 }
 btmgmt() {
@@ -44,7 +50,7 @@ while [ ! -f begin ]; do sleep 0.01; done
 [ -f mesh-stopped ] && [ ! -f mesh ] || exit 2
 echo 'MuseGadget012ABC 02010611070c245fcf4e31468bcf46ea381c3ddd7f04ffffff00 11094d757365476164676574303132414243'
 while [ ! -f issued ]; do sleep 0.01; done
-if [ "$mode" = ok ] || [ "$mode" = off ]; then
+if [ "$mode" = ok ] || [ "$mode" = off ] || [ "$mode" = late_stop ] || [ "$mode" = retry_start ]; then
     echo OK >account/identity.json
     echo OK >account/pairing.json
     echo DEVICE_RECORD_SAVED >&2
@@ -102,7 +108,7 @@ print(x if type(x) == str else json.dumps(x))' "$2"
         cleanup = cleanup.replace("cd /", ":").replace('rm -rf "$w"', ":")
         body = SOURCE[SOURCE.index("./radio </dev/null"):].replace("-lt 18", "-lt 100")
         body = body[:body.index("# 保留一个闪断")] + body[body.index('if [ "$gateway" = active ]; then'):]
-        for mode, code in (("ok", 0), ("refuse", 25), ("cancel", 28), ("failed_restore", 30), ("off", 0), ("off_cancel", 28)):
+        for mode, code in (("ok", 0), ("late_stop", 0), ("retry_start", 0), ("refuse", 25), ("cancel", 28), ("failed_restore", 30), ("off", 0), ("off_cancel", 28)):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temp:
                 radio = Path(temp, "radio")
                 radio.write_text(RADIO)
@@ -117,10 +123,13 @@ print(x if type(x) == str else json.dumps(x))' "$2"
                     self.assertFalse(Path(temp, "gateway-ops").exists())
                     self.assertIn("GATEWAY_UNCHANGED_OFF", result.stdout)
                 else:
-                    self.assertEqual(Path(temp, "gateway-ops").read_text(), "stop\nstart\n")
+                    expected = "stop\nstart\n"
+                    if mode in ("retry_start", "failed_restore"):
+                        expected += "start\n"
+                    self.assertEqual(Path(temp, "gateway-ops").read_text(), expected)
                 self.assertEqual(Path(temp, "adv-ops").read_text(),
                                  "add-adv\n" if mode == "refuse" else "add-adv\nrm-adv\n")
-                self.assertEqual("PAIR_SAVED" in result.stdout, mode in ("ok", "off"))
+                self.assertEqual("PAIR_SAVED" in result.stdout, mode in ("ok", "off", "late_stop", "retry_start"))
 
     def test_watchdog(self):
         self.assertLess(SOURCE.index("sleep 113"), SOURCE.index('"$G" stop'))

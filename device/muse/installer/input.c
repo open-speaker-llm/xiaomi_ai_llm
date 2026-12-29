@@ -72,7 +72,14 @@ static int collect(const char *kind, char *payload, size_t size) {
     const char *prompt = !strcmp(kind,"deepseek") ? "DeepSeek API Key" :
         !strcmp(kind,"doubao") ? "豆包实时语音 API Key" : NULL;
     if (!prompt || !same(prompt, a, sizeof a) || strlen(a) < 8 || strchr(a,' ')) return 0;
-    return snprintf(payload, size, "%s\n", a);
+    // lx06_full_start 会对比文件字节数和密钥长度。回车仅结束输入。
+    if (!strcmp(kind, "deepseek")) {
+        size_t n = strlen(a);
+        if (n < 16 || n > 256) return 0;
+        for (size_t i = 0; i < n; i++)
+            if (!isalnum((unsigned char)a[i]) && !strchr("_.-", a[i])) return 0;
+    }
+    return snprintf(payload, size, "%s", a);
 }
 
 int main(int argc, char **argv) {
