@@ -75,13 +75,43 @@ python3 device/muse/dialogue/test_wait_led.py "$WORK/build/dialogue/out/persiste
 
 ## 生成多模型语音助手持久安装版
 
-完成上面的公开构建后，维护者可按[本机安装助手的打包步骤](installer/README.md#维护者打包)生成上传前的容量预检脚本、独立运行的 `.run` 和带校验清单、说明、[迁移实测记录](../../docs/testing/2026-12-29-lx06-muse-migration.md)及对应源码的预览 ZIP。无需下文的电脑端安装工具包。
-
 V8 修订 4 的基础程序使用 `device/doubao/build.sh` 的 `--models` 参数。全双工程序使用 `build_release.py` 的 `--model-inputs` 参数。两者均在独立构建目录启用服务选择，运行同一组离线分流测试，校验各自的运行清单。压缩文件和安装文件的名称与旧批次相同，请分目录保存。
 
 安装助手在写入前校验基础程序和全双工程序的完整构建产物。写入时会根据服务选择保留或移除豆包客户端。启动时分别检查共享清单和可选程序。模型选择保存在音箱私有目录 `/data/lx06-full/models`，只含编号，不含密钥。按需分流尚未实机验证。
 
 电脑端旧工具包仍使用 `--public` 和 `--public-inputs` 生成的程序。它没有服务选择菜单。维护旧设备时请用原批次工具。
+
+### 维护者打包
+
+以下命令只在构建电脑上运行。按上文准备依赖、配对程序和共享运行文件，保留同一终端的 `WORK`、`INPUTS`、`CARGO_HOME`、`MUSE_SDK_DIR` 和 `MUSE_TEST_PYTHON`。还需要构建使用的 XZ 源码包、BlueZ 和 SDK 检出目录、配对程序的 Cargo 依赖、Git 和系统 C 编译器。打包时从 Zig 0.16.0 发行目录读取 `LICENSE` 和 musl 的 `COPYRIGHT`。若编译器由包装脚本启动，可设置 `ZIG_ROOT` 指向该发行目录。无需机主的任何账号或备份。
+
+```sh
+export CARGO_NET_OFFLINE=true UV_OFFLINE=1 PIP_NO_INDEX=1
+export ZIG_GLOBAL_CACHE_DIR="$WORK/installer-zig"
+export ZIG_LOCAL_CACHE_DIR="$WORK/installer-zig-local"
+PAIR="$(dirname "$MUSE_SDK_DIR")"
+TOOL=device/muse/installer
+sh device/doubao/build.sh "$INPUTS" "$WORK/models-base" --models
+python3 device/muse/build_release.py "$WORK/models-build" --model-inputs "$INPUTS"
+python3 -IB "$TOOL/release.py" "$INPUTS" "$WORK/models-base" "$WORK/models-build" "$PAIR" \
+    "$HOME/Downloads/xz-5.8.4.tar.gz" "$WORK/preview"
+python3 -IB "$TOOL/test_input.py"
+python3 -IB "$TOOL/test_session.py"
+python3 -IB "$TOOL/test_installer.py" "$WORK/preview"
+(cd "$WORK/preview" && shasum -a 256 -c SHA256SUMS && shasum -a 256 -c lx06-multimodel-persistent-v8-preview.zip.sha256)
+```
+
+输出目录必须不存在。只做离线回归时，也可以运行下面的命令，生成预检脚本、五个原始运行文件和校验清单。该目录不包含再分发材料。
+
+```sh
+python3 -IB "$TOOL/build.py" "$INPUTS" "$WORK/models-base" "$WORK/models-build" "$PAIR" "$WORK/raw"
+```
+
+打包工具先验证按需安装的基础程序清单、启动摘要、配对程序和纯语音版运行清单。然后复用原安装工具生成的设备命令，编译静态 AArch64 终端输入程序、服务启动程序和配对接收器。启动时只展开控制文件，按需读取其余载荷。密钥输入程序要求终端输入和匿名管道输出。测试使用本机伪终端与设备替身，不访问真实音箱、蓝牙或云端账号。
+
+完整包、配对包和直传共用接收器。打包时校验两份固定的配对文件，记录归档内的位置和每 64 KiB 的 SHA-256。运行时接收器只向解包程序传递已核对的数据块，直接写出 C 蓝牙程序并展开 Rust 配对程序。音箱无需 Python。私有临时目录不再保存 `in.tar` 和 `probe.tgz`。直传时还需核对整个 `lx06-pair.run` 的长度、摘要和解包结果。全程不执行从电脑传入的安装脚本。只有所有检查通过后才会复制临时凭据、启动蓝牙程序。
+
+ZIP 含快速安装说明 `README.txt`、按需查阅的 `HELP.md`、校验清单、[组件来源及许可](installer/THIRD-PARTY.md)和[迁移实测记录](../../docs/testing/2026-12-29-lx06-muse-migration.md)。打包时从仓库读取该记录并保存为 `VALIDATION.md`，无需上传到音箱。当前仅供本地验证。打包脚本不上传文件，不创建 Release。请勿把本地产物、账号、设备日志或授权提交到仓库。
 
 ## 生成私有安装工具包
 

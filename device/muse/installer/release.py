@@ -104,6 +104,7 @@ def notices(pairing, xz):
 def documents():
     return [
         ("README.txt", read(HERE / "QUICKSTART.txt")),
+        ("HELP.md", read(HERE / "HELP.md")),
         ("VALIDATION.md", read(ROOT / "docs/testing/2026-12-29-lx06-muse-migration.md")),
         ("THIRD-PARTY.md", read(HERE / "THIRD-PARTY.md")),
     ]
