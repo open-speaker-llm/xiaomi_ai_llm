@@ -98,6 +98,14 @@ def notices(pairing, xz):
     yield "licenses/certifi/LICENSE", read(cert)
 
 
+def documents():
+    return [
+        ("README.txt", read(HERE / "QUICKSTART.txt")),
+        ("VALIDATION.md", read(ROOT / "docs/testing/2026-12-29-lx06-muse-migration.md")),
+        ("THIRD-PARTY.md", read(HERE / "THIRD-PARTY.md")),
+    ]
+
+
 def write_package(items, path):
     # 固定时间、权限、顺序。安装包以外的说明和对应源码只留在电脑端。
     files = {}
@@ -135,9 +143,8 @@ def main():
             subprocess.run(["sh", str(args.dest / name), "--check"], check=True)
     sums = "".join(f"{build.sha(data)}  {name}\n" for name, data in parts)
     (args.dest / "SHA256SUMS").write_text(sums)
-    docs = [("README.txt", read(HERE / "QUICKSTART.txt")), ("THIRD-PARTY.md", read(HERE / "THIRD-PARTY.md"))]
     dest = args.dest / (TITLE + ".zip")
-    check = write_package([*parts, *docs, *notices(args.pairing, args.xz)], dest)
+    check = write_package([*parts, *documents(), *notices(args.pairing, args.xz)], dest)
     (args.dest / (dest.name + ".sha256")).write_text(check)
     print(check, end="")
 

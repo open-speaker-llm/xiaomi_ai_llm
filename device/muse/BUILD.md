@@ -75,7 +75,7 @@ python3 device/muse/dialogue/test_wait_led.py "$WORK/build/dialogue/out/persiste
 
 ## 生成多模型语音助手持久安装版
 
-完成上面的公开构建后，维护者可按[本机安装助手的打包步骤](installer/README.md#维护者打包)生成上传前的容量预检脚本、独立运行的 `.run` 和带校验清单、说明及对应源码的预览 ZIP。无需下文的电脑端安装工具包。
+完成上面的公开构建后，维护者可按[本机安装助手的打包步骤](installer/README.md#维护者打包)生成上传前的容量预检脚本、独立运行的 `.run` 和带校验清单、说明、[迁移实测记录](../../docs/testing/2026-12-29-lx06-muse-migration.md)及对应源码的预览 ZIP。无需下文的电脑端安装工具包。
 
 ## 生成私有安装工具包
 

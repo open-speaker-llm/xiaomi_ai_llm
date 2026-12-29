@@ -7,4 +7,4 @@
 - 按[构建指南](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/codex/lx06-muse-mail-wake/device/muse/BUILD.md)重建蓝牙组件。使用固定提交的 Git 检出、Python 3.12.13、Zig 0.16.0、Rust 1.96.0 和 cargo-zigbuild 0.22.3。蓝牙程序由 C 编写。Rust 配对进程实现 SDK 社区设备协议，使用 ring 和 rustls。固定 CA 证书来自 certifi 2026.11.20。Python、SDK 测试模块及夹具仅供构建机使用。
 - 语音合成使用修改过的 Edge TTS 组件。见 `source/device/ettsc/NOTICE.edge-tts.md`、该目录内的源码、构建材料及 LGPL 和 GPL 全文。解码器由随附的 XZ Utils 5.8.4 源码构建，使用 `source/build_xz_decoder.sh`。完整公开运行环境的构建步骤见[公开持久版](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/codex/lx06-muse-mail-wake/device/doubao/PUBLIC.md)。
 - Rust 运行依赖清单见 `licenses/crates.txt`、`licenses/doubao.txt`、`licenses/muse.txt` 和 `licenses/muse-pair.txt`。对应许可按依赖名称和版本存放。
-- 预览包尚未经过未绑定实机的完整首装、断电和回退验收。公开发行前请复核各组件和提示音的再分发条件。
+- 预览包仍需在未绑定的 LX06 上验证首次安装、配对和断电续装。公开发行前请复核各组件和提示音的再分发条件。
