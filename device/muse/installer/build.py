@@ -17,7 +17,8 @@ import kit
 import stage_public
 from pairing import pair
 
-NAME = "lx06-multimodel-persistent-v7.run"
+VERSION = 8
+NAME = f"lx06-multimodel-persistent-v{VERSION}.run"
 PROBE = "lx06-memory-check.sh"
 MAIL = r"""
 # 等输入完整后才计登录超时。空输入不会启动客户端。
@@ -122,7 +123,7 @@ def contents(inputs, doubao, folder, prompt):
     entry = entry.replace("@INITIAL@", kit.PUBLIC.boot).replace("@VOICE@", values["AFTER"])
     payload = {"base.tar": stage_public.bundle(inputs, doubao)}
     scripts = {
-        "assistant": (HERE / "assistant.sh").read_text(),
+        "assistant": (HERE / "assistant.sh").read_text().replace("@VERSION@", str(VERSION)),
         "cleanup": (HERE / "cleanup.sh").read_text(),
         "device": entry,
         "stage": stage_public.command(payload["base.tar"]),
@@ -192,7 +193,7 @@ def wrap(parts, profile="full", *, probe_sha, direct=""):
 
 def preflight(parts, packages):
     # 按实际文件向上取整到 4 KiB，再预留 1 MiB 展开控制文件。
-    script = (HERE / "preflight.sh").read_text().replace("@NAME@", NAME)
+    script = (HERE / "preflight.sh").read_text().replace("@NAME@", NAME).replace("@VERSION@", str(VERSION))
     for profile in ("full", "base", "pair", "voice", "manage"):
         name = filename(profile)
         overhead = (len(packages[name]) + 4095) // 4096 * 4 + 1024

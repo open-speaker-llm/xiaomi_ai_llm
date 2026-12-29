@@ -1,27 +1,29 @@
-LX06 多模型语音助手 · 持久安装版 V7（纯语音预览版）
+LX06 多模型语音助手 · 持久安装版 V8（纯语音预览版）
 
 适用范围
 
 安装后，小爱、豆包和 Muse 共用这台音箱。程序保存在 /data，开机入口由机主接入。已有的 DeepSeek 临时试用包会在重启后失效。请勿混用两种包。
 只适用于自己有权维护的小爱音箱 Pro LX06，板号 3，固件 1.94.14，当前和下次均为 boot0，根分区为只读的 /dev/mtdblock4。
-本版仅通过离线验证。首次绑定后直接切换到全双工，用“小爱同学，打开 Muse”进入对话。无需按键待机。
-已安装旧版的机主请沿用原维护工具。旧版 V7 的开机入口校验按键文件，不能单独删除。不要混用新旧包、清空账号或覆盖原有启动文件。
+V8 的纯语音程序已在一台已绑定的 LX06 上验证断电恢复、邮件唤醒和全双工插话。测试使用专用迁移工具。公开安装助手的首次安装和蓝牙授权仍待实测。
+已有安装请保留同批次的维护包和备份。V7 按键兼容版依赖原客户端，勿直接删除。已装纯语音过渡包的设备无需为更名重装。请勿使用首装包覆盖或重新绑定。
 需要可恢复的 root SSH 维护连接，以及能在挂载 /data 后执行一条命令的开机机制。先备份原开机设置。助手不配置 SSH，不修改固件、启动槽或米家网关开关，不自动重启。
 电脑只用于解压、传文件和显示 SSH 终端。安装助手在音箱上执行。手机 Muse 负责确认首次绑定。电脑无需安装编译器或 Python。
 
 随包文件
 
-  VALIDATION.md                         本版离线结果、旧版实机迁移记录和未验证项目。留在电脑上。
+  VALIDATION.md                         纯语音版实测、离线测试、首装待验项目和 V7 历史记录。留在电脑上。
   lx06-memory-check.sh                  只读预检。可用 SSH 标准输入执行，无需另存到音箱。
-  lx06-multimodel-persistent-v7.run      完整包，约 4.90 MiB。
+  lx06-multimodel-persistent-v8.run      完整包，约 4.90 MiB。
   lx06-base.run                         分步 1，约 2.28 MiB。安装豆包和共享文件。
   lx06-pair.run                         分步 2，约 1.05 MiB。常规上传或电脑直传，只选一种。
   lx06-voice.run                        分步 3，约 2.01 MiB。安装全双工语音。
   lx06-manage.run                       维护包，约 0.22 MiB。接收直传、查状态、邮件设置、停用、恢复、卸载。
 
+分步包、维护包和预检脚本与旧版同名。请在独立目录解压，始终使用同一份 ZIP 中的文件。预检和菜单应显示“持久安装版 V8”。版本或摘要不符时请停止。
+
 先检查余量
 
-1. 从可信渠道核对 lx06-multimodel-persistent-v7-preview.zip 的 SHA-256，解压。在电脑上进入含有本说明的文件夹。
+1. 从可信渠道核对 lx06-multimodel-persistent-v8-preview.zip 的 SHA-256，解压。在电脑上进入含有本说明的文件夹。Mac 可运行 shasum -a 256 -c SHA256SUMS 核对全部文件。
    下文 lx06-test 代表已核对过主机指纹的 SSH 别名。请换成自己的别名，确认指向测试音箱。若用图形传输工具，请用二进制模式并保留原文件名。
 
 2. 首次安装建议先检查能否跨断电验证只上传一个文件。在电脑终端执行下面这行。先核对解压目录中预检脚本的 SHA-256。脚本通过标准输入交给音箱执行，音箱不保存脚本。不接受未知主机的指纹。
@@ -38,7 +40,7 @@ LX06 多模型语音助手 · 持久安装版 V7（纯语音预览版）
 
    ssh -T -o StrictHostKeyChecking=yes root@lx06-test 'sh -s' < lx06-memory-check.sh
 
-   暂存完整包到 /data 至少需要 11,858 KiB 可用空间。上次旧机迁移时，移出旧程序后为 9,340 KiB。若空间不足，请按预检结果选择 /tmp 或分步安装。不要为此删除历史备份。
+   暂存完整包到 /data 至少需要 11,858 KiB 可用空间。首次迁移到 V7 的样机移出旧程序后仅有 9,340 KiB。若空间不足，请按预检结果选择 /tmp 或分步安装。不要为此删除历史备份。
    预检核对可用内存、/tmp 和 /data 余量。只有独立可写的 UBIFS 数据卷可暂存完整包。若建议 /data/lx06-setup/，按第 2 步操作。若建议 /tmp 或分步安装，在音箱的 SSH 终端创建下列私有目录。/tmp 的文件会在断电后消失。
 
    mkdir -m 700 /tmp/lx06-setup
@@ -61,20 +63,20 @@ LX06 多模型语音助手 · 持久安装版 V7（纯语音预览版）
 
    以下为单文件跨重启安装。预检建议 /tmp 或分步安装时，只把命令末尾的 /data/lx06-setup/ 改成 /tmp/lx06-setup/。两处不要同时上传。
 
-   scp -O -o StrictHostKeyChecking=yes lx06-multimodel-persistent-v7.run root@lx06-test:/data/lx06-setup/
+   scp -O -o StrictHostKeyChecking=yes lx06-multimodel-persistent-v8.run root@lx06-test:/data/lx06-setup/
 
 6. 在音箱的交互式 SSH 终端执行以下命令。按第 5 步的实际目录和文件名执行。
 
    cd /data/lx06-setup
-   chmod 600 lx06-multimodel-persistent-v7.run
-   sha256sum lx06-multimodel-persistent-v7.run
+   chmod 600 lx06-multimodel-persistent-v8.run
+   sha256sum lx06-multimodel-persistent-v8.run
 
    与电脑上 SHA256SUMS 中同名文件的摘要逐字核对。不同就停止。
 
 7. 仍在音箱终端执行。第一条只校验内部文件，通过后出现 LX06_PAYLOAD_OK。第二条启动交互菜单。
 
-   sh ./lx06-multimodel-persistent-v7.run --check
-   sh ./lx06-multimodel-persistent-v7.run
+   sh ./lx06-multimodel-persistent-v8.run --check
+   sh ./lx06-multimodel-persistent-v8.run
 
 内存不足时直传配对包
 

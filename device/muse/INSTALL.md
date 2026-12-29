@@ -1,16 +1,17 @@
-# 在 LX06 上安装 Muse 第七版（纯语音版）
+# 在 LX06 上安装 Muse V8 纯语音版
 
 **已有持久安装版预览包**　请直接使用[LX06 多模型语音助手的安装菜单](installer/README.md)。先通过 SSH 标准输入运行 `lx06-memory-check.sh`。条件满足时，只需上传一个完整包，断电验证后可从同一文件继续。空间不足时按预检建议分步操作。配对包放不下时，预检会评估能否用维护包的菜单 8 直传。下面的 Python 命令用于另一条电脑端安装路径，两种方式请择一使用。
 
 本页用于安装了[公开豆包持久版](../doubao/PUBLIC.md)的小爱音箱 Pro。使用旧版开机脚本的设备继续使用原版工具包和[原维护路径](dialogue/permanent/README.md)，请勿覆盖或换绑。首次绑定需要手机和电脑。绑定后音箱直连云端，日常使用可以关掉电脑。配好可选的邮件唤醒后，音箱可以尝试独立唤醒休眠的 Muse。
 
-**验证范围**　纯语音版只做了构建和离线验证。[此前的通话测试](../../docs/testing/2026-12-28-lx06-muse-v7.md)和[保留绑定迁移](../../docs/testing/2026-12-29-lx06-muse-migration.md)使用的版本仍含按键客户端。新启动入口、未绑定首装和断电恢复都需要实机验证。
+**验证范围**　[已绑定设备的实测](../../docs/testing/2026-12-29-lx06-muse-migration.md)使用专用迁移工具。V8 的运行文件已验证断电后自动待机、邮件唤醒、播放中插话和静默退出。公开助手的首装、蓝牙配对和断电续装仍待实机验证。
 
 ## 已有安装
 
-- 已装带按键客户端的公开预览版时，请使用当时保存的同版维护包。可从[旧源码及操作说明](https://github.com/open-speaker-llm/xiaomi_ai_llm/tree/0f91a7327f9be812c2c1ba8c3e2bbeb79eabb370/device/muse)核对版本。旧开机入口会检查按键文件，单独删除会影响全双工启动。
+- 已装带按键客户端的 V7 公开预览版时，请使用当时保存的同版维护包。可从[旧源码及操作说明](https://github.com/open-speaker-llm/xiaomi_ai_llm/tree/0f91a7327f9be812c2c1ba8c3e2bbeb79eabb370/device/muse)核对版本。旧开机入口会检查按键文件，单独删除会影响全双工启动。
 - 使用早期专用开机脚本时，继续走[原维护和回退路径](dialogue/permanent/README.md)。不要用首装工具覆盖安装，不要重复配对。
-- 已装本版时，使用同批次的工具包。停用后可复用原绑定重新启用。
+- 已装提交 `e01d1c1` 的纯语音过渡包时，运行文件与 V8 相同，无需为更名重装。继续使用原维护包。
+- 已装 V8 时，使用同批次的工具包。停用后可复用原绑定重新启用。
 
 ## 准备
 
@@ -70,6 +71,8 @@ python3 -I kit.py status
 | `voice/` 的 7 个文件 | 安装时生成 `/data/lx06-muse-voice-v7/voice.tar.xz`、`voice.sh`、`boot.before`、`boot.voice` |
 | `kit.py` 及管理脚本 | 只切换 `/data/lx06-voice/voice-start.sh`，保留固定的 `boot.sh`。每次开机校验、解包到 `/tmp/lx06-route-package` 并启动 |
 
+V8 沿用内部目录 `/data/lx06-muse-voice-v7/`，以便保留已验证的启动文件。不要改名，也不要仅凭目录名选择维护包。
+
 正常待机应同时显示 `VOICE_AUTO_ENABLED`、`VOICE_STANDBY_READY` 和 `MUSE_IDLE_NO_LEASE`。此时没有向 Muse 上传语音。
 
 让在场人员知情。任何说出完整口令的人都可能使用你的个人账号。首次测试可先打开手机 Muse，让云端处于运行状态。说“小爱同学，打开 Muse”。绿灯亮、问候或双音结束后，让它数到二十。约 3 秒后插话问“三加五等于几”。回答后安静约 15 秒，确认绿灯熄灭。异常时按静音键。详见[日常用法](dialogue/README.md)。
@@ -87,7 +90,7 @@ python3 -I kit.py status
 
 默认关闭。先验证自己的发件邮箱能唤醒自己的 Muse，且该地址已在 Muse 验证。只使用自己独占的专用邮箱。若无法接受管理员读取授权的风险，跳过本节，在云端休眠时打开手机 Muse。
 
-当前使用 Gmail SMTP。**应用专用密码可能允许读取邮箱**。Google 为 [Gmail API 提供仅发送权限](https://developers.google.com/workspace/gmail/api/auth/scopes)，[SMTP 的 OAuth 授权范围](https://developers.google.com/workspace/gmail/imap/xoauth2-protocol)不同。第七版尚未实现 Gmail API 授权。
+当前使用 Gmail SMTP。**应用专用密码可能允许读取邮箱**。Google 为 [Gmail API 提供仅发送权限](https://developers.google.com/workspace/gmail/api/auth/scopes)，[SMTP 的 OAuth 授权范围](https://developers.google.com/workspace/gmail/imap/xoauth2-protocol)不同。V8 尚未实现 Gmail API 授权。
 
 1. 用以下命令在工具包外设置固定发件人。只输入已经验证过的 Google 账号地址。命令拒绝覆盖已有文件。这个文件只存地址。
 
@@ -113,7 +116,7 @@ python3 -I kit.py status
 |---|---|
 | 清除本机邮件授权 | `python3 -I kit.py mail-disable`。只删除已验证权限的发信配置，保留配对 |
 | 暂时停用 Muse | `python3 -I kit.py rollback`。成功后出现 `ORIGINAL_BOOT`、`FULL_READY`。保留小爱和豆包，停止 Muse 入口 |
-| 重新启用语音入口 | `python3 -I kit.py install`。复用已验证的第七版文件 |
+| 重新启用语音入口 | `python3 -I kit.py install`。复用已验证的 V8 文件 |
 | 卸载 Muse | `python3 -I kit.py uninstall`。恢复豆包入口，清除音箱上的 `wake-mail.json`，移除匹配的程序和语音包。若授权文件权限、归属或链接异常，拒绝卸载 |
 | 恢复中断的服务切换 | 仅限启动入口为 `BASE`、语音包完整且遗留切换目录时，运行 `python3 -I kit.py recover`。正常待机时不要执行 |
 

@@ -1,4 +1,4 @@
-"""为已安装 duplex10 的 LX06 构建和管理第七版。固定目标为 SSH 别名 lx06-muse。"""
+"""为已安装 duplex10 的 LX06 构建和管理 V8 纯语音版。固定目标为 SSH 别名 lx06-muse。"""
 import argparse
 import getpass
 import os
@@ -43,7 +43,7 @@ def verify(package):
     expected = "".join(f"{sha(read(package / name))}  {name}\n"
                        for name in sorted(manage.FILES) if name != "install.sha256")
     if expected.encode() != manifest:
-        raise ValueError("语音程序和第七版清单不匹配")
+        raise ValueError("语音程序与所选版本的清单不匹配")
     v = manage.prepare(package)[2]
     v.update(OLD_INSTALL=layout.route, OLD_PAYLOAD=layout.payload)
     return v

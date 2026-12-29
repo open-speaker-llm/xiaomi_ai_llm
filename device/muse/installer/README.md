@@ -1,27 +1,29 @@
-# LX06 多模型语音助手 · 持久安装版 V7（纯语音版）
+# LX06 多模型语音助手 · 持久安装版 V8（纯语音版）
 
 这个预览版把小爱、豆包和 Muse 的语音入口放在同一台音箱上。程序保存在 `/data`。机主接好开机入口后，音箱可在通电后自动启动服务。只想临时体验 DeepSeek 的机主可使用[重启后失效的试用包](../../../docs/getting-started/quickstart.md#lx06-部署)。
 
 安装时无需编译。先在小爱音箱 Pro LX06 上检查余量，再上传选定的 `.run` 文件，在音箱的交互式 SSH 终端里运行。电脑只用来解压、上传和显示终端。安装程序、隐藏输入、蓝牙广播、开机切换和停用都在音箱上运行。首次绑定仍需手机 Muse 确认社区设备。
 
-**验证范围**　纯语音版仅通过离线验证。蓝牙配对由手机授权。安装时直接从豆包切换到全双工，使用时说“小爱同学，打开 Muse”。程序不会安装或启动四键客户端。
+**验证范围**　V8 的 14 个运行文件与[已绑定设备实测](../../../docs/testing/2026-12-29-lx06-muse-migration.md)使用的文件逐字节一致。该设备通过专用工具升级，验证了断电自动待机、邮件唤醒、全双工插话和静默退出。公开助手的首次安装、蓝牙授权和断电续装仍待实测。
 
-[保留绑定迁移实测](../../../docs/testing/2026-12-29-lx06-muse-migration.md)使用的上一版仍有按键客户端。即使包名同为 V7，两版的开机入口和校验值也不同。已有安装请按[旧版维护说明](../INSTALL.md#已有安装)操作，保留同批次工具和备份。不要重新配对或单独删除旧客户端。
+**已有安装**　请保留[同批次维护工具和备份](../INSTALL.md#已有安装)。V7 按键兼容版依赖独立客户端，请勿单独删除。已装纯语音过渡包的设备无需为更名重装。请勿用首装包覆盖或重复配对。
 
 ## 机主操作
 
-本目录是打包源码。机主使用维护者提供的 `lx06-multimodel-persistent-v7-preview.zip` 及独立的 `.sha256` 校验文件。**目前没有正式发布的安装包。** 不要把本目录里的单个脚本复制到设备上运行。拿到预览包后请按[随包操作说明](QUICKSTART.txt)完成文件校验、上传和菜单操作。
+本目录是打包源码。机主使用维护者提供的 `lx06-multimodel-persistent-v8-preview.zip` 及独立的 `.sha256` 校验文件。**目前没有正式发布的安装包。** 不要把本目录里的单个脚本复制到设备上运行。拿到预览包后请按[随包操作说明](QUICKSTART.txt)完成文件校验、上传和菜单操作。
 
 需要板号 3、固件 1.94.14、boot0、只读根分区、已验证的 root SSH 连接和可恢复的开机机制。运行前请核对主机指纹，备份自己的开机配置。助手只管理[公开持久版](../../doubao/PUBLIC.md)的语音入口，不配置 SSH，不修改启动槽或固件，不自动重启。
 
 | 要完成的操作 | 上传的文件 | 在音箱上操作 |
 |---|---|---|
 | 先检查容量 | 可通过 SSH 标准输入运行 `lx06-memory-check.sh`，无需在音箱保存文件 | 参数 `single` 只检查跨重启安装。省略参数则自动选包 |
-| 完整安装 | `lx06-multimodel-persistent-v7.run` | 选 1 检查，再运行一次选 2 |
+| 完整安装 | `lx06-multimodel-persistent-v8.run` | 选 1 检查，再运行一次选 2 |
 | 分步安装 | 依次上传 `lx06-base.run`、`lx06-pair.run`、`lx06-voice.run` | 每次只保留一个临时包，选 2 继续 |
 | 分步安装时直传配对包 | 豆包就绪后只上传 `lx06-manage.run`，把 `lx06-pair.run` 留在电脑上 | 选 8，按提示在电脑另一个终端传入。配对后用 `lx06-voice.run` 选 2 |
 | 清理之前留下的基础包 | 已在音箱上的 `lx06-base.run` | 豆包就绪后选 9，输入 `CLEAN` |
 | 已装公开版，查状态或维护 | `lx06-manage.run` | 选 1 或 3～7。已停用且保留完整程序时，可选 2 重新启用 |
+
+分步包、维护包和预检脚本与旧版同名。请在独立目录解压，核对同一份 ZIP 内的 `SHA256SUMS`。预检和菜单都应显示“持久安装版 V8”。名称或摘要不符时请停止。
 
 ### 只上传一个安装文件
 
@@ -31,7 +33,7 @@
 ssh -T -o StrictHostKeyChecking=yes root@lx06-test 'sh -s -- single' < lx06-memory-check.sh
 ```
 
-若预检建议使用 `/data/lx06-setup/`，按[随包操作说明](QUICKSTART.txt)在音箱上创建该私有目录，只上传 `lx06-multimodel-persistent-v7.run`。完整包保存在持久存储中。助手把控制文件展开到 `/tmp`，按步骤读取其他内容。安装到 `READY` 提示时按回车退出，接好开机入口并验证供电恢复。重新通电后在原目录复核文件，运行同一个包，先选 1 再选 2 继续。取消或失败时，文件会留在 `/data`，可用于后续恢复。
+若预检建议使用 `/data/lx06-setup/`，按[随包操作说明](QUICKSTART.txt)在音箱上创建该私有目录，只上传 `lx06-multimodel-persistent-v8.run`。完整包保存在持久存储中。助手把控制文件展开到 `/tmp`，按步骤读取其他内容。安装到 `READY` 提示时按回车退出，接好开机入口并验证供电恢复。重新通电后在原目录复核文件，运行同一个包，先选 1 再选 2 继续。取消或失败时，文件会留在 `/data`，可用于后续恢复。
 
 仅当 `/data` 是独立且可写的 UBIFS 挂载点时才提供这条路径。预检按实际文件大小向上取整到 4 KiB，另外为控制文件预留 1 MiB。以下是本版全新安装前的最低余量，单位为 KiB。预检值包含待上传的文件，菜单在实际操作前再次检查剩余空间。
 
@@ -42,7 +44,7 @@ ssh -T -o StrictHostKeyChecking=yes root@lx06-test 'sh -s -- single' < lx06-memo
 
 ### 空间不足时选包
 
-完整包约 4.90 MiB。暂存到 `/data` 时，上传前需要 5,024 KiB 存放完整包，另需 6,834 KiB 安装程序并保留余量。两项合计 11,858 KiB。上次旧机迁移时，移出旧程序后只读到 9,340 KiB 可用。按这个读数，应继续评估 `/tmp` 或分步方案。不同设备以各自的预检为准。请勿为安装删除历史备份。
+完整包约 4.90 MiB。暂存到 `/data` 时，上传前需要 5,024 KiB 存放完整包，另需 6,834 KiB 安装程序并保留余量。两项合计 11,858 KiB。首次迁移到 V7 时，样机移出旧程序后只有 9,340 KiB 可用。按这个读数，应继续评估 `/tmp` 或分步方案。不同设备以各自的预检为准。请勿为安装删除历史备份。
 
 若单文件预检未通过，去掉 `-- single` 再执行一次。默认按完整包放 `/tmp`、完整包放 `/data`、分步上传的顺序评估。分步包和维护包请放到 `/tmp/lx06-setup/`。如果通过标准输入预检，用 `sh -s -- pair`、`sh -s -- voice` 或 `sh -s -- direct` 检查对应阶段。也可以把预检脚本放到音箱临时目录，按下面的方法执行。
 
@@ -62,8 +64,8 @@ ssh -T -o StrictHostKeyChecking=yes root@lx06-test 'sh -s -- single' < lx06-memo
 
 ```sh
 cd /data/lx06-setup
-sh ./lx06-multimodel-persistent-v7.run --check
-sh ./lx06-multimodel-persistent-v7.run
+sh ./lx06-multimodel-persistent-v8.run --check
+sh ./lx06-multimodel-persistent-v8.run
 ```
 
 - 直接回车退出当前确认步骤。助手只显示状态和提示，密钥必须在隐藏输入提示后粘贴。勿开启终端录制、按键记录或 shell 调试。运行时不要断电。
@@ -90,7 +92,7 @@ sh ./lx06-multimodel-persistent-v7.run
 
 豆包在本次运行前就已启动时，选 2 不会删除基础包。要清理，重新运行标准路径的 `lx06-base.run`，选 9 并输入 `CLEAN`。助手会再次确认豆包就绪且没有待处理的语音包，按同样的文件检查规则只清理这份基础包。
 
-清理后会显示已删除文件的总大小和当前余量。可用内存还受其他进程影响。需要更改邮件设置或停用 Muse时，按[随包操作说明](QUICKSTART.txt)上传并校验 `lx06-manage.run`。
+清理后会显示已删除文件的总大小和当前余量。可用内存还受其他进程影响。需要更改邮件设置或停用 Muse 时，按[随包操作说明](QUICKSTART.txt)上传并校验 `lx06-manage.run`。
 
 取消、失败、只查状态、重复执行安装或使用维护包时，助手会保留上传文件。文件被替换、改名、链接到其他位置，或目录及权限无法确认时，助手跳过清理。遇到中断先检查状态，确认后台任务已结束，再处理自己上传的文件。请保留 `/data` 下的程序、账号、授权和基础启动文件。
 
@@ -108,7 +110,7 @@ python3 -IB "$TOOL/release.py" "$INPUTS" "$WORK/doubao" "$WORK/build" "$PAIR" \
     "$HOME/Downloads/xz-5.8.4.tar.gz" "$WORK/preview"
 python3 -IB "$TOOL/test_input.py"
 python3 -IB "$TOOL/test_installer.py" "$WORK/preview"
-(cd "$WORK/preview" && shasum -a 256 -c SHA256SUMS && shasum -a 256 -c lx06-multimodel-persistent-v7-preview.zip.sha256)
+(cd "$WORK/preview" && shasum -a 256 -c SHA256SUMS && shasum -a 256 -c lx06-multimodel-persistent-v8-preview.zip.sha256)
 ```
 
 输出目录必须不存在。只做离线回归时，也可以运行下面的命令，生成预检脚本、五个原始运行文件和校验清单。该目录不包含再分发材料。

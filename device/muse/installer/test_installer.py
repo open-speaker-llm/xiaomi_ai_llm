@@ -130,6 +130,20 @@ class Preflight(unittest.TestCase):
 
 
 class Archive(unittest.TestCase):
+    def test_release_identity(self):
+        label = f"持久安装版 V{build.VERSION}"
+        self.assertEqual(build.NAME, f"lx06-multimodel-persistent-v{build.VERSION}.run")
+        self.assertIn(label, (OUTPUT / build.PROBE).read_text())
+        for profile in ("full", "base", "pair", "voice", "manage"):
+            path, _, parts = package(profile)
+            self.assertEqual(path.name, build.filename(profile))
+            self.assertIn(label, unpack(parts["tasks.tar"])["assistant.sh"].decode())
+        for doc in ("QUICKSTART.txt", "README.md"):
+            text = (HERE / doc).read_text()
+            self.assertIn(label, text)
+            self.assertIn(build.NAME, text)
+            self.assertIn(Path(build.NAME).stem + "-preview.zip", text)
+
     def test_layout(self):
         path, size, parts = package("full")
         self.assertEqual(set(parts), {"base.tar", "voice.tar", "pair.tar", "tasks.tar"})

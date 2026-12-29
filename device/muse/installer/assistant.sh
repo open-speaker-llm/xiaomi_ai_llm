@@ -238,7 +238,7 @@ uninstall() {
     echo "已恢复豆包。如曾启用邮件，请在 Google 撤销对应的应用专用密码。"
 }
 
-echo "LX06 多模型语音助手 · 持久安装版 V7 纯语音版 ($profile) · 实机首装待验证"
+echo "LX06 多模型语音助手 · 持久安装版 V@VERSION@ 纯语音版 ($profile) · 实机首装待验证"
 case "$profile" in
     full|voice)
         case "$run" in

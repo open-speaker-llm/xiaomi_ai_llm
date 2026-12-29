@@ -1,6 +1,6 @@
-# 构建 LX06 Muse 第七版
+# 构建 LX06 Muse V8 纯语音版
 
-[使用方法](README.md) · [安装和回退](INSTALL.md) · [第七版实测](../../docs/testing/2026-12-28-lx06-muse-v7.md)
+[使用方法](README.md) · [安装和回退](INSTALL.md) · [V8 运行文件实测](../../docs/testing/2026-12-29-lx06-muse-migration.md)
 
 新装请先构建公开豆包持久版和 Muse 工具包。旧设备使用原包和原维护命令。两套程序清单不可互换。
 
@@ -77,6 +77,8 @@ python3 device/muse/dialogue/test_wait_led.py "$WORK/build/dialogue/out/persiste
 
 完成上面的公开构建后，维护者可按[本机安装助手的打包步骤](installer/README.md#维护者打包)生成上传前的容量预检脚本、独立运行的 `.run` 和带校验清单、说明、[迁移实测记录](../../docs/testing/2026-12-29-lx06-muse-migration.md)及对应源码的预览 ZIP。无需下文的电脑端安装工具包。
 
+V8 统一了完整包、ZIP、安装菜单和预检脚本的版本号。运行文件与提交 `e01d1c1` 的纯语音过渡包相同。目录名和启动脚本内的版本标记沿用原值，改动会使已验证的文件摘要失效。
+
 ## 生成私有安装工具包
 
 ```sh
@@ -90,7 +92,7 @@ python3 -I device/muse/dialogue/permanent/test_deploy.py --kit "$WORK/kit"
 
 `kit.py pack` 只复制列入清单的管理源码、公开启动脚本基线、2 个配对文件和 7 个全双工运行文件。不会复制整个构建目录。核对代码来源后再运行工具。包内的 `SHA256SUMS` 可检测意外变化，不能替代可信分发渠道。
 
-| 公开第七版校验项 | SHA-256 |
+| V8 纯语音版校验项 | SHA-256 |
 |---|---|
 | `voice/install.sha256` | `43cc5203911e4e468a8386201ecbd529cd02d0c19ccd35a9c9c2375ad97fff33` |
 | `voice/lx06-muse-dialogue` | `53055b56e54302d46a61f01c7643276a3fc606ccc22f6269b8e09db95254ca44` |
