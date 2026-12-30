@@ -17,12 +17,12 @@
   <meta property="og:description" content="核对 S12A 与 LX06 的实测固件、启动分区和部署条件。">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/models.html">
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
-  <link rel="stylesheet" href="site.css?v=20261213">
+  <link rel="stylesheet" href="site.css?v=20261226-4">
 </head>
 <body>
   <header class="top">
     <div class="wrap">
-      <p class="brand"><a href="./">小爱音箱 × DeepSeek</a></p>
+      <p class="brand"><a href="./">小爱音箱 × DeepSeek · 豆包</a></p>
       <nav aria-label="主导航">
         <a href="./">首页</a>
         <a href="models.html" aria-current="page">机型</a>
@@ -40,6 +40,9 @@
     <div class="models">
       <article id="s12a">
         <h2><span>S12A</span>初代小米 AI 音箱</h2>
+        <p class="model-logos" aria-label="支持的模型">
+          <span><img src="assets/logo-deepseek.svg" width="18" height="18" alt="">DeepSeek</span>
+        </p>
         <p>产品型号为 <strong>MDZ-25-DA</strong>。系统代号为 S12A。实测主板丝印里有 S12C，判断机型时以产品和系统信息为准。</p>
         <ul>
           <li><code>1.54.8 / boot0</code> 使用本机录音和小米文件识别来追问。</li>
@@ -48,18 +51,25 @@
         <div class="pair">
           <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/hardware.md#核对-s12a-系统">核对 S12A 系统 →</a>
           <a href="install.html#s12a">准备安装 →</a>
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/s12-model-comparison.md">S12 与 S12A 差异 →</a>
         </div>
       </article>
       <article id="lx06">
         <h2><span>LX06</span>小爱音箱 Pro</h2>
-        <p>原厂机先看首次接入条件。已有 SSH 时，可用试用包的只读检查核对以下五项。</p>
+        <p class="model-logos" aria-label="支持的模型">
+          <span><img src="assets/logo-deepseek.svg" width="18" height="18" alt="">DeepSeek</span>
+          <span><img src="assets/logo-doubao.png" width="18" height="18" alt="">豆包</span>
+        </p>
+        <p>原厂机先看首次接入条件。已有 SSH 时，可用试用包的只读检查核对以下五项。DeepSeek 试用包不含豆包；呼叫豆包需匹配的持久版运行环境。</p>
+        <p><a href="https://www.bilibili.com/video/BV18hS3zsEMN/"><img src="assets/bilibili-lx06-doubao.jpg" width="1200" height="675" loading="lazy" alt="第 6 期封面：小爱音箱 Pro 接入豆包" style="width:100%;height:auto;border-radius:.75rem;margin:.85rem 0 0;"></a></p>
         <ul>
           <li>系统代号 <code>LX06</code>，固件 <code>1.94.14</code>，板号 <code>3</code>。</li>
           <li>启动分区 <code>boot0</code>，根分区 <code>/dev/mtdblock4</code>，以只读方式挂载。</li>
         </ul>
         <div class="pair">
           <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md#安装前核对">查看五项核对命令 →</a>
-          <a href="install.html#lx06">首次接入与安装 →</a>
+          <a href="install.html#lx06">接 DeepSeek / 首次接入 →</a>
+          <a href="faq.html#doubao">接豆包实时语音 →</a>
           <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06-compare">1.94.13 只读比对 →</a>
         </div>
       </article>

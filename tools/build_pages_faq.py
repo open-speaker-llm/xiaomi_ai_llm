@@ -15,7 +15,7 @@ SITE = "https://open-speaker-llm.github.io/xiaomi_ai_llm/"
 NAV_ZH = """
   <header class="top">
     <div class="wrap">
-      <p class="brand"><a href="./">小爱音箱 × DeepSeek</a></p>
+      <p class="brand"><a href="./">小爱音箱 × DeepSeek · 豆包</a></p>
       <nav aria-label="主导航">
         <a href="./">首页</a>
         <a href="models.html">机型</a>
@@ -32,7 +32,7 @@ NAV_ZH = """
 NAV_EN = """
   <header class="top">
     <div class="wrap">
-      <p class="brand"><a href="./">XiaoAI × DeepSeek</a></p>
+      <p class="brand"><a href="./">XiaoAI × DeepSeek · Doubao</a></p>
       <nav aria-label="Main">
         <a href="./">Home</a>
         <a href="../models.html">Models</a>

@@ -17,12 +17,12 @@
   <meta property="og:description" content="按机型核对固件、SSH、运行组件和恢复入口。">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/install.html">
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
-  <link rel="stylesheet" href="site.css?v=20261215">
+  <link rel="stylesheet" href="site.css?v=20261226-4">
 </head>
 <body>
   <header class="top">
     <div class="wrap">
-      <p class="brand"><a href="./">小爱音箱 × DeepSeek</a></p>
+      <p class="brand"><a href="./">小爱音箱 × DeepSeek · 豆包</a></p>
       <nav aria-label="主导航">
         <a href="./">首页</a>
         <a href="models.html">机型</a>
@@ -57,8 +57,9 @@
         <ol>
           <li><strong>原厂机，还没有 SSH。</strong> 实测方式需拆机连接内部 Micro-USB。开通 SSH 的工具尚未发布，请先保留原状。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06">查看接入条件和首次登录检查</a></li>
           <li><strong>已能登录，固件为 1.94.13。</strong> 请保留现有固件。仅做<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06-compare">只读比对</a>，不要安装下方试用包。</li>
-          <li><strong>已能登录，固件为 1.94.14。</strong> 板号 3、boot0 的机主可<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1">下载试用包和校验文件</a>。无需寻找四份材料。</li>
+          <li><strong>已能登录，固件为 1.94.14。</strong> 板号 3、boot0 的机主可<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1">下载 DeepSeek 试用包和校验文件</a>。无需寻找四份材料。试用包不含豆包。</li>
           <li><strong>在电脑上校验并解压。</strong> 先运行 <code>bash install.sh check</code>。通过后运行 <code>bash install.sh</code>。等到 <code>FULL_READY</code> 再验证报时和问答。</li>
+          <li><strong>要用“呼叫豆包”。</strong> 需要匹配的持久版运行环境和独立的豆包语音 API Key，见<a href="faq.html#doubao">豆包说明</a>与<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/device/doubao/DEPLOY.md">部署条件</a>。</li>
         </ol>
         <figure class="lx06-port">
           <a href="assets/lx06-mainboard-in-chassis.jpg" aria-label="查看 LX06 主板原图">
@@ -67,7 +68,8 @@
           <figcaption>圈内为 Micro-USB 接口。点击可查看原图。</figcaption>
         </figure>
         <div class="pair">
-          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">试用包与安装 →</a>
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">接 DeepSeek（试用包） →</a>
+          <a href="faq.html#doubao">接豆包实时语音 →</a>
           <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md#构建">开发者构建 →</a>
         </div>
       </article>
