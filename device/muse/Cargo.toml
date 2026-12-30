@@ -1,0 +1,23 @@
+[package]
+name = "lx06-muse"
+version = "0.1.0"
+edition = "2021"
+[features]
+default = []
+voice-only = []
+[dependencies]
+base64 = "0.22"
+serde_json = "1"
+tungstenite = {version="0.21",default-features=false,features=["handshake"]}
+rustls={version="0.22", default-features=false,features=["ring","tls12"]}
+libc="0.2"
+httparse = "1"
+sha2 = "0.10"
+snow = "0.10"
+prost = "0.14"
+[profile.release]
+opt-level="z"
+lto=true
+strip=true
+panic="abort"
+codegen-units=1

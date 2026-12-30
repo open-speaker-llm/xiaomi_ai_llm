@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1030" height="445" viewBox="0 0 1030 445" role="img" aria-labelledby="title description">
+<title id="title">LX06 第三版在实际通话中的内存变化</title>
+<desc id="description">从首次采到 Muse 进程到第 49.18 秒，常驻内存从 1.30 MiB 增至 14.13 MiB。系统可用内存降至 18.52 MiB。播放器消失后，Muse 的常驻内存仍在增长。</desc>
+<rect width="1030" height="445" rx="12" fill="#f8fafc"/>
+<g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="15" fill="#334155">
+<text x="32" y="34" font-weight="bold" font-size="21" fill="#0f172a">LX06 第三版 · 实际通话期间的内存变化</text>
+<text x="998" y="33" text-anchor="end">2026-12-28　08:13:22 至 08:14:12</text>
+<rect x="68" y="68" width="762.3" height="288" fill="#fff"/>
+<rect x="692.3" y="68" width="138.0" height="288" fill="#e9eff6"/>
+<text x="30" y="55">MiB</text>
+<path d="M68 356H830.3" stroke="#d6e0eb"/><text x="55" y="361" text-anchor="end">0</text>
+<path d="M68 308H830.3" stroke="#d6e0eb"/><text x="55" y="313" text-anchor="end">6</text>
+<path d="M68 260H830.3" stroke="#d6e0eb"/><text x="55" y="265" text-anchor="end">12</text>
+<path d="M68 212H830.3" stroke="#bf522d" stroke-dasharray="6 4" stroke-width="1.6"/><text x="55" y="217" text-anchor="end">18</text>
+<path d="M68 164H830.3" stroke="#d6e0eb"/><text x="55" y="169" text-anchor="end">24</text>
+<path d="M68 116H830.3" stroke="#d6e0eb"/><text x="55" y="121" text-anchor="end">30</text>
+<path d="M68 68H830.3" stroke="#d6e0eb"/><text x="55" y="73" text-anchor="end">36</text>
+<text x="68" y="382" text-anchor="middle">0</text>
+<text x="223" y="382" text-anchor="middle">10</text>
+<text x="378" y="382" text-anchor="middle">20</text>
+<text x="533" y="382" text-anchor="middle">30</text>
+<text x="688" y="382" text-anchor="middle">40</text>
+<text x="830.3" y="382" text-anchor="middle">49.18</text>
+<text x="848" y="382">秒</text>
+<text x="84" y="203" fill="#a63b16">可用内存保护线 18 MiB</text>
+<text x="761.3" y="92" text-anchor="middle" font-size="14">播放器已退出</text>
+<polyline stroke="#066d69" fill="none" stroke-width="3.2" stroke-linejoin="round" points="68,99.6 85.2,104.4 102.4,107.5 119.8,105.3 136.8,106.3 154,112.3 171.4,107.5 188.7,115.1 206.1,113 223.5,117.1 241,117.6 258,120.4 275.4,125.3 292.6,125.5 310,129 327.2,128.9 344.5,138.9 362.5,134.3 379.9,136.5 397.1,140.1 414.4,145.6 431.9,146.8 449.1,149.7 466.4,156 483.7,156.7 501.1,159 518.4,164.3 535.8,166.9 553.3,169.4 570.7,172.9 587.9,178.8 605.2,176.4 622.4,180.3 639.8,183.3 657.2,191.9 674.7,194.6 692.3,185.8 709.5,191.9 726.9,190.9 744,194 761.2,197.5 778.4,203.3 795.7,202.7 812.9,207.1 830.3,207.9"/>
+<circle cx="830.3" cy="207.9" r="4" fill="#066d69"/>
+<text x="848" y="212.9" fill="#066d69" font-weight="600">系统可用 18.52</text>
+<polyline stroke="#2446ac" fill="none" stroke-width="3.2" stroke-linejoin="round" points="68,345.6 85.2,343.1 102.4,342.8 119.8,342.1 136.8,342.1 154,341.5 171.4,341.5 188.7,340.4 206.1,338.9 223.5,336.2 241,335 258,331.8 275.4,329.2 292.6,327.1 310,324.9 327.2,322.2 344.5,320.1 362.5,318 379.9,314.3 397.1,311.8 414.4,308.8 431.9,305.8 449.1,302.2 466.4,299.2 483.7,296.1 501.1,292.9 518.4,289.9 535.8,286.3 553.3,282.8 570.7,279.7 587.9,276.9 605.2,274.3 622.4,271.8 639.8,269.6 657.2,266.8 674.7,264 692.3,263.3 709.5,261.7 726.9,258.1 744,255.5 761.2,252.7 778.4,249.9 795.7,247 812.9,244.8 830.3,243"/>
+<circle cx="830.3" cy="243" r="4" fill="#2446ac"/>
+<text x="848" y="248" fill="#2446ac" font-weight="600">Muse 常驻 14.13</text>
+<polyline stroke="#6f5492" fill="none" stroke-width="3.2" stroke-linejoin="round" points="68,356 85.2,356 102.4,344.2 119.8,356 136.8,356 154,356 171.4,356 188.7,344.2 206.1,344.2 223.5,344.2 241,344.2 258,343.1 275.4,343.1 292.6,343.1 310,343.1 327.2,343.1 344.5,343.1 362.5,343.1 379.9,343.1 397.1,343.1 414.4,343.1 431.9,343.1 449.1,343.1 466.4,343.1 483.7,343.1 501.1,343.1 518.4,343.1 535.8,343.1 553.3,343.1 570.7,343.1 587.9,343.1 605.2,343.1 622.4,343.7 639.8,343.9 657.2,345 674.7,345 692.3,356 709.5,356 726.9,356 744,356 761.2,356 778.4,356 795.7,356 812.9,356 830.3,356"/>
+<circle cx="830.3" cy="356" r="4" fill="#6f5492"/>
+<text x="848" y="361" fill="#6f5492" font-weight="600">播放器常驻 0.00</text>
+<text x="32" y="421" fill="#475569">从首次采到 Muse 进程起计时。第 50.28 秒已无该进程，系统可用内存回升至 32.07 MiB。</text>
+</g>
+</svg>

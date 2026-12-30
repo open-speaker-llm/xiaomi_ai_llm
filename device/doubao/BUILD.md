@@ -11,12 +11,20 @@
 | [build.sh](build.sh)、[route/prepare.py](route/prepare.py) | 导出匹配的 LX06 代码，在独立目录加入两条口令，构建并校验程序 |
 | [route/invocation.h](route/invocation.h)、[route/dispatch.sh](route/dispatch.sh) | 只接受完整启动口令，核对物理唤醒、事件时效、静音和文件权限 |
 | [lx06_adapter.c](lx06_adapter.c)、[lx06_duplex.h](lx06_duplex.h) | 从原厂处理后的音频中取第一路。只在匹配本次唤醒且有有效收音授权时转发 |
-| [src/lx06.rs](src/lx06.rs)、[route/duplex_led.sh](route/duplex_led.sh) | 管理本地音频连接、收音授权、双音和灯环交接 |
+| [src/lx06.rs](src/lx06.rs)、[src/entry.rs](src/entry.rs)、[route/duplex_led.sh](route/duplex_led.sh) | 管理本地音频连接、收音授权、双音和灯环交接 |
 | [src/main.rs](src/main.rs)、[src/protocol.rs](src/protocol.rs) | 读取独立密钥，建立 TLS 和 WebSocket 连接，解析语音事件、用量和退出口令 |
 | [src/duplex.rs](src/duplex.rs) | 并行收音和播放，处理插话、旧回复、沉默超时和关闭确认 |
 | [src/exit_watch.rs](src/exit_watch.rs) | 跟踪当前语句的退出口令、安静帧和一次性判停请求 |
 
 `lx06-duplex` 是当前设备入口。全双工使用模型版本 `1.2.6.1`，默认音色为 `zh_female_vv_jupiter_bigtts`。客户端支持通过进程环境变量 `DOUBAO_VOICE` 选择音色。输入为 16 kHz、单声道、16 位小端 PCM。每两块 10 毫秒输入组成一个 640 字节的上行帧。回复为 24 kHz 的 `pcm_s16le`。
+
+## 公开版与旧版的启动时序
+
+`--public` 和 `--public-muse` 都构建 V8 修订 2 的豆包客户端。接到豆包的 `session.created` 后先写入 `pending`。原厂音频转发器会拒绝此时的转发请求。两声提示音全部写完、播放器正常退出、静音和唤醒归属复核通过后，才签发可转发音频的授权。超时或出错就释放连接。灯环程序不参与收音判定。
+
+灯环程序复用 DeepSeek 的思考灯交接规则。首次查询只有思考灯 2 时，从 `route.pending` 读取豆包会话编号，复查分流进程、最新原厂事件、唤醒标记、有效通话和静音状态。仅在复查时仍只有灯效 2 才请求关闭一次。灯光接口只接收灯效编号，核对与关灯之间仍有极短的时间差。保留原厂的 `Dialog.Finish`。无论请求成功与否，均须连续两次确认灯环空闲才绘制。收尾灯 11 再次出现时先让出灯环。交接后重新检查会话和 `duplex.play`。正在播放就显示跑马灯，仍在听就亮常绿灯。没有独立定时任务在回答途中补亮常绿灯。
+
+`--stable` 和 `--voice-route` 用于复现旧版，构建脚本只在这两种模式下启用旧时序。[原灯环脚本](releases/duplex10-led.sh)也供 Muse 生成原有灯环程序。Muse 的提示和收音规则保持不变。
 
 ## 全双工和退出规则
 
@@ -49,6 +57,8 @@ cargo test --manifest-path device/doubao/Cargo.toml --locked fourteen_seconds --
 请保留 `fourteen_seconds` 过滤条件。另有两项标为 `ignored` 的联网测试，会向豆包发送指定音频并消耗额度。
 
 ## 重建稳定版
+
+新装请按[公开持久版](PUBLIC.md)构建。下文的 `--stable` 用于复现已有设备的旧包，只适用于保留了原验证材料和共享文件的维护者。
 
 实测环境为 Apple Silicon、Rust 1.96.0、Zig 0.16.0、cargo-zigbuild 0.22.3 和 Python 3.14.4。交叉编译需要 Rust 目标 `aarch64-unknown-linux-musl`。`Cargo.lock` 固定 Rust 依赖。其他工具链的输出可能不同。
 

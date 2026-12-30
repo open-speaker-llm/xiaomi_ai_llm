@@ -17,12 +17,24 @@ ABI_RECEIPT_SHA = '537a82396aab8021036563b7e1d42eb5ff9919c17181bb1cf01588dcd92f3
 ABI_LOG_SHA = '20aae8457918679321a165b47a25c36e3a2d05e4736e168e47513fabc67fdb80'
 ETTSC_SHA = '4bb4513765a49a9ae656334cc756a223d2ef3fa0f04641ccd887814d25b3ba8c'
 # Same locked sources with Rust's local Cargo source paths remapped. This
-# candidate is restricted to the pinned trial, never the shared runtime.
+# candidate is restricted to the pinned trial and the public duplex builds.
 TRIAL_ETTSC_SHA = '93936a6f31986337f9bb001bc3804d4c31d9d2f0d21c58d07313f81334ce49f8'
 DECODER_SHA = '0fef99d91061c62336d15b251b392d93a79122c3d78a4460539b03cec0f92983'
 # SHA-256 of install.sha256 from the full receipt + log build (both voice flags).
 # This covers the manager, compressed runtime, decoder and payload manifest.
 TRIAL_MANIFEST_SHA = '28a681e5f5fa4db25182c01f9f447b90b5f2e9ea37a80c3ccbafb92ff6a22b13'
+# Both sets were exercised on the target ABI. This digest covers every runtime
+# member except the separately pinned, independently rebuilt ettsc executable.
+# A different adapter, route, native library or profile needs new ABI evidence.
+# 单独固定预览版。旧版的实机记录不覆盖按需分流的新增代码。
+MODEL_ROUTES = {
+    'models-base': 'cb0860d0653953abaf4421d88d14ef096f62acb4c6a338d38bc351677b088766',
+    'models-voice': 'cdb92bae5f3f87cd252e60f60ab8edadf06de63463597dc1a4fed0fdfda65fdb',
+}
+PUBLIC_ROUTES = {
+    'duplex10': 'd4c9a2cfd63e94824758dcadef43a96d3fc2ff003b7c2300d844793ac8ea9d25',
+    'muse-v7': 'ad0f3219bb07a88b916dcf1e5a353dc78884de22e753f95a112d366a3bc03d7f',
+}
 COMPONENTS = ('client_supervisor', 'native_asr.so', 'native_asr_ctl')
 SOURCES = {
     'native_first_client.sh': 'device/native_first_client.sh',
@@ -98,6 +110,20 @@ def compact_inputs(path, ettsc, decoder):
     return manifest({'core.tar.xz': core, 'xzdec': decoder})
 
 
+def check_public(profile, core, shared, ettsc, decoder):
+    if profile in MODEL_ROUTES:
+        if sha(manifest(core)) != MODEL_ROUTES[profile]:
+            raise ValueError('preview runtime mismatch ' + profile + ' ' + sha(manifest(core)))
+    elif profile not in PUBLIC_ROUTES or sha(manifest(core)) != PUBLIC_ROUTES[profile]:
+        raise ValueError('not a previously verified LX06 route ABI')
+    if sha(ettsc) != TRIAL_ETTSC_SHA or sha(decoder) != DECODER_SHA:
+        raise ValueError('public executable mismatch')
+    if read(shared / 'core.tar.xz') != archive({'ettsc': ettsc}):
+        raise ValueError('public shared runtime must contain only the pinned ettsc')
+    if read(shared / 'xzdec') != decoder:
+        raise ValueError('public shared decoder mismatch')
+
+
 def route_profile(backend, search, followup, cues):
     if search not in ('off', 'auto') or (search == 'auto' and backend != 'deepseek'):
         raise ValueError('--web-search auto requires --backend deepseek')
@@ -129,7 +155,11 @@ def build(args):
     if args.output.exists() or args.output.is_symlink():
         raise ValueError('output directory already exists')
     reproduce = getattr(args, 'reproduce_trial', False)
-    if reproduce:
+    public = getattr(args, 'public_route', None)
+    if public is not None:
+        if reproduce or args.abi_receipt or args.abi_log or not args.shared_runtime:
+            raise ValueError('public builds require a separate minimal shared runtime only')
+    elif reproduce:
         if args.abi_receipt or args.abi_log or args.shared_runtime:
             raise ValueError('trial reproduction cannot take private evidence or a shared runtime')
         args.native_followup = args.voice_cues = True
@@ -142,7 +172,7 @@ def build(args):
             raise ValueError('verified LX06 JSON ABI proof required')
     ettsc = read(args.ettsc)
     trial_binary = sha(ettsc) == TRIAL_ETTSC_SHA
-    if (trial_binary and args.shared_runtime) or (not trial_binary and sha(ettsc) != ETTSC_SHA):
+    if public is None and ((trial_binary and args.shared_runtime) or (not trial_binary and sha(ettsc) != ETTSC_SHA)):
         raise ValueError(f'verified input digest differs: {args.ettsc}')
     decoder = verified(args.decoder, DECODER_SHA)
     binaries = {name: read(args.components / name) for name in COMPONENTS}
@@ -151,7 +181,6 @@ def build(args):
 
     core = {name: read(ROOT / source) for name, source in SOURCES.items()}
     core.update(binaries)
-    core['ettsc'] = ettsc
     core['full.env'] = route_profile(args.backend, args.web_search, args.native_followup, args.voice_cues)
     core['capabilities.json'] = (json.dumps({
         'format': 1, 'mode': 'route-only', 'verified': {'json_abi': True},
@@ -159,6 +188,9 @@ def build(args):
         'backend': args.backend, 'web_search': args.web_search,
         'native_library_sha256': sha(core['native_asr.so']),
     }) + '\n').encode()
+    if public is not None:
+        check_public(public, core, args.shared_runtime, ettsc, decoder)
+    core['ettsc'] = ettsc
     core['manifest.sha256'] = manifest(core)
 
     if args.shared_runtime:
@@ -173,14 +205,16 @@ def build(args):
     template = read(ROOT / 'device/lx06_full/manager.sh')
     if template.count(b'\nKEY_NAME=api_key\n') != 1:
         raise ValueError('missing key selection in manager')
-    if args.backend != 'deepseek':
+    if public in MODEL_ROUTES:
+        template = template.replace(b'\nKEY_NAME=api_key\n', b'\nKEY_NAME=models\n')
+    elif args.backend != 'deepseek':
         template = template.replace(b'\nKEY_NAME=api_key\n', f'\nKEY_NAME=api_key.{args.backend}\n'.encode())
     if template.count(b'@PAYLOAD_SHA@') != 1 or template.count(b'\nPACKAGE=$DATA\n') != 1:
         raise ValueError('manager template is invalid')
     template = template.replace(b'@PAYLOAD_SHA@', sha(package['payload.sha256']).encode())
     package['manager.sh'] = template.replace(b'\nPACKAGE=$DATA\n', b'\nPACKAGE=' + package_path + b'\n')
     package['install.sha256'] = manifest(package)
-    if (reproduce or trial_binary) and sha(package['install.sha256']) != TRIAL_MANIFEST_SHA:
+    if public is None and (reproduce or trial_binary) and sha(package['install.sha256']) != TRIAL_MANIFEST_SHA:
         raise ValueError('trial differs from the verified package; check source and toolchain versions')
     args.output.mkdir(mode=0o700)
     for name, data in package.items():
@@ -195,6 +229,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--components', type=Path, required=True)
+    parser.add_argument('--public-route', choices=tuple(PUBLIC_ROUTES) + tuple(MODEL_ROUTES))
     parser.add_argument('--abi-receipt', type=Path)
     parser.add_argument('--abi-log', type=Path)
     parser.add_argument('--reproduce-trial', action='store_true',

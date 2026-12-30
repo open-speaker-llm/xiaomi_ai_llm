@@ -39,9 +39,13 @@ sh tools/lx06-route/build_trial.sh "$HOME/Downloads/xz-5.8.4.tar.gz" dist/lx06-b
 成功时输出 `lx06-1.94.14-trial.zip` 的 SHA-256。ZIP 位于 `dist/lx06-build/`。在一个新的目录解压，运行 `bash lx06-trial/install.sh verify`。这一步仅验证安装文件，不会连接音箱。真机试用请看[安装说明](trial/README.md)。
 
 - [构建脚本](build_trial.sh)从项目源码编译三个分流组件。[只读比对脚本](lx06-compare.sh)中的八项基准生成包内的 `stock.sha256`。首次安装时由 SSH 标准输入传送该清单，避免超出音箱的命令长度限制。语音合成程序在 `device/ettsc` 下以 `aarch64-unknown-linux-musl` 为目标构建。[试用包的构建命令](trial/README.md#对应源码)把 Rust 诊断路径统一为 `/build/lx06-public/.cargo`，避免记录个人目录。解码器由[固定版本的 XZ 源码](build_xz_decoder.sh)构建为静态 ARM 程序。
-- `--reproduce-trial` 只允许复现同一份带原厂续听、提示音的临时包。它保留两个程序的固定摘要检查，并在输出前核对完整安装清单的 SHA-256。原始记录通过下节的维护者流程验证。开发者无需生成同名日志，也不会获得新的设备验证结论。重编译的语音合成程序仅用于此试用包。[真机验收记录](../../docs/testing/2026-12-15-lx06-trial.md)
+- `--reproduce-trial` 只允许复现同一份带原厂续听、提示音的临时包。它保留两个程序的固定摘要检查，并在输出前核对完整安装清单的 SHA-256。原始记录通过下节的维护者流程验证。开发者无需生成同名日志，也不会获得新的设备验证结论。公开持久版也会独立校验这个语音合成程序。[真机验收记录](../../docs/testing/2026-12-15-lx06-trial.md)
 - 如果编译器、依赖、源码或压缩结果不同，完整清单可能不匹配。请核对工具版本和源码，勿直接替换摘要。带修改的版本需要重新构建和验证。
 - [打包工具](bundle_trial.py)只将五个安装文件放进 `trial.tar`。ZIP 还包含安装助手、使用说明、对应的 ettsc 源码、许可证、补丁和 XZ 源码包。源码清单在 [ettsc-sources.sha256](trial/ettsc-sources.sha256)。发布前在干净电脑上重新解压，按用户说明在匹配音箱上完成报时、问答、停止、清理，核对发行包不含私有配置或设备日志。
+
+### 复现 LX06 公开持久版
+
+豆包 duplex10 和 Muse 第七版使用[同一个构建与开机流程](../../device/doubao/PUBLIC.md)。[共享运行文件构建脚本](build_public_runtime.sh)只从源码生成 `ettsc`、`shared/core.tar.xz` 和 `shared/xzdec`，并输出清单。`--public-route` 仅核对已验证版本的完整分流组件摘要，不接受自定义程序、其他共享包或混入的验证记录。不能用它为新固件出具实机验证结论。
 
 ### 维护者构建新版本
 

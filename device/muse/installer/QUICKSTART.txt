@@ -1,0 +1,50 @@
+LX06 安装 Muse  |  持久安装版 V8 修订 4  |  预览版，尚未实机验证
+
+还不能登录音箱？先看 HELP.md 的“首次登录”，安装包不能开启 SSH。
+已装旧版请保留原版维护包，不要覆盖。新装需先备份并有开机启动入口。
+适用 LX06，固件 1.94.14，板号 3，boot0，只读根分区。
+
+1. 电脑上运行自动预检
+核对并解压 lx06-multimodel-persistent-v8-preview.zip，在解压目录打开终端。
+把 lx06-test 换成音箱 IP 或 SSH 别名，首次先核对主机指纹。
+第一行返回 0 后再执行第二行。
+
+  ssh root@lx06-test 'id -u'
+  ssh -T -o StrictHostKeyChecking=yes root@lx06-test 'sh -s' < lx06-memory-check.sh
+
+2. 电脑上传文件并登录音箱
+预检优先选 /tmp。仅当建议上传到 /tmp/lx06-setup/ 时执行以下命令，其他情况看 HELP.md 的“预检结果”。
+
+  ssh root@lx06-test 'mkdir -m 700 /tmp/lx06-setup'
+  scp -O lx06-multimodel-persistent-v8.run root@lx06-test:/tmp/lx06-setup/
+  ssh root@lx06-test
+
+3. 音箱上启动安装助手
+核对摘要与电脑上 SHA256SUMS 中同名文件一致后，再执行最后一行。
+
+  cd /tmp/lx06-setup
+  chmod 600 lx06-multimodel-persistent-v8.run
+  sha256sum lx06-multimodel-persistent-v8.run
+  sh ./lx06-multimodel-persistent-v8.run
+
+4. 选择服务
+主菜单选 2，进入服务列表后输入 6 只装 Muse，或输入 56 同时装豆包和 Muse。
+确认 BASE 后按提示操作，只装 Muse 无需输入其他模型的密钥。
+输入 START，等到 READY 提示时按回车退出。
+设置开机后执行 sh /data/lx06-voice/boot.sh，照 HELP.md 的“开机与续装”验证。
+/tmp 断电后会清空，续装时在电脑原解压目录重新预检，按提示重传同批安装包并核对摘要。
+选 1 确认基础服务已就绪，再运行助手选 2，输入 READY 继续。
+
+5. 绑定 Muse
+用手机同一账号打开 https://gadgets.muse.ai/settings/sdk-tokens 创建专用令牌。
+音箱终端确认 SDK 后粘贴一次令牌。
+手机 Muse 在“设置 → 设备 → 开发者模式”开启“允许社区设备”。
+网关已关闭时输入 PAIR，运行时仅在允许短暂停用门锁远控和自动化时输入 PAUSE。
+看到 PAIR_WINDOW 后，在 Muse 设备页点“＋”，只选同名同尾号设备，网络选 Use current connection。
+确认 PAIR_SAVED 且网关恢复原状，关闭“允许社区设备”，在音箱终端输入 INSTALL。
+
+6. 开始对话
+看到 VOICE_STANDBY_READY 后，告知在场人员通话会上传声音，说“小爱同学，打开 Muse”。
+听完问候或双音再提问，异常时按静音键。
+
+其他模型、修改密钥、配对异常和可选邮件唤醒见 HELP.md。

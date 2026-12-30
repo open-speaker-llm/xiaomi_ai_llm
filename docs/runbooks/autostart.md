@@ -32,12 +32,14 @@
 
 | 机型 | 启动入口 | 重启后先看 |
 |---|---|---|
-| [LX06](#lx06-自启动) | 原有维护入口调用紧凑包的 `manager.sh boot` | `FULL_READY` |
+| [LX06](#lx06-自启动) | 按安装版本选用一条启动命令 | `FULL_READY` |
 | [S12A](#s12a) | 当前系统的 `rc.local` 调用共享的 `/data/init.sh` | [自启动日志、HOOK 和 IDLE](#4-单独验证整机启动) |
 
 **只操作对应机型。** 若只想结束 LX06 试用，直接[停止临时包](operations.md#lx06-停止)。
 
 ## LX06 自启动
+
+**[公开持久版](../../device/doubao/PUBLIC.md#设置唯一的开机入口)** 只配置 `sh /data/lx06-voice/boot.sh`。豆包和 Muse 共用这个入口。启用 Muse 后请按[安装说明](../../device/muse/INSTALL.md)查询状态。下文是原紧凑包的维护方式，两套启动命令不能同时配置。
 
 需要已通过语音验收的 LX06、已验证的共享运行时和设备原有的开机维护入口。共享运行时的 `core.tar.xz`、`xzdec` 保留在设备 `/data/lx06-full/`，API 密钥也在该目录。按[构建说明](../../tools/lx06-route/README.md#构建)生成紧凑包。
 

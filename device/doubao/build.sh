@@ -10,14 +10,15 @@ export CARGO_TARGET_DIR="$PWD/target"
 export ZIG_GLOBAL_CACHE_DIR="$PWD/target/zig" ZIG_LOCAL_CACHE_DIR="$PWD/target/zig-local"
 export CARGO_ZIGBUILD_CACHE_DIR="$PWD/target/zigbuild" XDG_CACHE_HOME="$PWD/target/cache"
 export RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/build/doubao/.cargo --remap-path-prefix=$root=/build/doubao"
-unset LX06_ADAPTER_SHA LX06_CTL_SHA LX06_PAYLOAD_SHA LX06_LED_SHA
+unset LX06_DUPLEX10_LEGACY LX06_ADAPTER_SHA LX06_CTL_SHA LX06_PAYLOAD_SHA LX06_LED_SHA
 mkdir -p target
 package=ram-package
 out=
 check_only=0
 stable_manifest=
+public_route=
 usage() {
-    echo 'build.sh [--check | VERIFIED_INPUTS NEW_OUTPUT [--voice-route | --stable]]' >&2
+    echo 'build.sh [--check | VERIFIED_INPUTS NEW_OUTPUT [--voice-route | --stable | --public | --public-muse | --models | --models-voice]]' >&2
     exit 2
 }
 case "$#" in
@@ -26,11 +27,21 @@ case "$#" in
     3) package=persistent
        case "$3" in
            --voice-route) ;;
+           --public) public_route=duplex10; stable_manifest="$PWD/releases/duplex10-public.sha256" ;;
+           --models) public_route=models-base ;;
+           --models-voice) public_route=models-voice ;;
+           --public-muse) public_route=muse-v7 ;;
            --stable) stable_manifest="$PWD/releases/duplex10.sha256" ;;
            *) usage ;;
        esac ;;
     *) usage ;;
 esac
+
+# Preserve both archived maintenance builds. Public packages and --check
+# exercise the audio-first entry and independent indicator.
+if [ "$package" = persistent ] && [ -z "$public_route" ] && [ "$check_only" = 0 ]; then
+    export LX06_DUPLEX10_LEGACY=1
+fi
 
 # Keep the route ABI fixed even in a source-only restore without Git history.
 export_route() {
@@ -107,21 +118,34 @@ if [ "$#" -gt 0 ]; then
         cc -Wall -Wextra -Werror -DNATIVE_LX06_ROUTE_EVENTS=1 -DCONTROL_DIR='"."' "$stage/device/native_asr/native_asr_ctl.c" -o "$testdir/route-ctl"
         python3 route/test_route.py "$stage" "$testdir/route-ctl"
         python3 route/test_led.py "$stage"
+        python3 route/test_thinking.py "$stage"
     fi
     if [ "$check_only" = 1 ]; then
         echo LX06_DOUBAO_CHECK_OK
         exit 0
     fi
+    case "$public_route" in
+        models-base|models-voice)
+            python3 route/models.py "$stage" "$public_route"
+            sh -n "$stage/device/native_first_client.sh"
+            sh -n "$stage/device/lib/lx06_full_profile.sh"
+            python3 route/test_models.py "$stage" "$public_route" ;;
+    esac
     sh "$stage/tools/lx06-route/build_components.sh" "$stage/components"
     set --
-    if [ "$package" = persistent ]; then
-        set -- --web-search auto --shared-runtime "$inputs/package-v27"
+    if [ -n "$public_route" ]; then
+        set -- --web-search auto --public-route "$public_route" --shared-runtime "$inputs/shared" \
+            --ettsc "$inputs/ettsc" --decoder "$inputs/shared/xzdec"
+    else
+        if [ "$package" = persistent ]; then
+            set -- --web-search auto --shared-runtime "$inputs/package-v27"
+        fi
+        set -- "$@" --abi-receipt "$inputs/diagnostics-v1/verified-result.json" \
+            --abi-log "$inputs/diagnostics-v1/target-probe.log" \
+            --ettsc "$inputs/ettsc-aarch64-v1/ettsc" --decoder "$inputs/decoder-minimal-v2/xzdec"
     fi
     python3 "$stage/tools/lx06-route/build_package.py" "$out/$package" "$@" \
-        --components "$stage/components" --native-followup --voice-cues \
-        --abi-receipt "$inputs/diagnostics-v1/verified-result.json" \
-        --abi-log "$inputs/diagnostics-v1/target-probe.log" \
-        --ettsc "$inputs/ettsc-aarch64-v1/ettsc" --decoder "$inputs/decoder-minimal-v2/xzdec"
+        --components "$stage/components" --native-followup --voice-cues
     LX06_ADAPTER_SHA=$(shasum -a 256 "$stage/components/native_asr.so" | cut -d ' ' -f1)
     LX06_CTL_SHA=$(shasum -a 256 "$stage/components/native_asr_ctl" | cut -d ' ' -f1)
     LX06_PAYLOAD_SHA=$(shasum -a 256 "$out/$package/payload.sha256" | cut -d ' ' -f1)
