@@ -6,7 +6,7 @@
 
 以下步骤适用于已备份、有开机启动入口的 LX06（固件 `1.94.14`、板号 `3`、`boot0`、只读根分区）。
 
-## 1　电脑上检查空间
+## 1　电脑上运行自动预检
 
 1. [核对并解压](HELP.md#检查安装包) `lx06-multimodel-persistent-v8-preview.zip`，在解压目录打开终端。
 2. 把 `lx06-test` 换成音箱 IP 或 [SSH 别名](HELP.md#设置-ssh-别名)，首次连接先核对主机指纹。
@@ -14,16 +14,16 @@
 
 ```sh
 ssh root@lx06-test 'id -u'
-ssh -T -o StrictHostKeyChecking=yes root@lx06-test 'sh -s -- single' < lx06-memory-check.sh
+ssh -T -o StrictHostKeyChecking=yes root@lx06-test 'sh -s' < lx06-memory-check.sh
 ```
 
 ## 2　电脑上传文件并登录音箱
 
-只在建议上传到 `/data/lx06-setup/` 时逐行执行，否则看[空间不足](HELP.md#空间不足)。
+预检优先选 `/tmp`。仅当建议上传到 `/tmp/lx06-setup/` 时执行以下命令，其他情况看[预检结果](HELP.md#预检结果)。
 
 ```sh
-ssh root@lx06-test 'mkdir -m 700 /data/lx06-setup'
-scp -O lx06-multimodel-persistent-v8.run root@lx06-test:/data/lx06-setup/
+ssh root@lx06-test 'mkdir -m 700 /tmp/lx06-setup'
+scp -O lx06-multimodel-persistent-v8.run root@lx06-test:/tmp/lx06-setup/
 ssh root@lx06-test
 ```
 
@@ -32,7 +32,7 @@ ssh root@lx06-test
 确认摘要与电脑上 `SHA256SUMS` 中同名文件一致后，再执行最后一行。
 
 ```sh
-cd /data/lx06-setup
+cd /tmp/lx06-setup
 chmod 600 lx06-multimodel-persistent-v8.run
 sha256sum lx06-multimodel-persistent-v8.run
 sh ./lx06-multimodel-persistent-v8.run
@@ -44,7 +44,8 @@ sh ./lx06-multimodel-persistent-v8.run
 2. 确认 `BASE` 后按提示操作，只装 Muse 会跳过其他模型的 API Key。
 3. 输入 `START`，等到 `READY` 提示时按回车退出。
 4. 设置开机后执行 `sh /data/lx06-voice/boot.sh`，按[开机与续装](HELP.md#开机与续装)验证。
-5. 再运行安装助手，选 `2`，输入 `READY` 继续。
+5. `/tmp` 断电后会清空，续装时在电脑原解压目录重新预检，按提示重传同批安装包并核对摘要。
+6. 选 `1` 确认基础服务已就绪，再运行助手选 `2`，输入 `READY` 继续。
 
 ## 5　用手机绑定 Muse
 
