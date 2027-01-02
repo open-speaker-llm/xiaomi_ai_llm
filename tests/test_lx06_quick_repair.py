@@ -176,10 +176,8 @@ echo PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART
         self.assertEqual(self.call("recover"), "ROLLED_BACK")
         self.assertIn("STAGED BOUND READY 156", self.call("inspect"))
 
-    def test_rc_and_dual_backup(self):
+    def backup_fixture(self):
         etc = self.root / "rc.local"
-        hook = etc.read_bytes()
-        stock = b"# synthetic stock\nexit 0\n"
         sp = object.__new__(quick.Speaker)
         sp.guard = (self.root / "guard.sh").read_text()
 
@@ -198,6 +196,12 @@ echo PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART
             )
 
         sp.run = run
+        return sp, etc
+
+    def test_rc_and_dual_backup(self):
+        sp, etc = self.backup_fixture()
+        hook = etc.read_bytes()
+        stock = b"# synthetic stock\nexit 0\n"
         with (
             patch.object(Path, "home", return_value=self.root),
             patch.object(quick, "RC_SHA", quick.sha(stock)),
@@ -226,6 +230,35 @@ echo PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART
             etc.write_bytes(b"echo " + hook)
             with self.assertRaisesRegex(quick.Error, "启动文件"):
                 sp.backup()
+
+    def test_multiline_rc_backup_keeps_the_whole_file(self):
+        # 实测版在原文件上增加 22 行。用无功能的替身检查两端备份的字节范围。
+        speaker, source = self.backup_fixture()
+        stock = b"# start\n\n# end\nexit 0\n"
+        addition = b"".join(f": # fixture {n}\n".encode() for n in range(22))
+        maintained = stock.replace(b"# end", addition + b"# end")
+        self.assertEqual(len(maintained.splitlines()), 26)
+        historical = "c1635bd9481eed26e71dfe69f8c1c26421af59d4bf7e392151f586de79b63e78"
+        self.assertIn(historical, speaker.guard)
+        speaker.guard = speaker.guard.replace(historical, quick.sha(maintained))
+        with (
+            patch.object(Path, "home", return_value=self.root),
+            patch.object(quick, "RC_SHA", quick.sha(stock)),
+            redirect_stdout(io.StringIO()),
+        ):
+            source.write_bytes(stock)
+            speaker.backup()
+            source.write_bytes(maintained)
+            speaker.backup()
+            source.write_bytes(maintained.replace(b"fixture 11", b"fixture 99"))
+            with self.assertRaisesRegex(quick.Error, "启动文件"):
+                speaker.backup()
+        local = self.root / "LX06-private"
+        remote = self.sim.data / "lx06-stock"
+        self.assertEqual((local / "rc.local.original").read_bytes(), stock)
+        self.assertEqual((remote / "rc.local").read_bytes(), stock)
+        for folder in (local, remote):
+            self.assertEqual((folder / "rc.local.maintenance").read_bytes(), maintained)
 
     def test_busy_and_space(self):
         self.sim.seed("1")
