@@ -2,7 +2,7 @@
 
 [简体中文](faq.md) · [Project README](../README_en.md)
 
-[Models](#models) · [SSH](#hardware) · [LX06 trial](#lx06-trial) · [Doubao](#doubao) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Alternatives](#compare) · [Cost](#cost) · [Risks and license](#license)
+[Models](#models) · [SSH](#hardware) · [LX06 installer preview](#lx06-quick) · [LX06 trial](#lx06-trial) · [Doubao](#doubao) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Project traits](#compare) · [Cost](#cost) · [Risks and license](#license)
 
 [Watch a demo](../README_en.md#video-series) · Troubleshooting in Chinese for [S12A](runbooks/troubleshooting.md#s12a) and [LX06](runbooks/troubleshooting.md#lx06-排障)
 
@@ -13,6 +13,7 @@
 | Tested speaker | Firmware |
 |---|---|
 | Original Xiaomi AI Speaker (S12A, MDZ-25-DA) | `boot0` `1.54.8`, `boot1` `1.76.54` |
+| S12 (community-tested, hardware id S12) | `boot1` `1.74.18` (blackboard); see [differences vs S12A](reference/s12-model-comparison.md) |
 | XiaoAI Speaker Pro (LX06) | `boot0` `1.94.14`, board `3` |
 
 Check the model and firmware before choosing the installation path. [Hardware and preparation](reference/hardware.md) · [On-device results](status.md)
@@ -23,7 +24,17 @@ Check the model and firmware before choosing the installation path. [Hardware an
 
 S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. [S12A bring-up](getting-started/bringup.md)
 
-The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening the case to reach the internal Micro-USB port. The trial does not enable SSH or flash firmware.
+The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening the case to reach the internal Micro-USB port. The written guide describes what your own helper scripts must do. The project does not supply ready-to-run first-access tools, images, firmware or keys. The trial does not enable SSH or flash firmware.
+
+<a id="lx06-quick"></a>
+
+## Can I select DeepSeek, Doubao and Muse on Windows or Mac?
+
+The [LX06 installer preview](getting-started/lx06-quick.md) supports individual services and combinations. With authorized SSH and a supported startup script, run one checksum command and one installation command. Muse also requires approval on your phone. You can remove one service and keep the others.
+
+After an interruption, run `quick.py status`. Resume a partial installation or follow the prompt to run `quick.py recover`. Recovery reverses an unfinished removal or clears files left after a completed removal. Restart an idle speaker if the installer reports leftover temporary files. A saved Muse pairing still needs phone approval. Check the phone before pairing again.
+
+The preview is unpublished. First SSH access and independent recovery on stock speakers remain unavailable. There is no verified command count from factory settings to the first answer. Windows can [check the USB driver and verify local backups](getting-started/lx06-usb.md). Restoring the partition requires a compatible Mac and separate tools. Use `quick.py status` for startup errors. See the [device checklist](testing/lx06-quick-validation.md) for cold starts and restoration.
 
 <a id="lx06-trial"></a>
 
@@ -139,11 +150,9 @@ Saying “小爱同学” again during follow-up hands the turn back to XiaoAI. 
 
 <a id="compare"></a>
 
-## How is this different from mi-gpt and open-xiaoai?
+## What makes this project different?
 
-The client keeps Xiaomi’s wake word, recognition and home controls. Direct mode calls the model and speech services from the speaker. There is no extra relay to run at home. Installation requires SSH and matching firmware. The LX06 trial includes its speech client and decoder.
-
-The [XiaoGPT](https://github.com/yihong0618/xiaogpt) and [MiGPT](https://github.com/idootop/mi-gpt) guides start with a Xiaomi account. They use Python and Node.js respectively, and both offer Docker. [Open-XiaoAI](https://github.com/idootop/open-xiaoai) pairs an on-speaker client with a server for custom voice interactions such as wake words. [Comparison and sources in Chinese](concepts/comparison.md#四个项目怎么选) · [Check hardware](reference/hardware.md)
+The client runs on the speaker: no relay PC or Docker. Xiaomi’s wake word, recognition and home controls stay. Direct mode calls the model and speech services from the speaker. Installation requires SSH and matching firmware. The LX06 DeepSeek trial includes its speech client and decoder; Doubao realtime voice needs a matching persistent runtime. [Check hardware](reference/hardware.md) · [Acknowledgements](../README_en.md#acknowledgements)
 
 <a id="cost"></a>
 

@@ -39,6 +39,19 @@
 
 ## LX06 自启动
 
+使用[快装预览](../getting-started/lx06-quick.md)时，安装器只在已核对的维护脚本中增加语音入口。不要再手动添加启动命令。用 `python3 quick.py status` 检查状态。卸载全部后会还原原有维护脚本。
+
+预览 2 和 3 在后台观察语音就绪标记约 3 分钟，不限制问答时间。异常时保留最近的 `/data/lx06-quick/boot-voice.log` 和 `/data/lx06-quick/boot-maintenance.log`。每个文件只写一行固定版本、设备时间戳和错误码。正常启动不会清除历史错误。预览 1 可用 `python3 quick.py enable-log` 启用，需确认“启用日志”。Windows 将 `python3` 换成 `py -3`。
+
+| 错误码 | 先做什么 |
+|---|---|
+| `BOOT_MISSING`、`BOOT_MISMATCH`、`INVALID_SELECTION` | 停止重装，核对同批次文件和服务选择。 |
+| `VOICE_EXIT`、`NOT_READY` | 保持供电，检查原厂报时和可用空间，再查当前状态。 |
+| `MUTED` | 检查现场环境，解除静音后重新查询。 |
+| `MAINTENANCE_EXIT` | 维护脚本曾异常返回。检查原有维护通道和备份，不要重写分区。 |
+
+若开机时维护脚本根本没有运行、脚本自行接管退出处理、数据卷不可写或突然断电，日志可能缺失。日志不能证明 SSH 可登录、手机授权有效或音箱能回答。
+
 **[公开持久版](../../device/doubao/PUBLIC.md#设置唯一的开机入口)** 只配置 `sh /data/lx06-voice/boot.sh`。豆包和 Muse 共用这个入口。启用 Muse 后请按[安装说明](../../device/muse/INSTALL.md)查询状态。下文是原紧凑包的维护方式，两套启动命令不能同时配置。
 
 需要已通过语音验收的 LX06、已验证的共享运行时和设备原有的开机维护入口。共享运行时的 `core.tar.xz`、`xzdec` 保留在设备 `/data/lx06-full/`，API 密钥也在该目录。按[构建说明](../../tools/lx06-route/README.md#构建)生成紧凑包。

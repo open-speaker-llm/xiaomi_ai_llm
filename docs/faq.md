@@ -2,7 +2,7 @@
 
 [English](faq_en.md) · [项目首页](../README.md)
 
-[机型](#models) · [拆机与 SSH](#hardware) · [LX06 试用包](#lx06-trial) · [豆包](#doubao) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [接入路线](#compare) · [费用](#cost) · [风险与许可](#license)
+[机型](#models) · [拆机与 SSH](#hardware) · [LX06 快装预览](#lx06-quick) · [LX06 试用包](#lx06-trial) · [豆包](#doubao) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [项目特点](#compare) · [费用](#cost) · [风险与许可](#license)
 
 [观看实机视频](../README.md#视频系列) · [S12A 排障](runbooks/troubleshooting.md#s12a) · [LX06 排障](runbooks/troubleshooting.md#lx06-排障)
 
@@ -13,6 +13,7 @@
 | 实测设备 | 固件 |
 |---|---|
 | 初代小米 AI 音箱（S12A，产品型号 MDZ-25-DA） | `boot0` `1.54.8`、`boot1` `1.76.54` |
+| S12（社区实测，系统代号 S12） | `boot1` `1.74.18`（黑板）；边界见[与 S12A 的差异](reference/s12-model-comparison.md) |
 | 小爱音箱 Pro（LX06） | `boot0` `1.94.14`、板号 `3` |
 
 核对产品型号、系统代号和固件后，再按对应步骤接入。[设备与准备](reference/hardware.md) · [真机验证](status.md)
@@ -23,7 +24,17 @@
 
 S12A 主板有现成的 JST 串口插座。首次建立 SSH 时，按接线图使用 USB-TTL 和 SH1.0 转 2.54 mm 杜邦 3P 线，串口参数为 115200 8N1。按实际启动分区使用对应的 SSH 手册。涉及写入时，先确认备份和恢复入口。[S12A 从零接入](getting-started/bringup.md)
 
-LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。试用包不会开通 SSH 或刷写固件。
+LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。文字教程说明自写辅助脚本的要求。项目不分发首次接入的成品工具、镜像、固件或密钥。试用包不会开通 SSH 或刷写固件。
+
+<a id="lx06-quick"></a>
+
+## LX06 能在 Windows 或 Mac 上选装 DeepSeek、豆包和 Muse 吗？
+
+[快装预览](getting-started/lx06-quick.md)支持单选和组合。已有公钥 SSH 和指定开机入口时，电脑执行一条校验命令和一条安装命令。Muse 还需手机确认。卸载可保留其他服务。
+
+快装中断时先用 `quick.py status` 查状态。基础包未放完时可以续装。卸载中断时按提示运行 `quick.py recover`，撤销未完成的卸载或清理已完成的卸载。若提示临时目录残留，请等音箱空闲后重启。Muse 已保存绑定但未确认手机授权时，先核对手机，按[重配说明](getting-started/lx06-quick.md)处理。不要手动删文件。
+
+预览包尚未发布。原厂首次 SSH 和独立救援仍未打通，无法给出从原厂到首答的命令总数。Windows 可[检查 USB 驱动并离线核对备份](getting-started/lx06-usb.md)。分区还原需另备受支持的 Mac 和工具。开机后用 `quick.py status` 查看[历史启动错误](runbooks/autostart.md)。断电和还原见[实机清单](testing/lx06-quick-validation.md)。
 
 <a id="lx06-trial"></a>
 
@@ -137,11 +148,9 @@ S12A 示例配置默认关闭口头结束语，LX06 的 DeepSeek 分流包开启
 
 <a id="compare"></a>
 
-## 和 mi-gpt、open-xiaoai 有什么不同？
+## 这个项目有什么特点？
 
-本项目保留原厂唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务，家里无需额外的常驻主机。安装需要 SSH 和匹配固件。LX06 的试用包包含所需的语音合成程序和解码器。
-
-[XiaoGPT](https://github.com/yihong0618/xiaogpt) 和 [MiGPT](https://github.com/idootop/mi-gpt) 的入门方式都从小米账号开始，分别用 Python 或 Node.js 运行，也都提供 Docker 方案。[Open-XiaoAI](https://github.com/idootop/open-xiaoai) 使用音箱客户端配合服务端，适合定制唤醒词和语音交互。[四个项目怎么选](concepts/comparison.md#四个项目怎么选) · [检查机型](reference/hardware.md)
+本项目把客户端直接跑在音箱上：免中转电脑或 Docker，保留小爱原生唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务。安装需要 SSH 和匹配固件。LX06 的 DeepSeek 试用包包含所需的语音合成程序和解码器；豆包实时语音另需匹配的持久版运行环境。[检查机型](reference/hardware.md) · [相关参考项目致谢](../README.md#相关项目)
 
 <a id="cost"></a>
 

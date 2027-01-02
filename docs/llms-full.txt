@@ -9,7 +9,7 @@ The two FAQ sources follow. Relative links use the original Markdown file as the
 
 [English](faq_en.md) · [项目首页](../README.md)
 
-[机型](#models) · [拆机与 SSH](#hardware) · [LX06 试用包](#lx06-trial) · [豆包](#doubao) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [接入路线](#compare) · [费用](#cost) · [风险与许可](#license)
+[机型](#models) · [拆机与 SSH](#hardware) · [LX06 快装预览](#lx06-quick) · [LX06 试用包](#lx06-trial) · [豆包](#doubao) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [项目特点](#compare) · [费用](#cost) · [风险与许可](#license)
 
 [观看实机视频](../README.md#视频系列) · [S12A 排障](runbooks/troubleshooting.md#s12a) · [LX06 排障](runbooks/troubleshooting.md#lx06-排障)
 
@@ -20,6 +20,7 @@ The two FAQ sources follow. Relative links use the original Markdown file as the
 | 实测设备 | 固件 |
 |---|---|
 | 初代小米 AI 音箱（S12A，产品型号 MDZ-25-DA） | `boot0` `1.54.8`、`boot1` `1.76.54` |
+| S12（社区实测，系统代号 S12） | `boot1` `1.74.18`（黑板）；边界见[与 S12A 的差异](reference/s12-model-comparison.md) |
 | 小爱音箱 Pro（LX06） | `boot0` `1.94.14`、板号 `3` |
 
 核对产品型号、系统代号和固件后，再按对应步骤接入。[设备与准备](reference/hardware.md) · [真机验证](status.md)
@@ -30,7 +31,17 @@ The two FAQ sources follow. Relative links use the original Markdown file as the
 
 S12A 主板有现成的 JST 串口插座。首次建立 SSH 时，按接线图使用 USB-TTL 和 SH1.0 转 2.54 mm 杜邦 3P 线，串口参数为 115200 8N1。按实际启动分区使用对应的 SSH 手册。涉及写入时，先确认备份和恢复入口。[S12A 从零接入](getting-started/bringup.md)
 
-LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。试用包不会开通 SSH 或刷写固件。
+LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。文字教程说明自写辅助脚本的要求。项目不分发首次接入的成品工具、镜像、固件或密钥。试用包不会开通 SSH 或刷写固件。
+
+<a id="lx06-quick"></a>
+
+## LX06 能在 Windows 或 Mac 上选装 DeepSeek、豆包和 Muse 吗？
+
+[快装预览](getting-started/lx06-quick.md)支持单选和组合。已有公钥 SSH 和指定开机入口时，电脑执行一条校验命令和一条安装命令。Muse 还需手机确认。卸载可保留其他服务。
+
+快装中断时先用 `quick.py status` 查状态。基础包未放完时可以续装。卸载中断时按提示运行 `quick.py recover`，撤销未完成的卸载或清理已完成的卸载。若提示临时目录残留，请等音箱空闲后重启。Muse 已保存绑定但未确认手机授权时，先核对手机，按[重配说明](getting-started/lx06-quick.md)处理。不要手动删文件。
+
+预览包尚未发布。原厂首次 SSH 和独立救援仍未打通，无法给出从原厂到首答的命令总数。Windows 可[检查 USB 驱动并离线核对备份](getting-started/lx06-usb.md)。分区还原需另备受支持的 Mac 和工具。开机后用 `quick.py status` 查看[历史启动错误](runbooks/autostart.md)。断电和还原见[实机清单](testing/lx06-quick-validation.md)。
 
 <a id="lx06-trial"></a>
 
@@ -144,11 +155,9 @@ S12A 示例配置默认关闭口头结束语，LX06 的 DeepSeek 分流包开启
 
 <a id="compare"></a>
 
-## 和 mi-gpt、open-xiaoai 有什么不同？
+## 这个项目有什么特点？
 
-本项目保留原厂唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务，家里无需额外的常驻主机。安装需要 SSH 和匹配固件。LX06 的试用包包含所需的语音合成程序和解码器。
-
-[XiaoGPT](https://github.com/yihong0618/xiaogpt) 和 [MiGPT](https://github.com/idootop/mi-gpt) 的入门方式都从小米账号开始，分别用 Python 或 Node.js 运行，也都提供 Docker 方案。[Open-XiaoAI](https://github.com/idootop/open-xiaoai) 使用音箱客户端配合服务端，适合定制唤醒词和语音交互。[四个项目怎么选](concepts/comparison.md#四个项目怎么选) · [检查机型](reference/hardware.md)
+本项目把客户端直接跑在音箱上：免中转电脑或 Docker，保留小爱原生唤醒、识别和家控。直连配置下，音箱直接访问模型和语音服务。安装需要 SSH 和匹配固件。LX06 的 DeepSeek 试用包包含所需的语音合成程序和解码器；豆包实时语音另需匹配的持久版运行环境。[检查机型](reference/hardware.md) · [相关参考项目致谢](../README.md#相关项目)
 
 <a id="cost"></a>
 
@@ -172,7 +181,7 @@ S12A 示例配置默认关闭口头结束语，LX06 的 DeepSeek 分流包开启
 
 [简体中文](faq.md) · [Project README](../README_en.md)
 
-[Models](#models) · [SSH](#hardware) · [LX06 trial](#lx06-trial) · [Doubao](#doubao) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Alternatives](#compare) · [Cost](#cost) · [Risks and license](#license)
+[Models](#models) · [SSH](#hardware) · [LX06 installer preview](#lx06-quick) · [LX06 trial](#lx06-trial) · [Doubao](#doubao) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Project traits](#compare) · [Cost](#cost) · [Risks and license](#license)
 
 [Watch a demo](../README_en.md#video-series) · Troubleshooting in Chinese for [S12A](runbooks/troubleshooting.md#s12a) and [LX06](runbooks/troubleshooting.md#lx06-排障)
 
@@ -183,6 +192,7 @@ S12A 示例配置默认关闭口头结束语，LX06 的 DeepSeek 分流包开启
 | Tested speaker | Firmware |
 |---|---|
 | Original Xiaomi AI Speaker (S12A, MDZ-25-DA) | `boot0` `1.54.8`, `boot1` `1.76.54` |
+| S12 (community-tested, hardware id S12) | `boot1` `1.74.18` (blackboard); see [differences vs S12A](reference/s12-model-comparison.md) |
 | XiaoAI Speaker Pro (LX06) | `boot0` `1.94.14`, board `3` |
 
 Check the model and firmware before choosing the installation path. [Hardware and preparation](reference/hardware.md) · [On-device results](status.md)
@@ -193,7 +203,17 @@ Check the model and firmware before choosing the installation path. [Hardware an
 
 S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. [S12A bring-up](getting-started/bringup.md)
 
-The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening the case to reach the internal Micro-USB port. The trial does not enable SSH or flash firmware.
+The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening the case to reach the internal Micro-USB port. The written guide describes what your own helper scripts must do. The project does not supply ready-to-run first-access tools, images, firmware or keys. The trial does not enable SSH or flash firmware.
+
+<a id="lx06-quick"></a>
+
+## Can I select DeepSeek, Doubao and Muse on Windows or Mac?
+
+The [LX06 installer preview](getting-started/lx06-quick.md) supports individual services and combinations. With authorized SSH and a supported startup script, run one checksum command and one installation command. Muse also requires approval on your phone. You can remove one service and keep the others.
+
+After an interruption, run `quick.py status`. Resume a partial installation or follow the prompt to run `quick.py recover`. Recovery reverses an unfinished removal or clears files left after a completed removal. Restart an idle speaker if the installer reports leftover temporary files. A saved Muse pairing still needs phone approval. Check the phone before pairing again.
+
+The preview is unpublished. First SSH access and independent recovery on stock speakers remain unavailable. There is no verified command count from factory settings to the first answer. Windows can [check the USB driver and verify local backups](getting-started/lx06-usb.md). Restoring the partition requires a compatible Mac and separate tools. Use `quick.py status` for startup errors. See the [device checklist](testing/lx06-quick-validation.md) for cold starts and restoration.
 
 <a id="lx06-trial"></a>
 
@@ -309,11 +329,9 @@ Saying “小爱同学” again during follow-up hands the turn back to XiaoAI. 
 
 <a id="compare"></a>
 
-## How is this different from mi-gpt and open-xiaoai?
+## What makes this project different?
 
-The client keeps Xiaomi’s wake word, recognition and home controls. Direct mode calls the model and speech services from the speaker. There is no extra relay to run at home. Installation requires SSH and matching firmware. The LX06 trial includes its speech client and decoder.
-
-The [XiaoGPT](https://github.com/yihong0618/xiaogpt) and [MiGPT](https://github.com/idootop/mi-gpt) guides start with a Xiaomi account. They use Python and Node.js respectively, and both offer Docker. [Open-XiaoAI](https://github.com/idootop/open-xiaoai) pairs an on-speaker client with a server for custom voice interactions such as wake words. [Comparison and sources in Chinese](concepts/comparison.md#四个项目怎么选) · [Check hardware](reference/hardware.md)
+The client runs on the speaker: no relay PC or Docker. Xiaomi’s wake word, recognition and home controls stay. Direct mode calls the model and speech services from the speaker. Installation requires SSH and matching firmware. The LX06 DeepSeek trial includes its speech client and decoder; Doubao realtime voice needs a matching persistent runtime. [Check hardware](reference/hardware.md) · [Acknowledgements](../README_en.md#acknowledgements)
 
 <a id="cost"></a>
 

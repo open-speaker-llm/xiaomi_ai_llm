@@ -14,12 +14,16 @@
 
 **先听原厂报时，再验证模型回答，最后加追问和自启动。** 每次只改一项。下面两列分别对应不同的硬件，沿自己那一列向下读。
 
+**原厂 LX06** 先看[首次接入文字教程（草稿）](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/b2dc6f83eb03882f9cc7f7def5002b42a9d1acd8/docs/getting-started/lx06-first-access.md)。这条路线需要拆机。教程说明自行编写辅助脚本的要求，不附成品接入工具、镜像、固件或密钥。
+
+**已具备授权和维护入口的 LX06** 可直接看第 3 步。[快装预览 3](getting-started/lx06-quick.md)支持续装和卸载，尚未发布。
+
 | 阶段 | 初代小米 AI 音箱 · S12A | 小爱音箱 Pro · LX06 |
 |---|---|---|
-| 1　确认能否接入 | [MDZ-25-DA 和两套固件](reference/hardware.md#s12a) | [1.94.14、板号 3、boot0](reference/hardware.md#lx06) · [1.94.13 只读比对](getting-started/bringup.md#lx06-compare) |
+| 1　确认能否接入 | [MDZ-25-DA 和两套固件](reference/hardware.md#s12a) · [S12 差异](reference/s12-model-comparison.md) | [1.94.14、板号 3、boot0](reference/hardware.md#lx06) · [1.94.13 只读比对](getting-started/bringup.md#lx06-compare) |
 | 2　准备维护入口 | [串口、恢复与 SSH](getting-started/bringup.md#s12a) | [原厂机准备与首次 SSH 登录](getting-started/bringup.md#lx06) |
-| 3　第一次安装 | [上传四个文件，选语音合成方式](getting-started/quickstart.md#s12a-部署) | [免编译试用包与安装步骤](getting-started/quickstart.md#lx06-部署) |
-| 4　开口验证 | [原厂报时、天气和模型问答](getting-started/quickstart.md#5-按顺序完成三条验证) | [报时、西湖和两次追问](getting-started/quickstart.md#lx06-验收) |
+| 3　第一次安装 | [上传四个文件，选语音合成方式](getting-started/quickstart.md#s12a-部署) | [三模型快装预览（未发布）](getting-started/lx06-quick.md) · [Windows USB 检查与备份还原](getting-started/lx06-usb.md) · [接 DeepSeek（免编译试用包）](getting-started/quickstart.md#lx06-部署) · [接豆包（需持久版）](../device/doubao/DEPLOY.md) |
+| 4　开口验证 | [原厂报时、天气和模型问答](getting-started/quickstart.md#5-按顺序完成三条验证) | [DeepSeek：报时、西湖和两次追问](getting-started/quickstart.md#lx06-验收) · [豆包口令](../device/doubao/README.md) |
 | 5　日常使用 | [选追问方式](getting-started/conversation.md) · [检查自启动](runbooks/autostart.md#s12a) | [停止试用](runbooks/operations.md#lx06-停止) · [持久部署](runbooks/autostart.md#lx06-自启动) |
 
 [电脑能关吗](faq.md#always-on) · [能否离线](faq.md#offline) · [需要什么工具](reference/hardware.md#开始前应具备什么) · [费用](faq.md#cost) · [风险与隐私](../README.md#开源与法律免责声明)
@@ -71,7 +75,7 @@
 1. **一句话怎么走完**。先看[对话流程图](concepts/native-first.md#2-把主线连起来)。语音识别（ASR）把声音变成字，分流规则决定谁回答，语音合成（TTS）把回答读出来。
 2. **为什么没说完就停**。看[首轮收音](concepts/native-first.md#首轮收音与结果提交)和[追问窗口](concepts/native-first.md#6-回答之后怎样继续聊)。语音活动检测（VAD）判断是否还有人声。
 3. **为什么换系统后又要验收**。读[S12A 启动和分区](concepts/boot-and-partitions.md#2-分区各自保存什么)。两套系统共用 `/data`，各自运行不同的语音服务。
-4. **为什么选原生优先**。[对比本项目、XiaoGPT、MiGPT 和 Open-XiaoAI](concepts/comparison.md#四个项目怎么选)，再读[项目故事](history/journey.md)。术语不熟时随时查[词表](concepts/glossary.md)。
+4. **为什么选原生优先**。先看[本项目特点](faq.md#compare)，再读[项目故事](history/journey.md)。术语不熟时随时查[词表](concepts/glossary.md)。
 
 ## 读源码和验证改动
 
@@ -122,7 +126,7 @@ SSH 与镜像写入手册保留完整命令，便于在救援环境查阅。型�
 
 ## 文档怎样继续维护
 
-[项目网站](https://open-speaker-llm.github.io/xiaomi_ai_llm/)由本目录的静态页面提供。修改[中文 FAQ](faq.md) 或 [English FAQ](faq_en.md) 后，在仓库根目录运行 `python3 tools/build_pages_faq.py`，生成中英文 HTML 和 `llms-full.txt`。保留问题标题前的锚点，并用 `python3 tools/build_pages_faq.py --check` 检查生成文件。新增主题时同步检查网站入口、`find.js` 的搜索词和 `llms.txt`。
+面向 AI 助手的简短规则见根目录 [AGENTS.md](../AGENTS.md)。[项目网站](https://open-speaker-llm.github.io/xiaomi_ai_llm/)由本目录的静态页面提供。修改[中文 FAQ](faq.md) 或 [English FAQ](faq_en.md) 后，在仓库根目录运行 `python3 tools/build_pages_faq.py`，生成中英文 HTML 和 `llms-full.txt`。保留问题标题前的锚点，并用 `python3 tools/build_pages_faq.py --check` 检查生成文件。新增主题时同步检查网站入口、`find.js` 的搜索词和 `llms.txt`。
 
 | 内容 | 唯一主要维护位置 |
 |---|---|
