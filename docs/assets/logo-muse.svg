@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" role="img" aria-label="Muse">
+  <title>Muse</title>
+  <!-- Project-local monogram only. Not affiliated with muse.ai or any third-party brand. -->
+  <rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="#1F6B5C"/>
+  <path fill="#FFFFFF" d="M6.2 17.2V6.8h2.15l2.55 6.35h.1L13.55 6.8H15.7v10.4h-1.95V10.1h-.08l-2.42 6.35h-1.5L7.33 10.1H7.25v7.1H6.2z"/>
+</svg>
