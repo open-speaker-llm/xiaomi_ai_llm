@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "device/muse"))
 from pairing import pair
 from speaker_layout import MODELS, launcher_guard
 
-TITLE = "lx06-1.94.14-quick-preview.1"
+TITLE = "lx06-1.94.14-quick-preview.2"
 V8 = "lx06-multimodel-persistent-v8-preview"
 V8_SHA = "3730d311a51a65cf86f111dcec845cb6b05592aec0afba74c03f1470dd0e814e"
 RUN_SHA = "8ab190652340afddc04b934e1e213b9cabeb71cbf13ea5c6a05f47ec532bda87"
@@ -261,7 +261,7 @@ def build(path, clients):
     tasks = {n: original[n] for n in TASKS}
     with tempfile.TemporaryDirectory() as temp:
         pairing(files, parts, tasks, Path(temp))
-    for name in ("manage.sh", "guard.sh"):
+    for name in ("manage.sh", "guard.sh", "voice-boot.sh"):
         tasks[name] = (HERE / name).read_bytes()
     runtime.refresh(parts, tasks, binaries)
     for name, data in tasks.items():
@@ -274,7 +274,7 @@ def build(path, clients):
     files.update(parts)
     for name in ("guard.sh", "manage.sh"):
         files[name] = tasks[name]
-    for name in ("quick.py", "usb_stock.py"):
+    for name in ("quick.py", "usb_stock.py", "windows_usb.py"):
         files[name] = (HERE / name).read_bytes()
     files["baseline.py"] = (HERE.parent / "lx06-ssh-setup/baseline.py").read_bytes()
     files["README.txt"] = change(
@@ -282,7 +282,10 @@ def build(path, clients):
         "../testing/lx06-quick-validation.md",
         "CHECKLIST.md",
     ).encode()
+    files["USB.md"] = (ROOT / "docs/getting-started/lx06-usb.md").read_bytes()
+    files["README.txt"] = files["README.txt"].replace(b"(lx06-usb.md)", b"(USB.md)")
     checklist = (ROOT / "docs/testing/lx06-quick-validation.md").read_text()
+    checklist = checklist.replace("../getting-started/lx06-usb.md", "USB.md")
     github = (
         "https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/codex/lx06-quickstart/"
     )

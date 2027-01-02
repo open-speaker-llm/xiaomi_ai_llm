@@ -111,7 +111,7 @@ known_install() {
         known_dir "$E" boot.sh voice-start.sh &&
         known_dir "$D" sdk_token identity.json pairing.json rejected.json &&
         known_dir "$V" voice.sh boot.before boot.voice voice.tar.xz doubao.xz &&
-        known_dir "$Q" maintenance selection active
+        known_dir "$Q" maintenance selection active boot-voice.log boot-maintenance.log
 }
 # 保存被移除的程序与密钥，直到剩余服务通过就绪检查。掉线后可用 recover 撤销。
 stash() {
@@ -211,6 +211,19 @@ remove() {
     rm -rf /data/.lx06-quick-retired
     echo "KEPT $rest"
 }
+if [ "$1" = logs ]; then
+    if [ "$hook" = active ] && legacy_voice_hook; then echo LEGACY; fi
+    if private "$Q"; then
+        for log in "$Q/boot-voice.log" "$Q/boot-maintenance.log"; do
+            absent "$log" && continue
+            regular "$log" -rw------- && [ "$(wc -c <"$log")" -le 64 ] &&
+                awk 'NR==1 && NF==3 && $1=="LX06_BOOT_V1" && $2~/^[0-9]+$/ &&
+                     $3~/^(INVALID_SELECTION|BOOT_MISSING|BOOT_MISMATCH|VOICE_EXIT|NOT_READY|MUTED|MAINTENANCE_EXIT)$/ {line=$2" "$3}
+                     END {if(NR!=1 || !line) exit 1; print line}' "$log" || exit 63
+        done
+    fi
+    exit 0
+fi
 absent /data/.lx06-quick-retired || exit 64
 if [ "$1" = recover ]; then
     if ! absent "$J"; then rollback; exit; fi
@@ -293,6 +306,11 @@ case "$1" in
         sh ./voice-verify.sh | grep -Eq '^[0-9]+ EXPANSION_VERIFIED$' || exit 64
         switch_voice install VOICE || exit 64
         echo VOICE_READY ;;
+    enable-log)
+        [ "$hook" = active ] && idle && ready || exit 64
+        if legacy_voice_hook; then write_hook on || exit 62; fi
+        [ "$(maintenance)" = active ] && ! legacy_voice_hook || exit 62
+        echo LOG_ENABLED ;;
     enable)
         ready && idle || exit 64
         if selected "$models" 6; then [ "$kind:$account" = VOICE:BOUND ] || exit 64; fi

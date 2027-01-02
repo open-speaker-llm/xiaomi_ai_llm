@@ -13,6 +13,7 @@ import shlex
 import subprocess
 import sys
 import tarfile
+import tempfile
 import warnings
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -36,6 +37,17 @@ MESSAGES = {
 }
 
 
+BOOT_MESSAGES = {
+    "BOOT_MISSING": "语音启动脚本缺失或路径异常。",
+    "BOOT_MISMATCH": "语音启动脚本校验不符，已跳过。",
+    "INVALID_SELECTION": "服务选择记录异常，请核对安装。",
+    "VOICE_EXIT": "语音脚本启动失败。",
+    "NOT_READY": "启动后约 3 分钟仍未观察到语音就绪。",
+    "MUTED": "观察结束时仍处于静音，解除静音后再查状态。",
+    "MAINTENANCE_EXIT": "维护脚本异常退出。",
+}
+
+
 class Error(Exception):
     pass
 
@@ -43,6 +55,19 @@ class Error(Exception):
 def require(test, message):
     if not test:
         raise Error(message)
+
+
+def show_boot_log(value):
+    if not value:
+        print("没有保存的启动错误。请另行确认语音。")
+        return
+    for line in value.splitlines():
+        if line == "LEGACY":
+            print("原快装入口未启用日志。可执行 quick.py enable-log。")
+            continue
+        match = re.fullmatch(r"([0-9]{1,11}) ([A-Z_]+)", line)
+        require(match and match[2] in BOOT_MESSAGES, "启动记录异常。")
+        print(f"历史启动记录（设备时间戳 {match[1]}）", BOOT_MESSAGES[match[2]])
 
 
 def sha(data):
@@ -224,6 +249,7 @@ def package():
         "baseline.py",
         "quick.py",
         "usb_stock.py",
+        "windows_usb.py",
     }
     for line in (HERE / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
         digest, name = line.split("  ", 1)
@@ -473,15 +499,28 @@ cat /etc/rc.local
         require(sha(backup) == RC_SHA, MESSAGES[66])
         local = Path.home() / "LX06-private"
         local.mkdir(mode=0o700, exist_ok=True)
-        require(not local.is_symlink(), "备份路径异常。")
+        require(not local.is_symlink() and local.is_dir(), "备份路径异常。")
+        if os.name == "posix":
+            require(
+                local.stat().st_uid == os.getuid() and not local.stat().st_mode & 0o077,
+                "请将个人备份目录权限设为 700。",
+            )
         path = local / "rc.local.original"
         if not path.exists() and not path.is_symlink():
-            with path.open("xb") as f:
-                f.write(backup)
-                f.flush()
-                os.fsync(f.fileno())
+            with tempfile.TemporaryDirectory(dir=local) as temp:
+                staged = Path(temp) / "original"
+                with staged.open("xb") as f:
+                    f.write(backup)
+                    f.flush()
+                    os.fsync(f.fileno())
+                require(staged.read_bytes() == backup, MESSAGES[66])
+                os.link(staged, path)
         require(
-            not path.is_symlink() and path.read_bytes() == backup,
+            not path.is_symlink()
+            and path.is_file()
+            and path.stat().st_nlink == 1
+            and path.stat().st_size == len(backup)
+            and path.read_bytes() == backup,
             "请核对电脑上已有的 rc.local 备份。",
         )
         self.run(
@@ -491,14 +530,20 @@ d=/data/lx06-stock
 absent "$d" && mkdir -m 700 "$d"
 private "$d" && [ "$(digest /etc/rc.local)" = {RC_SHA} ] || exit 63
 if absent "$d/rc.local"; then
-    cp /etc/rc.local "$d/rc.local"
-    chmod 600 "$d/rc.local"
+    copy=$(mktemp "$d/.original.XXXXXX") || exit 63
+    trap 'rm -f "$copy"' EXIT
+    cat /etc/rc.local >"$copy" && chmod 600 "$copy" &&
+        [ "$(digest "$copy")" = {RC_SHA} ] && cmp -s "$copy" /etc/rc.local &&
+        ln "$copy" "$d/rc.local" && rm "$copy" || exit 63
+    trap - EXIT
     sync
 fi
-regular "$d/rc.local" -rw------- && cmp -s "$d/rc.local" /etc/rc.local || exit 63
+regular "$d/rc.local" -rw------- && [ "$(digest "$d/rc.local")" = {RC_SHA} ] &&
+    cmp -s "$d/rc.local" /etc/rc.local || exit 63
 """
         )
-        print("已核对电脑和音箱上的原始 rc.local 备份。")
+        require(not path.is_symlink() and path.read_bytes() == backup, MESSAGES[66])
+        print("已核对原文件、电脑和音箱的 rc.local 备份，SHA-256", RC_SHA)
 
 
 def bind(speaker):
@@ -594,7 +639,15 @@ def main():
         "action",
         nargs="?",
         default="install",
-        choices=["install", "status", "remove", "recover", "backup", "key"],
+        choices=[
+            "install",
+            "status",
+            "remove",
+            "recover",
+            "backup",
+            "key",
+            "enable-log",
+        ],
     )
     parser.add_argument("--host")
     parser.add_argument("--port", type=int)
@@ -616,9 +669,20 @@ def main():
             require(
                 speaker.task("recover") in ("RECOVERED", "ROLLED_BACK"), MESSAGES[64]
             )
+        if args.action == "status":
+            show_boot_log(speaker.task("logs"))
         status = speaker.status()
         status.show()
-        if args.action == "install":
+        if args.action == "enable-log":
+            require(status.complete(), "请先确认快装服务已就绪。")
+            require(
+                input("仅更新已核对的旧快装语音入口。输入「启用日志」继续 ")
+                == "启用日志",
+                "已取消。",
+            )
+            require(speaker.task("enable-log") == "LOG_ENABLED", MESSAGES[62])
+            print("已启用开机故障日志。下次开机生效。")
+        elif args.action == "install":
             models = status.models
             if models == "-":
                 models = select(

@@ -115,15 +115,39 @@ def check_boot(usb, wait):
     return boot
 
 
+def verified_backup(path, *, allow_readback=False):
+    allowed = {"system0.bin", "after.bin"} if allow_readback else {"system0.bin"}
+    require(
+        path.name in allowed and not path.parent.is_symlink(),
+        "请使用原始备份目录中的文件。",
+    )
+    boot_size, boot_hash = PARTITIONS["boot0"]
+    boot = read_file(path.with_name("boot0.bin"), boot_size, boot_hash)
+    size, digest = PARTITIONS["system0"]
+    original = read_file(path, size, digest)
+    require(len(boot) == boot_size and len(original) == size, "逻辑分区长度不符。")
+    return original
+
+
+def checked_result(folder, before, actual, *, written):
+    # 记录核对结果，不输出实例路径、序列号、密钥或分区内容。
+    text = (
+        f"LX06_STOCK_V1\nwrites={int(written)}\nbytes={len(actual)}\n"
+        f"before={sha(before)}\nafter={sha(actual)}\nboot0={PARTITIONS['boot0'][1]}\n"
+    )
+    try:
+        save(folder / "stock-check.txt", text.encode("ascii"))
+    except (OSError, Stop):
+        print("设备核对已完成，电脑未能保存核对记录。请勿再次写入。")
+    print(f"核对通过。system0 共 {len(actual)} 字节，写入 {int(written)} 次。")
+
+
 def transaction(device, folder, restore=None, confirm=None):
     """还原不要求当前根分区可挂载。拒绝坏块引起的短读。"""
     size, digest = PARTITIONS["system0"]
     if restore is not None:
         require(confirm == "还原原厂", "未确认还原。")
-        require(restore.name == "system0.bin", "请使用原厂备份。")
-        read_file(restore.with_name("boot0.bin"), *PARTITIONS["boot0"])
-        original = read_file(restore, size, digest)
-        require(len(original) == size, "原厂备份长度不符。")
+        original = verified_backup(restore)
     boot = device.check(300)
     require(sha(boot) == PARTITIONS["boot0"][1], "boot0 摘要不符。")
     save(folder / "boot0.bin", boot)
@@ -133,6 +157,7 @@ def transaction(device, folder, restore=None, confirm=None):
     print("写入前 system0 SHA-256", sha(before))
     if sha(before) == digest:
         save(folder / "system0.bin", before)
+        checked_result(folder, before, before, written=False)
         print("已核对原厂分区，未执行写入。")
         return
     require(restore is not None, "不是原厂分区。请勿把本次读出文件用作原厂备份。")
@@ -144,6 +169,7 @@ def transaction(device, folder, restore=None, confirm=None):
         require(device.check(0) == boot, "还原后 boot0 已改变。")
     except (Exception, KeyboardInterrupt) as exc:
         raise Stop("写入结果不确定。保持供电，不要重试或重启。请联系维护者。") from exc
+    checked_result(folder, before, after, written=True)
     print("写入后 system0 SHA-256", sha(after))
     print("原厂分区逐字节一致，boot0 复核通过。冷启动与报时待实机验证。")
 
@@ -202,11 +228,35 @@ class MacDevice:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["backup", "restore"])
+    parser.add_argument("action", choices=["detect", "verify", "backup", "restore"])
     args = parser.parse_args()
+    if args.action == "detect":
+        require(
+            platform.system() == "Windows", "detect 仅用于 Windows 设备管理器检查。"
+        )
+        import windows_usb
+
+        try:
+            status = windows_usb.watch(windows_usb.WindowsPnP().snapshot)
+        except (windows_usb.USBCheckError, OSError, AttributeError):
+            raise Stop("Windows 未能读取设备状态。请检查设备管理器。") from None
+        if status != "winusb":
+            raise SystemExit(2)
+        return
+    if args.action == "verify":
+        source = Path(
+            input("输入本机备份 system0.bin 或读回 after.bin 的完整路径 ")
+            .strip()
+            .strip('"')
+        )
+        checked = verified_backup(source, allow_readback=True)
+        print(
+            f"本地 boot0 和 system0 原厂摘要均匹配。system0 共 {len(checked)} 字节。没有连接设备。"
+        )
+        return
     require(
         platform.system() == "Darwin" and platform.machine() == "arm64",
-        "USB 维护仅支持 Apple 芯片 Mac。Windows 请改用这类 Mac。",
+        "USB 分区读写仅限 Apple 芯片 Mac。Windows 可使用 detect 和 verify。",
     )
     import fcntl
 

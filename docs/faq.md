@@ -32,7 +32,7 @@ LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主�
 
 [快装预览](getting-started/lx06-quick.md)支持单选和组合。已有公钥 SSH 和指定开机入口时，电脑执行一条校验命令和一条安装命令。Muse 还需手机确认。卸载可保留其他服务。
 
-预览包尚未发布。原厂首次 SSH 和 Windows USB 救援仍未打通。普通开机、两轮断电和还原结果见[实机清单](testing/lx06-quick-validation.md)。
+预览包尚未发布。原厂首次 SSH 和独立救援仍未打通，无法给出从原厂到首答的命令总数。Windows 可[检查 USB 驱动并离线核对备份](getting-started/lx06-usb.md)。分区还原需另备受支持的 Mac 和工具。开机后用 `quick.py status` 查看[历史启动错误](runbooks/autostart.md)。断电和还原见[实机清单](testing/lx06-quick-validation.md)。
 
 <a id="lx06-trial"></a>
 

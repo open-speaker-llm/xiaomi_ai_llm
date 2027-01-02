@@ -17,7 +17,7 @@
 
 ## LX06
 
-已有持久 SSH 和指定开机入口，想在 Mac 或 Windows 选装 DeepSeek、豆包或 Muse，请看[快装预览](lx06-quick.md)。尚未发布，请勿混装。
+已有持久 SSH 和指定开机入口，想在 Mac 或 Windows 选装 DeepSeek、豆包或 Muse，请看[快装预览](lx06-quick.md)。校验和安装共 2 条命令。原厂机请先看 [USB 检查和接入限制](lx06-usb.md)。尚未发布，请勿混装。
 
 本节安装 **DeepSeek 临时试用包**。要用“呼叫豆包”进入全双工对话，请先核对[豆包版的部署条件](../../device/doubao/DEPLOY.md)。试用包不含豆包客户端。
 

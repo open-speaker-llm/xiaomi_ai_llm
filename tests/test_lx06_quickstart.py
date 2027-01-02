@@ -17,6 +17,7 @@ sys.path.insert(0, str(TOOL))
 import package as release
 import quick
 import usb_stock as usb
+import windows_usb
 
 
 class Storage:
@@ -66,11 +67,21 @@ class RecoveryTest(unittest.TestCase):
             self.d.events, ["check", "before", "check", "write", "after", "check"]
         )
         self.assertEqual(self.d.current, b"origin")
+        report = (self.run_dir / "stock-check.txt").read_text()
+        self.assertIn("writes=1\nbytes=6", report)
+        self.assertIn("after=" + usb.sha(b"origin"), report)
+        self.assertEqual(usb.verified_backup(self.backup), b"origin")
+        after = self.home / "after.bin"
+        after.write_bytes(b"origin")
+        self.assertEqual(usb.verified_backup(after, allow_readback=True), b"origin")
+        with self.assertRaises(usb.Stop):
+            usb.verified_backup(after)
 
     def test_already_original(self):
         self.d.current = b"origin"
         self.restore()
         self.assertNotIn("write", self.d.events)
+        self.assertIn("writes=0", (self.run_dir / "stock-check.txt").read_text())
         self.assertEqual((self.run_dir / "system0.bin").read_bytes(), b"origin")
 
     def test_no_confirmation_mismatch_short_read(self):
@@ -91,6 +102,7 @@ class RecoveryTest(unittest.TestCase):
         with self.assertRaisesRegex(usb.Stop, "不确定"):
             self.restore()
         self.assertEqual(self.d.events.count("write"), 1)
+        self.assertFalse((self.run_dir / "stock-check.txt").exists())
 
     def test_board_mismatch_before_write(self):
         self.d.check = lambda wait: b"other"
@@ -109,6 +121,136 @@ class RecoveryTest(unittest.TestCase):
         for request, data in [(0x34, b"unexpected"), (0x32, b"")]:
             with self.assertRaises(usb.Stop):
                 link.control(0x40, request, 0, 2, data, 1)
+
+
+class WindowsUSBTest(unittest.TestCase):
+    def make(self, names, status=8, problem=0, service="WinUSB"):
+        # 以合成的内存缓冲区代替 Windows 配置管理器，检查参数和隐私边界。
+        api = object.__new__(windows_usb.WindowsPnP)
+        text = "\0".join(names) + "\0\0"
+
+        def size(p, kind, flags):
+            self.assertEqual((kind, flags), ("USB", 0x101))
+            p._obj.value = len(text)
+            return 0
+
+        def ids(kind, b, length, flags):
+            self.assertEqual((kind, flags, length), ("USB", 0x101, len(text)))
+            b[:] = text
+            return 0
+
+        def get_state(s, code, node, flags):
+            s._obj.value = status
+            code._obj.value = problem
+            return 0
+
+        def get(node, prop, kind, out, n, flags):
+            self.assertEqual(prop, 5)
+            kind._obj.value = 1
+            out.value = service
+            return 0
+
+        api.size = size
+        api.ids = ids
+        api.locate = Mock(return_value=0)
+        api.status = get_state
+        api.get = get
+        return api
+
+    def test_pnp_status_does_not_disclose_instance(self):
+        match = windows_usb.PREFIX.lower() + "synthetic-private"
+        for names, flags, problem, driver, result in (
+            ([], 8, 0, "", "absent"),
+            ([match, match + "2"], 8, 0, "", "multiple"),
+            ([match], 0x400, 28, "", "missing"),
+            ([match], 0x400, 43, "", "problem"),
+            ([match], 8, 0, "Unknown", "other"),
+            (["other", match], 8, 0, "WinUsb", "winusb"),
+        ):
+            api = self.make(names, flags, problem, driver)
+            with self.subTest(result=result), redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(windows_usb.watch(api.snapshot, seconds=0), result)
+                self.assertNotIn("synthetic-private", output.getvalue())
+                if result in ("absent", "multiple"):
+                    api.locate.assert_not_called()
+
+    def test_pnp_retry_hotplug_and_disconnect(self):
+        device = self.make([windows_usb.PREFIX + "test"])
+        device.ids = Mock(side_effect=[0x1A, 0x1A, 0x1A])
+        with self.assertRaises(windows_usb.USBCheckError):
+            device.snapshot()
+        device = self.make([windows_usb.PREFIX + "test"])
+        device.locate.return_value = 1
+        self.assertEqual(device.snapshot(), "lost")
+        with patch.object(windows_usb.time, "sleep"), redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                windows_usb.watch(Mock(side_effect=["absent", "missing", "winusb"])),
+                "winusb",
+            )
+
+    def test_windows_never_calls_mac_writer(self):
+        with (
+            patch.object(usb.platform, "system", return_value="Windows"),
+            patch.object(usb, "MacDevice") as m,
+        ):
+            for op in ("backup", "restore"):
+                with (
+                    patch.object(sys, "argv", ["usb_stock.py", op]),
+                    self.assertRaises(usb.Stop),
+                ):
+                    usb.main()
+            m.assert_not_called()
+
+
+class BackupTest(unittest.TestCase):
+    def test_two_verified_copies_and_conflict(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            original = root / "stock"
+            original.write_bytes(b"factory synthetic test\n")
+            (root / "data").mkdir()
+            speaker = object.__new__(quick.Speaker)
+            # 不连接设备。执行与实际路径相同的复制、核对及冲突分支。
+            speaker.guard = """set -eu
+umask 077
+digest() { shasum -a 256 "$1" | cut -d' ' -f1; }
+private() { [ -d "$1" ] && [ ! -L "$1" ]; }
+absent() { [ ! -e "$1" ] && [ ! -L "$1" ]; }
+regular() { [ -f "$1" ] && [ ! -L "$1" ]; }
+sync() { :; }
+"""
+
+            def run(script):
+                safe = script.replace("/etc/rc.local", str(original)).replace(
+                    "/data/lx06-stock", str(root / "data/lx06-stock")
+                )
+                return quick.checked(
+                    subprocess.run(
+                        ["sh", "-c", safe], capture_output=True, check=False, timeout=5
+                    )
+                )
+
+            speaker.run = run
+            here = root / "LX06-private/rc.local.original"
+            there = root / "data/lx06-stock/rc.local"
+            with (
+                patch.object(Path, "home", return_value=root),
+                patch.object(quick, "RC_SHA", quick.sha(original.read_bytes())),
+                redirect_stdout(io.StringIO()),
+            ):
+                speaker.backup()
+                speaker.backup()
+                self.assertEqual(here.read_bytes(), there.read_bytes())
+                self.assertEqual(here.read_bytes(), original.read_bytes())
+                there.write_bytes(b"conflict")
+                with self.assertRaises(quick.Error):
+                    speaker.backup()
+                self.assertEqual(there.read_bytes(), b"conflict")
+                here.write_bytes(b"local conflict")
+                with self.assertRaises(quick.Error):
+                    speaker.backup()
+                self.assertEqual(here.read_bytes(), b"local conflict")
+                self.assertEqual(original.read_bytes(), b"factory synthetic test\n")
 
 
 def choices():
@@ -362,6 +504,7 @@ pidof() { return 1; }
 sha256sum() { shasum -a 256 "$@"; }
 """
         self.put("guard.sh", guard)
+        self.put("voice-boot.sh", substitute((TOOL / "voice-boot.sh").read_text()))
         manager = substitute((TOOL / "manage.sh").read_text()).replace(
             str(self.tmp) + "/lx06-voice-change", "/tmp/lx06-voice-change"
         )
@@ -442,6 +585,124 @@ esac
         )
         self.assertEqual(p.returncode == 0, ok, (p.returncode, p.stdout, p.stderr))
         return p.stdout.strip()
+
+    def boot_fixture(self, mode, models="1", rc=0):
+        # 只替换硬件程序与文件路径。测试调用安装器实际生成的维护脚本。
+        fixture = self.root / "guard.sh"
+        original = f"#!/bin/sh\nprintf ran >'{self.root}/maintenance-ran'\nwait\nexit {rc}\n".encode()
+        self.put(
+            "guard.sh",
+            fixture.read_text().replace(quick.sha(self.original), quick.sha(original)),
+        )
+        self.original = original
+        self.put("data/lx06-maintenance/ssh-start.sh", original.decode())
+        template = (self.root / "voice-boot.sh").read_text()
+        expected = re.findall(r"expected=([0-9a-f]{64})", template)
+        script = f"""#!/bin/sh
+    printf called >>'{self.root}/voice-ran'
+    echo private-diagnostic-do-not-copy >&2
+    case {mode} in
+        failed) exit 7 ;;
+        ok)
+            mkdir -p '{self.tmp}/lx06-full/run'
+            echo {expected[int("6" in models)]} >'{self.tmp}/lx06-full/run/ready'
+            echo $$ >'{self.tmp}/lx06-full/run/client.pid'
+            mkdir -p '{self.tmp}/lx06-route-package'
+            echo LX06_MUSE_DIALOGUE_V1 >'{self.tmp}/lx06-route-package/dialogue.enabled' ;;
+    esac
+    """
+        self.put("data/lx06-voice/boot.sh", script)
+        template = (
+            template.replace(
+                "2c5255f3b114c98ef23849d68d81f66965e76ce0cdc7328f668ce8a975d9d354",
+                quick.sha(script.encode()),
+            )
+            .replace("attempts=90", "attempts=0")
+            .replace('sha256sum "$entry"', 'shasum -a 256 "$entry"')
+        )
+        self.put("voice-boot.sh", template)
+        self.seed(models)
+        return self.data / "lx06-maintenance/ssh-start.sh"
+
+    def boot_once(self, path, rc=0):
+        result = subprocess.run(
+            ["/bin/sh", str(path)],
+            cwd=self.tmp,
+            capture_output=True,
+            timeout=8,
+            check=False,
+        )
+        self.assertEqual(result.returncode, rc, result.stderr)
+        self.assertEqual((self.root / "maintenance-ran").read_text(), "ran")
+        self.assertNotIn(b"private-diagnostic", result.stdout + result.stderr)
+
+    def test_simulated_boot_uses_installed_voice_hook(self):
+        installed = self.boot_fixture("ok", "156")
+        self.boot_once(installed)
+        self.assertEqual((self.root / "voice-ran").read_text(), "called")
+        self.assertEqual(self.execute("logs"), "")
+        # 卸载期间不得启动语音，原有维护仍运行。
+        (self.data / "lx06-quick/change").mkdir()
+        (self.root / "maintenance-ran").unlink()
+        self.boot_once(installed)
+        self.assertEqual((self.root / "voice-ran").read_text(), "called")
+
+    def test_boot_errors_are_private_bounded_and_uninstallable(self):
+        installed = self.boot_fixture("failed", rc=17)
+        self.boot_once(installed, 17)
+        self.boot_once(installed, 17)
+        for kind, reason in [
+            ("voice", "VOICE_EXIT"),
+            ("maintenance", "MAINTENANCE_EXIT"),
+        ]:
+            path = self.data / f"lx06-quick/boot-{kind}.log"
+            self.assertRegex(path.read_text(), rf"^LX06_BOOT_V1 [0-9]+ {reason}\n\Z")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            quick.show_boot_log(self.execute("logs"))
+        self.assertIn("语音脚本启动失败", out.getvalue())
+        self.assertIn("维护脚本异常退出", out.getvalue())
+        self.assertEqual(self.execute("remove", "1"), "STOCK")
+        self.assertEqual(installed.read_bytes(), self.original)
+
+    def test_boot_rejects_modified_script_and_unsafe_log(self):
+        installed = self.boot_fixture("ok")
+        self.put("data/lx06-voice/boot.sh", "exit 0\n")
+        self.boot_once(installed)
+        self.assertFalse((self.root / "voice-ran").exists())
+        self.assertIn("BOOT_MISMATCH", self.execute("logs"))
+        log = self.data / "lx06-quick/boot-voice.log"
+        log.unlink()
+        log.symlink_to(self.root / "running")
+        self.boot_once(installed)
+        self.assertEqual((self.root / "running").read_text(), "x")
+        self.execute("logs", ok=False)
+
+    def test_background_boot_not_ready_or_muted(self):
+        installed = self.boot_fixture("delayed")
+        self.boot_once(installed)
+        self.assertIn("NOT_READY", self.execute("logs"))
+        self.put("tmp/mipns/mute")
+        self.boot_once(installed)
+        self.assertIn("MUTED", self.execute("logs"))
+
+    def test_previous_preview_preserves_backup_and_accepts_logging_upgrade(self):
+        installed = self.boot_fixture("ok")
+        previous = subprocess.run(
+            ["sh", "-c", ". ./guard.sh; render_v1"],
+            cwd=self.root,
+            capture_output=True,
+            check=True,
+        )
+        installed.write_bytes(previous.stdout)
+        self.assertEqual(self.execute("logs"), "LEGACY")
+        self.assertEqual(self.execute("enable-log"), "LOG_ENABLED")
+        self.boot_once(installed)
+        self.assertEqual(self.execute("logs"), "")
+        self.assertEqual(
+            (self.data / "lx06-quick/maintenance").read_bytes(), self.original
+        )
 
     def test_independent_then_full_removal(self):
         self.seed("156")

@@ -61,13 +61,19 @@ original() {
         *) return 1 ;;
     esac
 }
-render() {
-    # 入口只增加语音启动。原脚本直接执行，语音故障不阻塞维护服务。
+render_v1() {
+    # 仅用于识别首版快装已安装的入口。
     cat <<'HOOK'
 #!/bin/sh
 if [ -f /data/lx06-quick/active ] && [ ! -e /data/lx06-quick/change ] && [ "$(sha256sum /data/lx06-voice/boot.sh | cut -d' ' -f1)" = 2c5255f3b114c98ef23849d68d81f66965e76ce0cdc7328f668ce8a975d9d354 ]; then (trap '' HUP; exec /bin/sh /data/lx06-voice/boot.sh) </dev/null >/dev/null 2>&1 & fi
 HOOK
     cat "$Q/maintenance"
+}
+render() {
+    [ -s ./voice-boot.sh ] && cat ./voice-boot.sh "$Q/maintenance"
+}
+legacy_voice_hook() {
+    [ "$(render_v1 | sha256sum | cut -d' ' -f1)" = "$(digest "$H")" ]
 }
 maintenance() {
     private "$M" && regular "$M/enabled" -rw------- &&
@@ -79,7 +85,9 @@ maintenance() {
     if cmp -s "$H" "$Q/maintenance"; then
         echo pending
     else
-        [ "$(render | sha256sum | cut -d' ' -f1)" = "$(digest "$H")" ] || return 1
+        [ -s ./voice-boot.sh ] && {
+            [ "$(render | sha256sum | cut -d' ' -f1)" = "$(digest "$H")" ] || legacy_voice_hook
+        } || return 1
         if absent "$Q/active"; then echo pending; else echo active; fi
     fi
 }

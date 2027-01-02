@@ -14,6 +14,7 @@
     ["docs/getting-started/bringup.md#s12a", "S12A · 串口与 SSH", "S12A · UART and SSH", "拆机 接线 CH340 USB-TTL SH1.0 JST failsafe 线材"],
     ["docs/getting-started/quickstart.md#s12a-部署", "S12A · 第一次安装", "S12A · First install", "部署 上传 scp /data 密钥 native_first.env 快速上手 客户端"],
     ["docs/getting-started/lx06-quick.md", "LX06 · 三模型快装预览（未发布）", "LX06 · Quick installer preview (unpublished)", "Mac Windows Muse DeepSeek 豆包 蓝牙 配对 卸载 重启 快速安装 quick.py"],
+    ["docs/getting-started/lx06-usb.md", "LX06 · Windows USB 检查和备份还原", "LX06 · Windows USB checks and stock backups", "WinUSB Windows USB 驱动 枚举 检查 备份 还原 system0 usb_stock.py detect verify"],
     ["docs/getting-started/bringup.md#lx06", "LX06 · 原厂机首次接入", "LX06 · Stock speaker setup", "小爱音箱 Pro 拆机 主板 Micro-USB 照片 root SSH 首次登录"],
     ["docs/getting-started/bringup.md#lx06-compare", "LX06 · 1.94.13 只读比对", "LX06 · 1.94.13 read-only comparison", "固件 兼容性 USB SSH lx06-compare.sh 反馈"],
     [en ? "docs/faq_en.md#lx06-trial" : "docs/faq.md#lx06-trial", "LX06 · 已有 SSH 还需要四份材料吗？", "LX06 · Do I need the four build files?", "四份已验证的构建材料 四份材料 构建临时包 verified-result.json target-probe.log"],

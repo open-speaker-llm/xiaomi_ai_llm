@@ -4,7 +4,7 @@
 
 ## 标题
 
-小爱音箱 Pro（LX06）1.94.14 快装预览 1 · DeepSeek、豆包实时语音和 Muse（需已授权 SSH）
+小爱音箱 Pro（LX06）1.94.14 快装预览 2 · DeepSeek、豆包实时语音和 Muse（需已授权 SSH）
 
 ## 说明
 
@@ -15,14 +15,15 @@
 - 可以单选或组合安装 DeepSeek、豆包实时语音和 Muse。只会询问对应服务的凭据。账号费用以服务商控制台为准。
 - Muse 绑定只用一个电脑终端和一部手机。手机发现窗口约 10 分钟。已启用的米家网关需要暂停，可能中断门锁远控和自动化。无法接受中断时请取消。
 - 安装器复用核对过的维护脚本接入语音启动。可卸载单个服务，也可移除全部服务并恢复原维护脚本。其他批次请使用原工具维护。
-- 语音安装和卸载不写系统分区。USB 原厂还原仅供具备恢复条件的维护者另行验证，可能导致无法开机和失去 SSH。未附 USB 后端、密钥、设备镜像或小米固件。Windows 不支持本版 USB 维护。
+- 语音安装和卸载不写系统分区。USB 原厂还原仅供具备恢复条件的维护者另行验证，可能导致无法开机和失去 SSH。未附 USB 后端、密钥、设备镜像或小米固件。Windows 可用 `py -3 usb_stock.py detect` 检查驱动，用 `py -3 usb_stock.py verify` 核对本地副本。分区还原仍需专用 Mac 后端。
+- 开机错误保存到音箱私有目录。用 `quick.py status` 查看最近的历史错误。已有预览 1 时用 `quick.py enable-log` 启用新日志。
 - 这是非官方项目。只在自己的或经授权的设备上使用。语音或文字会按所选服务发送给第三方。不要分享密钥、设备标识、备份或原始日志。第三方组件和许可见 `THIRD-PARTY.md`、`licenses/` 和 `source/`。
 
 ## 本地候选附件
 
 | 文件 | 用途 |
 |---|---|
-| `lx06-1.94.14-quick-preview.1.zip` | 预编译包，8,732,919 字节。内含 `README.txt`、`CHECKLIST.md` 和 `SHA256SUMS`。 |
-| `lx06-1.94.14-quick-preview.1.zip.sha256` | ZIP 的外部校验文件。 |
+| `lx06-1.94.14-quick-preview.2.zip` | 预编译包，8,743,378 字节。内含 `README.txt`、`USB.md`、`CHECKLIST.md` 和 `SHA256SUMS`。 |
+| `lx06-1.94.14-quick-preview.2.zip.sha256` | ZIP 的外部校验文件。 |
 
-ZIP 的 SHA-256 为 `b763301bf6950a985c63c4bf10acdbd6070cc63474d93a2e9e804b5ab1a12727`。
+ZIP 的 SHA-256 为 `68a5feef5fdff22fc099ee09aee306d5cc3a4b8722d6669dd376d0cb48748d18`。

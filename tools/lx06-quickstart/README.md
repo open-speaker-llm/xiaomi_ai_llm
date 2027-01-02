@@ -12,6 +12,7 @@
 python3 -B -m unittest discover -s tests -p 'test_lx06_quickstart.py'
 sh -n tools/lx06-quickstart/guard.sh
 sh -n tools/lx06-quickstart/manage.sh
+sh -n tools/lx06-quickstart/voice-boot.sh
 ```
 
 ## 仅在构建电脑生成 ZIP
@@ -35,8 +36,8 @@ CA=$("$MUSE_TEST_PYTHON" -c 'import certifi; print(certifi.where())')
 export ZIG_GLOBAL_CACHE_DIR="$WORK/zig" ZIG_LOCAL_CACHE_DIR="$WORK/zig-local"
 python3 -B tools/lx06-quickstart/runtime.py "$V8" "$WORK/clients" "$CA"
 python3 -B tools/lx06-quickstart/package.py "$V8" "$WORK/clients" "$WORK/preview"
-python3 -B tools/lx06-quickstart/verify.py "$WORK/preview/lx06-1.94.14-quick-preview.1.zip"
-(cd "$WORK/preview" && shasum -a 256 -c lx06-1.94.14-quick-preview.1.zip.sha256)
+python3 -B tools/lx06-quickstart/verify.py "$WORK/preview/lx06-1.94.14-quick-preview.2.zip"
+(cd "$WORK/preview" && shasum -a 256 -c lx06-1.94.14-quick-preview.2.zip.sha256)
 ```
 
 - `runtime.py` 只修改构建副本。移除旧的开发机地址，重编译两份豆包程序和 Muse 语音程序，再从内到外生成运行摘要。未修改 S12A、S12 或 LX06 试用包。
@@ -56,14 +57,22 @@ python3 -B tools/lx06-quickstart/verify.py "$WORK/preview/lx06-1.94.14-quick-pre
 | 启用 | `guard.sh` 只接受已知维护脚本。原脚本备份在 `/data/lx06-quick/maintenance`。确认选中服务就绪后才原子替换 `/data/lx06-maintenance/ssh-start.sh`。语音启动依赖启用标记及固定脚本摘要。 |
 | 卸载与中断 | `manage.sh` 将拟移除的文件暂存到 `/data/lx06-quick/change`。保留服务就绪后才清理。中断时用 `quick.py recover` 撤销。全卸载恢复原维护脚本和原厂语音，保留原有登录。未知文件、异常临时目录或无法确定回滚状态时停止。连续中断、断电和写入失败仍可能需要人工核对。 |
 
+## 语音开机检查
+
+`voice-boot.sh` 随 `tasks.tar` 校验。安装器将其与已备份的维护脚本组合，核对内容和语法后再替换原文件。语音启动在后台进行。执行前核对 `boot.sh`。启动后检查本批次的运行摘要和客户端标记，选择 Muse 时还要核对对话启用标记。观察到期不终止语音进程。原维护脚本的非零退出码会保留。
+
+[故障码和范围](../../docs/runbooks/autostart.md)包括脚本缺失、版本不符、启动失败、延迟就绪和静音。输出不含原始命令输出、账号、实例路径或录音。日志权限为 600。每类最多一条，先写临时文件再改名。离线用例由 `manage.sh enable` 生成维护脚本，随后在临时目录以 `/bin/sh` 实际执行。它只代替音箱路径、进程和硬件，不能验证原厂引导过程。
+
 ## USB 维护边界
 
 仅供 Xiang 在备有恢复工装的授权测试机上验证。断电拆机。稳定供电，使用可传数据的 Micro-USB 线。写入错误可能导致无法启动。切勿故意损坏分区。新工具未连接实机，不能保证救援成功。
 
-`usb_stock.py` 仅支持 Apple 芯片 Mac。将独立获取的 `update`、`libusb.dylib` 和 `libusb-0.1.4.dylib` 放进权限为 700 的 `~/LX06-private/usb/`。程序逐个比对 [BACKEND](usb_stock.py) 中的 SHA-256。可查阅 [Open-XiaoAI 的 macOS 工具目录](https://github.com/idootop/open-xiaoai/tree/main/packages/flash-tool/macos)。尚未核实目前公开文件能否配齐固定版本。没有匹配的工具请停止。Windows 缺少同等验证的后端和驱动。USB 维护需使用上述 Mac。局域网快装不调用 USB 后端。
+`usb_stock.py` 仅支持 Apple 芯片 Mac。将独立获取的 `update`、`libusb.dylib` 和 `libusb-0.1.4.dylib` 放进权限为 700 的 `~/LX06-private/usb/`。程序逐个比对 [BACKEND](usb_stock.py) 中的 SHA-256。可查阅 [Open-XiaoAI 的 macOS 工具目录](https://github.com/idootop/open-xiaoai/tree/main/packages/flash-tool/macos)。尚未核实目前公开文件能否配齐固定版本。没有匹配的工具请停止。Windows 用 [detect 和 verify](../../docs/getting-started/lx06-usb.md) 检查驱动和本地副本。Windows 配置管理器只负责枚举。分区读写依赖上述 Mac 后端。局域网快装不调用 USB 后端。
 
 1. 在解压目录用 `python3 usb_stock.py backup`。听从终端提示连接。设备枚举失败时按 [A2 后的重试说明](../../docs/testing/lx06-quick-validation.md) 操作。程序对照 [原厂基线](../lx06-ssh-setup/baseline.py)，仅把完整匹配的备份标为 `boot0.bin` 和 `system0.bin`。私有目录还包含预读文件。不得上传或跨设备复用。
 2. 如已有授权且尚未改动系统分区，另执行 `python3 quick.py backup`。核对原始 `/etc/rc.local` 并在电脑和音箱上各保留一份。此操作不写系统分区。
 3. 满足 [D1–D3](../../docs/testing/lx06-quick-validation.md) 的恢复条件后，单独执行 `python3 usb_stock.py restore`。输入这台音箱的原厂 `system0.bin` 路径，核对风险并确认。只接受原厂完整备份。已还原时跳过。其余情况核对启动分区、预读完整系统分区、再次核对启动分区，最多写一次，立即读回逐字节比对并复核启动分区。写入后状态不确定时保持供电，不要重复写入。
+
+核对成功后在电脑本次私有目录查看 `stock-check.txt`。0 次写入表示已经匹配原厂，1 次表示写入并读回。还原后的 `after.bin` 只能用于离线复验。
 
 直接还原依赖可用的引导程序、USB 通道和完整预读。它不启动独立救援系统。原厂还原可能移除持久登录入口。它不会清除用户数据。

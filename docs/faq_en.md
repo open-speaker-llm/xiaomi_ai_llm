@@ -32,7 +32,7 @@ The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening 
 
 The [LX06 installer preview](getting-started/lx06-quick.md) supports individual services and combinations. With authorized SSH and a supported startup script, run one checksum command and one installation command. Muse also requires approval on your phone. You can remove one service and keep the others.
 
-The preview is unpublished. First SSH access on stock speakers and Windows USB recovery remain unavailable. See the [device checklist](testing/lx06-quick-validation.md) for cold starts and restoration.
+The preview is unpublished. First SSH access and independent recovery on stock speakers remain unavailable. There is no verified command count from factory settings to the first answer. Windows can [check the USB driver and verify local backups](getting-started/lx06-usb.md). Restoring the partition requires a compatible Mac and separate tools. Use `quick.py status` for startup errors. See the [device checklist](testing/lx06-quick-validation.md) for cold starts and restoration.
 
 <a id="lx06-trial"></a>
 

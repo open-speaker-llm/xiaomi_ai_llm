@@ -15,7 +15,7 @@ import package as pkg
 ARCHIVES = {
     "base.tar": "997a28ea8e772073f77d0d311dec16fab37fac7cf9662df23f5d5e12683d6be9",
     "pair.tar": "f2c125f139cff4ff2e68210affa680baf79eca086c57d4a0e79890a35035c34b",
-    "tasks.tar": "940939274a32114a43ee7db28cc95ea96514c0e9e61d11d2558174b4a5cfc35e",
+    "tasks.tar": "2a59dbe2143afdedddf1da8960fba332bd3d47041ca80685534db5edd355eebe",
     "voice.tar": "b13ad7ff8a2592073f0845135cfdfba34f4044b277140486899d118a4717007c",
 }
 MOCK = r"""
@@ -60,6 +60,9 @@ def verify_links(parts, tasks):
     contains(tasks["stage.sh"], parts["base.tar"])
     contains(tasks["voice-stage.sh"], parts["voice.tar"])
     contains(tasks["guard.sh"], base["lx06-voice/boot.sh"])
+    contains(tasks["voice-boot.sh"], base["lx06-voice/boot.sh"])
+    for profile in (route, nested):
+        contains(tasks["voice-boot.sh"], profile["payload.sha256"])
     contains(tasks["device.sh"], base["lx06-voice/boot.sh"])
     pkg.check(
         voice["boot.before"] == base["lx06-voice/voice-start.sh"], "基础入口不匹配"
@@ -180,7 +183,7 @@ def exercise_control(parts, tasks):
         (maintenance / "enabled").write_text("lx06-maintenance-v1\n")
         (maintenance / "enabled").chmod(0o600)
         hook = maintenance / "ssh-start.sh"
-        original = b"#!/bin/sh\nexit 0\n"
+        original = b"#!/bin/sh\nwait\nexit 0\n"
         hook.write_bytes(original)
         hook.chmod(0o700)
         (root / "rc.local").write_text(str(hook) + "\n")
@@ -204,7 +207,14 @@ sh() {
 }
 """
         )
-        for name in ("device.sh", "stock.sh", "stage.sh", "guard.sh", "manage.sh"):
+        for name in (
+            "device.sh",
+            "stock.sh",
+            "stage.sh",
+            "guard.sh",
+            "manage.sh",
+            "voice-boot.sh",
+        ):
             src = tasks[name].decode()
             if name in ("stock.sh", "stage.sh"):
                 expected = src.split('[ "$result" = \'', 1)[1].split("' ]", 1)[0]
@@ -273,6 +283,19 @@ sh() {
             pkg.check(
                 ask.call_count == 2 and speaker.status().complete(), "重复安装错误"
             )
+        # 运行组包后的真实入口。先移开临时副本中的启动器，不会执行 ARM 程序。
+        launcher = data / "lx06-voice/boot.sh"
+        moved = root / "saved-launcher"
+        launcher.rename(moved)
+        try:
+            subprocess.run(
+                ["sh", str(hook)], cwd=root, timeout=10, check=True, capture_output=True
+            )
+            pkg.check(
+                speaker.task("logs").endswith(" BOOT_MISSING"), "包内启动日志缺失"
+            )
+        finally:
+            moved.rename(launcher)
         speaker.task("replace 1", b"invalid", fail=True)
         key = data / "lx06-full/api_key"
         pkg.check(key.read_bytes() == b"synthetic-example", "错误凭据覆盖了旧值")
@@ -311,6 +334,7 @@ def main(path):
         "LICENSE",
         "README.txt",
         "CHECKLIST.md",
+        "USB.md",
         "THIRD-PARTY.md",
         "source/bluez/COPYING",
         "source/sdk/LICENSE",
@@ -332,7 +356,7 @@ def main(path):
             ),
             "Windows 不支持的文件名",
         )
-    for entry in ("quick.py", "usb_stock.py", "baseline.py"):
+    for entry in ("quick.py", "usb_stock.py", "windows_usb.py", "baseline.py"):
         source = (
             pkg.HERE if entry != "baseline.py" else pkg.HERE.parent / "lx06-ssh-setup"
         )
@@ -356,6 +380,7 @@ def main(path):
                 "manage.sh",
                 "quick.py",
                 "usb_stock.py",
+                "windows_usb.py",
                 "baseline.py",
                 "SHA256SUMS",
             }:
