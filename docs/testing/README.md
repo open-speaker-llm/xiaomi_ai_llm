@@ -6,6 +6,10 @@
 
 **先找自己的机型，再找改动过的环节。** 测试步骤说明如何复现。确认是否真的测过，请看各篇中的版本、设备、结果和未执行项。主机回归、真机回放与真人听感分开记录。
 
+## LX06 快速安装预览
+
+[Xiang 实机验证清单](lx06-quick-validation.md) · [分阶段记录](lx06-quick-progress.md) · [本地构建](../../tools/lx06-quickstart/README.md) · [Release 草稿](lx06-quick-release-draft.md)
+
 ## LX06 Muse 语音
 
 [第七版断电恢复、休眠唤醒、插话与长聊](2026-12-28-lx06-muse-v7.md) · [安装和回退](../../device/muse/INSTALL.md) · [历史记录](../../device/muse/HISTORY.md)

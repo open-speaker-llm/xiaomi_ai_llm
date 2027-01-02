@@ -39,6 +39,8 @@
 
 ## LX06 自启动
 
+使用[快装预览](../getting-started/lx06-quick.md)时，安装器只在已核对的维护脚本中增加语音入口。不要再手动添加启动命令。用 `quick.py status` 检查状态。卸载全部后会还原原有维护脚本。
+
 **[公开持久版](../../device/doubao/PUBLIC.md#设置唯一的开机入口)** 只配置 `sh /data/lx06-voice/boot.sh`。豆包和 Muse 共用这个入口。启用 Muse 后请按[安装说明](../../device/muse/INSTALL.md)查询状态。下文是原紧凑包的维护方式，两套启动命令不能同时配置。
 
 需要已通过语音验收的 LX06、已验证的共享运行时和设备原有的开机维护入口。共享运行时的 `core.tar.xz`、`xzdec` 保留在设备 `/data/lx06-full/`，API 密钥也在该目录。按[构建说明](../../tools/lx06-route/README.md#构建)生成紧凑包。

@@ -1,0 +1,723 @@
+"""小爱音箱 Pro LX06 快装。使用已授权的 OpenSSH 连接，电脑只需 Python 标准库。"""
+
+import argparse
+import base64
+import getpass
+import hashlib
+import http.client
+import io
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tarfile
+import warnings
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE.parent / "lx06-ssh-setup"))
+from baseline import VOICE_FILES
+
+SERVICES = {"1": "DeepSeek", "5": "豆包实时语音", "6": "Muse"}
+RC_SHA = "515018aa94eb4937dade12dc0d69890b352af35a5ab5fb8203f9ed10990ac06f"
+MESSAGES = {
+    60: "型号、固件、板号、启动槽、挂载方式或原厂语音文件不匹配。请保留原状。",
+    61: "内存或空间不足，或无法确认余量。请勿删除系统文件。稍后重试。",
+    62: "没有识别到受支持的开机维护入口，或备份与现有脚本不一致。请先检查原安装。",
+    63: "检测到其他版本、文件异常或设备忙。不会覆盖未知内容。请用原安装工具检查。",
+    64: "切换尚未确认。请保持供电，待音箱空闲后查看状态，必要时选「恢复」。",
+    65: "另一个安装器正在运行，或临时目录不可用。",
+    66: "传输校验未通过。请核对下载文件后重新运行。",
+    255: "SSH 未连接或已中断。请核对网络、端口、登录公钥和主机指纹。保持供电，恢复后先查状态。",
+}
+
+
+class Error(Exception):
+    pass
+
+
+def require(test, message):
+    if not test:
+        raise Error(message)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def select(value):
+    require(
+        value and all(c in SERVICES for c in value) and len(value) == len(set(value)),
+        "请输入不重复的编号 1、5、6。",
+    )
+    return "".join(c for c in SERVICES if c in value)
+
+
+def titles(value):
+    return "、".join(SERVICES[c] for c in select(value))
+
+
+@dataclass(frozen=True)
+class Space:
+    ram: int
+    tmp: int
+    data: int
+
+    def route(self, models, size):
+        # V8 分步安装。内存紧时直接让 stage.sh 接收 /data 下的临时归档，不再存第二份。
+        kib = (size + 4095) // 4096 * 4
+        # Muse 但无豆包时，V8 在基础阶段删除约 1.2 MiB 的豆包程序。
+        minimum = 4900
+        if "6" in models:
+            minimum = 7000 if "5" in models else 5750
+        tmp = 24025 if "6" in models else 12001
+        ram = 35525 if "6" in models else 35000
+        require(
+            self.ram >= ram and self.tmp >= tmp and self.data >= minimum, MESSAGES[61]
+        )
+        return "/tmp" if self.ram >= ram + kib and self.tmp >= tmp + kib else "/data"
+
+
+@dataclass(frozen=True)
+class Status:
+    hook: str
+    kind: str
+    stage: str
+    account: str
+    need: str
+    models: str
+
+    @classmethod
+    def parse(cls, value):
+        items = value.split()
+        require(len(items) == 6, MESSAGES[63])
+        s = cls(*items)
+        require(
+            s.hook in ("clean", "pending", "active")
+            and s.kind in ("NEW", "BASE", "VOICE")
+            and s.stage in ("NONE", "STAGED")
+            and s.account in ("EMPTY", "TOKEN", "BOUND")
+            and s.need in ("NONE", "DEEPSEEK", "DOUBAO", "START", "READY", "RESTART"),
+            MESSAGES[63],
+        )
+        if s.kind == "NEW":
+            require(
+                (s.hook == "clean" and s.models == "-")
+                or (s.hook == "pending" and s.models == select(s.models)),
+                MESSAGES[63],
+            )
+        else:
+            require(s.models == select(s.models) and s.hook != "clean", MESSAGES[63])
+        return s
+
+    def complete(self):
+        return (
+            self.hook == "active"
+            and self.need == "READY"
+            and (
+                self.kind == "VOICE" and self.account == "BOUND"
+                if "6" in self.models
+                else self.kind == "BASE"
+            )
+        )
+
+    def show(self):
+        if self.kind == "NEW":
+            print(
+                "尚未安装。"
+                if self.models == "-"
+                else "等待续装 " + titles(self.models)
+            )
+            return
+        print("已选", titles(self.models))
+        print(
+            "开机入口已启用，程序就绪。请用语音核对。"
+            if self.complete()
+            else "安装或启动尚未完成。请保持供电。"
+        )
+
+
+def authorize(number, key):
+    """只联系固定的服务端。不跟随跳转。不发起语音通话。"""
+    if number == "6":
+        return  # SDK 令牌由手机和配对程序验证，不能冒充设备访问令牌。
+    deep = number == "1"
+    conn = http.client.HTTPSConnection(
+        "api.deepseek.com" if deep else "openspeech.bytedance.com", timeout=12
+    )
+    msg = f"{SERVICES[number]} 授权未通过。请检查 Key、服务权限、余额和网络。"
+    try:
+        if deep:
+            conn.request(
+                "GET", "/user/balance", headers={"Authorization": "Bearer " + key}
+            )
+            reply = conn.getresponse()
+            require(reply.status == 200, msg)
+            body = json.loads(reply.read(65536))
+            require(isinstance(body, dict) and body.get("is_available") is True, msg)
+        else:
+            nonce = base64.b64encode(os.urandom(16)).decode()
+            conn.request(
+                "GET",
+                "/api/v3/duplex/realtime/dialogue",
+                headers={
+                    "X-Api-Key": key,
+                    "Upgrade": "websocket",
+                    "Connection": "Upgrade",
+                    "Sec-WebSocket-Key": nonce,
+                    "Sec-WebSocket-Version": "13",
+                },
+            )
+            reply = conn.getresponse()
+            magic = (nonce + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()
+            accept = base64.b64encode(hashlib.sha1(magic).digest()).decode()
+            require(
+                reply.status == 101
+                and reply.getheader("Sec-WebSocket-Accept") == accept,
+                msg,
+            )
+    except (OSError, ValueError, http.client.HTTPException):
+        raise Error(msg) from None
+    finally:
+        conn.close()
+
+
+def credential(number):
+    patterns = {
+        "1": r"[A-Za-z0-9_.-]{16,256}",
+        "5": r"[!-~]{8,511}",
+        "6": r"mgst_[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]",
+    }
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            value = getpass.getpass(
+                SERVICES[number]
+                + (" SDK 令牌" if number == "6" else " API Key")
+                + "（隐藏输入） "
+            )
+        except getpass.GetPassWarning:
+            raise Error(
+                "此窗口不能隐藏输入。请在系统终端或 PowerShell 中运行。"
+            ) from None
+    require(
+        re.fullmatch(patterns[number], value),
+        SERVICES[number] + " 凭据格式不正确，未写入。",
+    )
+    authorize(number, value)
+    return value.encode()
+
+
+def package():
+    files = {}
+    names = {
+        "guard.sh",
+        "manage.sh",
+        "tasks.tar",
+        "base.tar",
+        "pair.tar",
+        "voice.tar",
+        "baseline.py",
+        "quick.py",
+        "usb_stock.py",
+    }
+    for line in (HERE / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+        digest, name = line.split("  ", 1)
+        if name in names:
+            p = HERE / name
+            require(
+                not p.is_symlink() and p.is_file() and name not in files, MESSAGES[66]
+            )
+            data = p.read_bytes()
+            require(sha(data) == digest, MESSAGES[66])
+            files[name] = data
+    require(names == files.keys(), MESSAGES[66])
+    with tarfile.open(fileobj=io.BytesIO(files["tasks.tar"])) as tar:
+        files["list"] = sha(tar.extractfile("tasks.sha256").read())
+    return files
+
+
+def ssh_args(host, port=None, identity=None, hosts=None):
+    require(
+        re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,252}", host),
+        "请输入音箱局域网 IP 或已有 SSH 别名。",
+    )
+    args = [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "PreferredAuthentications=publickey",
+        "-o",
+        "VerifyHostKeyDNS=no",
+        "-o",
+        "StrictHostKeyChecking=yes",
+        "-o",
+        "UpdateHostKeys=no",
+        "-o",
+        "ForwardAgent=no",
+        "-o",
+        "ClearAllForwardings=yes",
+        "-o",
+        "ControlPath=none",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "ServerAliveCountMax=3",
+        "-o",
+        "HostKeyAlgorithms=+ssh-rsa",
+        "-o",
+        "PubkeyAcceptedKeyTypes=+ssh-rsa",
+        "-l",
+        "root",
+    ]
+    if port is not None:
+        require(1 <= port <= 65535, "端口填写错误。")
+        args.extend(["-p", str(port)])
+    if identity:
+        args.extend(
+            [
+                "-o",
+                "IdentitiesOnly=yes",
+                "-i",
+                str(Path(identity).expanduser().resolve()),
+            ]
+        )
+    if hosts:
+        path = Path(hosts).expanduser().resolve().as_posix()
+        require(
+            not any(c in path for c in '"%\n\r'), "主机指纹文件路径含不支持的字符。"
+        )
+        args.extend(["-o", f'UserKnownHostsFile="{path}"'])
+    return args + [host]
+
+
+def checked(result):
+    if result.returncode:
+        raise Error(
+            MESSAGES.get(
+                result.returncode,
+                "设备未确认操作。请勿断电。请检查音箱是否空闲、已解除静音，再查询状态。",
+            )
+        )
+    return result.stdout
+
+
+class Speaker:
+    def __init__(self, ssh, files):
+        self.staging = False
+        self.ssh = ssh
+        self.files = files
+        self.guard = files["guard.sh"].decode() + "\ntarget || exit 60\n"
+        for name, digest in VOICE_FILES.items():
+            self.guard += (
+                f"awk '$2==\"/{name}\"{{bad=1}} END{{exit bad}}' /proc/mounts && "
+                f'[ "$(digest /{name})" = {digest} ] || exit 60\n'
+            )
+
+    def command(self, script):
+        return [*self.ssh, "sh -c " + shlex.quote(script)]
+
+    def run(self, script, data=b"", timeout=180):
+        return checked(
+            subprocess.run(
+                self.command(script),
+                input=data,
+                capture_output=True,
+                timeout=timeout,
+                check=False,
+            )
+        )
+
+    def probe(self):
+        result = self.run(self.guard + 'sample; echo "$ram $tmp $data"').split()
+        require(
+            len(result) == 3 and all(x.isdigit() and len(x) < 10 for x in result),
+            MESSAGES[61],
+        )
+        self.space = Space(*map(int, result))
+        print(
+            f"当前余量（KiB） MemAvailable {self.space.ram}，/tmp {self.space.tmp}，/data {self.space.data}"
+        )
+        return self.space
+
+    @contextmanager
+    def session(self):
+        space = self.probe()
+        require(space.tmp >= 1024 and space.ram >= 4096, MESSAGES[61])
+        # 安装器仅持有一把独立锁。连接断开后释放并清理本次临时目录。
+        lease = (
+            self.guard
+            + """
+exec 7</tmp
+flock -n 7 || exit 65
+w=$(mktemp -d /tmp/lx06-quick.XXXXXX) || exit 65
+trap 'rm -rf "$w"' EXIT
+trap 'exit 1' HUP INT TERM
+echo "$w"
+cat >/dev/null
+"""
+        )
+        with subprocess.Popen(
+            self.command(lease),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        ) as lock:
+            try:
+                work = lock.stdout.readline().strip().decode("ascii")
+                require(
+                    re.fullmatch(r"/tmp/lx06-quick\.[A-Za-z0-9]{6}", work), MESSAGES[65]
+                )
+                self.lock = lock
+                self.cd = f"private {work} && cd {work} || exit 65\n"
+                tasks = self.files["tasks.tar"]
+                self.run(
+                    self.guard
+                    + self.cd
+                    + f"""
+cat >tasks.tar
+[ "$(digest tasks.tar)" = {sha(tasks)} ] || exit 66
+tar -xf tasks.tar && rm tasks.tar || exit 66
+""",
+                    tasks,
+                )
+                self.cd += f'[ "$(digest tasks.sha256)" = {self.files["list"]} ] && sha256sum -c tasks.sha256 >/dev/null || exit 66\n'
+                yield self
+            finally:
+                lock.stdin.close()
+                try:
+                    lock.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    lock.kill()
+
+    def task(self, action, data=b"", *, pair=False):
+        require(self.lock.poll() is None, MESSAGES[255])
+        script = (
+            self.guard + self.cd + "exec sh ./manage.sh " + shlex.join(action.split())
+        )
+        if action.startswith(("key ", "replace ")) or action == "sdk":
+            data += b"\n"
+        if not pair:
+            return self.run(script, data).decode("utf-8").strip()
+        # 配对包直接送入同一连接。只显示广播名，隐藏其余原始输出。
+        with subprocess.Popen(
+            self.command(script),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        ) as proc:
+            try:
+                proc.stdin.write(data)
+                proc.stdin.close()
+                saved = False
+                for line in proc.stdout:
+                    if re.fullmatch(
+                        rb"PAIR_(WINDOW|REFRESH) MuseGadget-?[A-F0-9]{6}", line.strip()
+                    ):
+                        print(
+                            "手机选择",
+                            line.split()[1].decode(),
+                            "，网络选 Use current connection。",
+                            flush=True,
+                        )
+                    elif line.strip() == b"PAIR_SAVED":
+                        saved = True
+                require(
+                    proc.wait() == 0 and saved,
+                    "配对未确认。请检查手机绑定与米家网关，勿重复绑定。",
+                )
+            except BaseException:
+                proc.terminate()
+                raise
+
+    def status(self):
+        return Status.parse(self.task("inspect"))
+
+    def stage(self, models):
+        content = self.files["base.tar"]
+        route = self.probe().route(models, len(content))
+        self.staging = True
+        print("基础安装包暂存位置", route)
+        if route == "/data":
+            result = self.task("stage " + models, content)
+        else:
+            script = (
+                self.guard
+                + self.cd
+                + f"""
+cat >base.tar
+[ "$(digest base.tar)" = {sha(content)} ] || exit 66
+trap 'rm -f base.tar' EXIT
+sh ./manage.sh stage {select(models)} <base.tar
+"""
+            )
+            result = self.run(script, content).decode().strip()
+        require(result == "PUBLIC_STAGED_NO_KEYS_NO_AUTOSTART", MESSAGES[63])
+
+    def backup(self):
+        backup = self.run(
+            self.guard
+            + f"""
+[ "$(digest /etc/rc.local)" = {RC_SHA} ] || exit 60
+cat /etc/rc.local
+"""
+        )
+        require(sha(backup) == RC_SHA, MESSAGES[66])
+        local = Path.home() / "LX06-private"
+        local.mkdir(mode=0o700, exist_ok=True)
+        require(not local.is_symlink(), "备份路径异常。")
+        path = local / "rc.local.original"
+        if not path.exists() and not path.is_symlink():
+            with path.open("xb") as f:
+                f.write(backup)
+                f.flush()
+                os.fsync(f.fileno())
+        require(
+            not path.is_symlink() and path.read_bytes() == backup,
+            "请核对电脑上已有的 rc.local 备份。",
+        )
+        self.run(
+            self.guard
+            + f"""
+d=/data/lx06-stock
+absent "$d" && mkdir -m 700 "$d"
+private "$d" && [ "$(digest /etc/rc.local)" = {RC_SHA} ] || exit 63
+if absent "$d/rc.local"; then
+    cp /etc/rc.local "$d/rc.local"
+    chmod 600 "$d/rc.local"
+    sync
+fi
+regular "$d/rc.local" -rw------- && cmp -s "$d/rc.local" /etc/rc.local || exit 63
+"""
+        )
+        print("已核对电脑和音箱上的原始 rc.local 备份。")
+
+
+def bind(speaker):
+    print("请打开手机 Muse → 设置 → 设备 → 开发者模式 → 允许社区设备，断开蓝牙音频。")
+    gateway = speaker.task("gateway")
+    require(gateway in ("active", "disabled"), "无法确认米家网关状态。")
+    if gateway == "active":
+        print("配对会暂停米家网关。门锁远控和自动化可能中断十多分钟。")
+        require(
+            input("允许本次暂停并恢复网关，请输入「暂停」 ") == "暂停", "已取消配对。"
+        )
+    else:
+        input("手机准备好后按回车开始配对。")
+    try:
+        speaker.task(
+            "pair " + ("pause" if gateway == "active" else "off"),
+            speaker.files["pair.tar"],
+            pair=True,
+        )
+    finally:
+        print("请关闭「允许社区设备」，检查米家网关和相关设备。")
+    require(
+        speaker.task("gateway") == gateway and speaker.status().account == "BOUND",
+        "网关或绑定状态不符，请先核对手机，勿重复绑定。",
+    )
+
+
+def install(speaker, status, models):
+    if status.models != "-":
+        require(
+            models == status.models,
+            "已有其他选择。请先卸载不再使用的服务。要新增服务，请备份后全量卸载再重装。",
+        )
+    if status.complete():
+        print("相同服务已经就绪。保留原有配置和绑定。")
+        return
+    if status.kind == "NEW":
+        speaker.space.route(models, len(speaker.files["base.tar"]))
+    # 先核验所有缺失凭据，再改变基础安装。重试时跳过已保存的凭据。
+    required = []
+    if (status.kind == "NEW" or status.need == "DEEPSEEK") and "1" in models:
+        required.append("1")
+    if (
+        status.kind == "NEW" or status.need in ("DEEPSEEK", "DOUBAO")
+    ) and "5" in models:
+        required.append("5")
+    if "6" in models and status.account == "EMPTY":
+        required.append("6")
+    secrets = {n: credential(n) for n in required}
+    if status.kind == "NEW":
+        speaker.stage(models)
+        status = speaker.status()
+    for n, name in (("1", "DEEPSEEK"), ("5", "DOUBAO")):
+        if status.need == name:
+            require(
+                speaker.task("key " + name, secrets.pop(n)) == "KEY_STORED",
+                MESSAGES[63],
+            )
+            status = speaker.status()
+    if status.need == "RESTART":
+        require(
+            status.hook == "pending",
+            "原有 Muse 服务未就绪。请检查手机授权、静音和网关状态。原有安装保持不变。",
+        )
+        require(speaker.task("restart") == "FULL_READY", MESSAGES[64])
+        status = speaker.status()
+    if status.need == "START":
+        require(speaker.task("start") == "FULL_READY", MESSAGES[64])
+        status = speaker.status()
+    require(status.need == "READY", MESSAGES[64])
+    if "6" in models and status.kind == "BASE":
+        if status.account == "EMPTY":
+            require(
+                speaker.task("sdk", secrets.pop("6")) == "SDK_READY", "令牌保存未确认。"
+            )
+            status = speaker.status()
+        if status.account == "TOKEN":
+            bind(speaker)
+            status = speaker.status()
+        require(status.account == "BOUND", "绑定未确认。")
+        body = speaker.files["voice.tar"] if status.stage == "NONE" else b""
+        require(speaker.task("voice", body) == "VOICE_READY", MESSAGES[64])
+    require(
+        speaker.task("enable") == "ACTIVE" and speaker.status().complete(), MESSAGES[64]
+    )
+    print("安装完成。开机入口已核对。请清空剪贴板，先请小爱报时，再试", titles(models))
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "action",
+        nargs="?",
+        default="install",
+        choices=["install", "status", "remove", "recover", "backup", "key"],
+    )
+    parser.add_argument("--host")
+    parser.add_argument("--port", type=int)
+    parser.add_argument("--identity")
+    parser.add_argument("--known-hosts")
+    args = parser.parse_args()
+    files = package()
+    host = args.host or input("输入音箱 IP 或已有 SSH 别名 ").strip()
+    speaker = Speaker(ssh_args(host, args.port, args.identity, args.known_hosts), files)
+    if args.action == "backup":
+        speaker.backup()
+        return
+    with speaker.session():
+        if args.action == "recover":
+            require(
+                input("撤销中断的卸载或恢复基础服务。输入「恢复」继续 ") == "恢复",
+                "已取消。",
+            )
+            require(
+                speaker.task("recover") in ("RECOVERED", "ROLLED_BACK"), MESSAGES[64]
+            )
+        status = speaker.status()
+        status.show()
+        if args.action == "install":
+            models = status.models
+            if models == "-":
+                models = select(
+                    input(
+                        "1 DeepSeek，5 豆包实时语音，6 Muse。连写可多选，例如 156。请输入编号 "
+                    )
+                )
+            if not status.complete():
+                print(
+                    "即将安装",
+                    titles(models),
+                    "。小爱会短暂停止。管理员可读取凭据。语音和文字可能上传并计费。",
+                )
+                require(
+                    input(
+                        "请确认已备份、音箱空闲、已解除静音，在场人员知情。输入「安装」继续 "
+                    )
+                    == "安装",
+                    "已取消。",
+                )
+            try:
+                install(speaker, status, models)
+            except (
+                Error,
+                OSError,
+                EOFError,
+                KeyboardInterrupt,
+                subprocess.SubprocessError,
+            ):
+                if speaker.staging or status.hook == "pending":
+                    try:
+                        if speaker.task("suspend") == "RESTORED":
+                            print(
+                                "已停止未完成的基础服务。保留续装进度，请检查小爱报时。"
+                            )
+                    except (Error, OSError, subprocess.SubprocessError):
+                        print("未确认恢复结果。保持供电，先查询状态并检查小爱报时。")
+                raise
+        elif args.action == "key":
+            number = select(
+                input("输入要更换凭据的一项编号。已创建身份的 Muse 不能换令牌。 ")
+            )
+            require(
+                len(number) == 1
+                and number in status.models
+                and (number != "6" or status.account == "TOKEN"),
+                "未选中该服务，或已有手机绑定。",
+            )
+            require(
+                speaker.task("replace " + number, credential(number)) == "KEY_STORED",
+                MESSAGES[63],
+            )
+            print("凭据已更新，请清空剪贴板。")
+        elif args.action == "remove" and status.kind != "NEW":
+            print(
+                "1 DeepSeek，5 豆包，6 Muse。移除 Muse 会删除本机绑定。移除全部将恢复原厂语音。"
+            )
+            choice = input("输入要卸载的编号，或输入「全部」 ")
+            remove = status.models if choice == "全部" else select(choice)
+            require(set(remove) <= set(status.models), "包含未安装的服务。")
+            require(
+                input("确认卸载 " + titles(remove) + "，请输入「卸载」 ") == "卸载",
+                "已取消。",
+            )
+            rest = "".join(c for c in status.models if c not in remove)
+            require(
+                speaker.task("remove " + remove)
+                == ("KEPT " + rest if rest else "STOCK"),
+                MESSAGES[64],
+            )
+            after = speaker.status()
+            require(
+                (after.complete() and after.models == rest)
+                if rest
+                else after.kind == "NEW",
+                MESSAGES[64],
+            )
+            print(
+                "已保留 " + titles(rest)
+                if rest
+                else "已撤销语音入口。请测试小爱报时。system0 未改变。"
+            )
+        speaker.probe()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Error as exc:
+        raise SystemExit(str(exc)) from None
+    except (
+        KeyboardInterrupt,
+        EOFError,
+        OSError,
+        ValueError,
+        KeyError,
+        tarfile.TarError,
+        subprocess.SubprocessError,
+    ):
+        raise SystemExit(
+            "操作中断或文件异常。保持供电，检查网络、安装包、Python 和 OpenSSH。重新运行 status 核对。"
+        ) from None

@@ -2,7 +2,7 @@
 
 [English](faq_en.md) · [项目首页](../README.md)
 
-[机型](#models) · [拆机与 SSH](#hardware) · [LX06 试用包](#lx06-trial) · [豆包](#doubao) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [项目特点](#compare) · [费用](#cost) · [风险与许可](#license)
+[机型](#models) · [拆机与 SSH](#hardware) · [LX06 快装预览](#lx06-quick) · [LX06 试用包](#lx06-trial) · [豆包](#doubao) · [离线](#offline) · [电脑常驻](#always-on) · [原厂功能](#native) · [换模型与搜索](#llm) · [声音与灯效](#audio-feedback) · [追问](#followup) · [项目特点](#compare) · [费用](#cost) · [风险与许可](#license)
 
 [观看实机视频](../README.md#视频系列) · [S12A 排障](runbooks/troubleshooting.md#s12a) · [LX06 排障](runbooks/troubleshooting.md#lx06-排障)
 
@@ -25,6 +25,14 @@
 S12A 主板有现成的 JST 串口插座。首次建立 SSH 时，按接线图使用 USB-TTL 和 SH1.0 转 2.54 mm 杜邦 3P 线，串口参数为 115200 8N1。按实际启动分区使用对应的 SSH 手册。涉及写入时，先确认备份和恢复入口。[S12A 从零接入](getting-started/bringup.md)
 
 LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。试用包不会开通 SSH 或刷写固件。
+
+<a id="lx06-quick"></a>
+
+## LX06 能在 Windows 或 Mac 上选装 DeepSeek、豆包和 Muse 吗？
+
+[快装预览](getting-started/lx06-quick.md)支持单选和组合。已有公钥 SSH 和指定开机入口时，电脑执行一条校验命令和一条安装命令。Muse 还需手机确认。卸载可保留其他服务。
+
+预览包尚未发布。原厂首次 SSH 和 Windows USB 救援仍未打通。普通开机、两轮断电和还原结果见[实机清单](testing/lx06-quick-validation.md)。
 
 <a id="lx06-trial"></a>
 

@@ -66,6 +66,8 @@ Ask for the time before installing anything. Use the same question afterwards to
 | **S12 (community-tested)** · hardware id S12 | `1.74.18 / boot1` (blackboard unit) | [Differences vs S12A](docs/reference/s12-model-comparison.md) |
 | **XiaoAI Speaker Pro** · LX06 | `1.94.14 / boot0`, board `3` | [Stock speaker setup](docs/getting-started/bringup.md#lx06) · [DeepSeek (downloadable trial)](docs/getting-started/quickstart.md#lx06-部署) · [Doubao realtime voice (needs persistent runtime)](device/doubao/DEPLOY.md) · [Developer build](tools/lx06-route/README.md#构建) |
 
+**[LX06 quick installer preview](docs/getting-started/lx06-quick.md)** for Mac and Windows lets you select DeepSeek, Doubao Realtime Voice and Muse. It requires authorized SSH and a supported startup script. The package is unpublished. First installation and cold starts still need device tests.
+
 **Already have root SSH on an LX06?** For firmware `1.94.14`, board `3`, `boot0`, [download the trial ZIP](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1) and [run the read-only check](docs/getting-started/quickstart.md#lx06-部署). No compilation or private build files are needed. The trial stops at reboot and **does not include Doubao**.
 
 **Want “呼叫豆包”?** You need a matching persistent runtime and a separate Doubao Voice API key. See [deployment requirements](device/doubao/DEPLOY.md) and [voice commands](device/doubao/README.md) (in Chinese). The DeepSeek trial does not include Doubao.

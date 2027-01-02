@@ -6,6 +6,7 @@
 
 ## 事实
 
+- [LX06 快装预览](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/lx06-quick.md)面向 Mac 和 Windows，可选择 DeepSeek、豆包和 Muse。仍需公钥 SSH 和已知的开机入口。预览包未发布，首次 SSH、两轮断电和 USB 原厂还原待验证。
 - [LX06 豆包实时语音](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/device/doubao/README.md)支持连续对话和播放中插话。源码依赖匹配的持久版运行环境和独立的豆包语音密钥。DeepSeek 免编译试用包不含豆包。
 - S12A 实测 1.54.8 / boot0、1.76.54 / boot1。LX06 实测 1.94.14 / boot0、板号 3。S12（社区实测）见 [S12 与 S12A 差异](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/s12-model-comparison.md)。
 - 原生优先：开灯、天气、报时、音量等仍可交给小爱。不保证每一句都路由正确。DeepSeek 播报暂不支持语音打断。豆包实时语音支持播放中插话。
