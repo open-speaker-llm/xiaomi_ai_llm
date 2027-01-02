@@ -1,6 +1,6 @@
 # boot1 首轮本地判停组件
 
-适用：S12A / MDZ-25-DA，boot1/system1，ROM 1.76.54，以及安装器校验的原生 ASR 基线。已在实机启用并完成现场验收；其他固件、不同已安装版本不能直接套用。项目级[原理](../../docs/concepts/native-first.md#首轮收音与结果提交)、[日常操作](../../docs/runbooks/operations.md#boot1-首轮本地判停)、[排障](../../docs/runbooks/troubleshooting.md#首轮提前截断或启用判停后没有回答)分别维护在现有文档层级；本页负责组件构建、安装与维护边界。
+适用：S12A / MDZ-25-DA，boot1/system1，ROM 1.76.54，以及安装器校验的原生 ASR 基线。已在实机启用并完成现场验收；其他固件、不同已安装版本不能直接套用。项目级[原理](../../docs/concepts/native-first.md#首轮收音与结果提交)、[日常操作](../../docs/advanced/operations.md#boot1-首轮本地判停)、[排障](../../docs/advanced/troubleshooting.md#首轮提前截断或启用判停后没有回答)分别维护在现有文档层级；本页负责组件构建、安装与维护边界。
 
 ## 行为和配置
 
@@ -33,7 +33,7 @@ NATIVE_ENDPOINT_MANAGER=/data/native_endpoint/manager.sh
 - Silero v5 双采样率模型，文件名 `silero_vad_v5.onnx`，SHA256 `6b99cbfd39246b6706f98ec13c7c50c6b299181f2474fa05cbc8046acc274396`。不能替换成接口不同的精简模型。
 - Debian ARMHF glibc `2.36-9+deb12u7` 与 libstdc++ `12.2.0-14+deb12u1`，仅由模型进程的独立加载器使用，不覆盖系统 `/lib`。
 
-来源与选型证据见[模型实验记录](../../docs/history/first-turn-endpoint/neural-vad-20260919.md)。依赖目录应含以下文件及 `runtime.sha256`：
+来源与选型证据见[模型实验记录](../../docs/dev/archive/history/first-turn-endpoint/neural-vad-20260919.md)。依赖目录应含以下文件及 `runtime.sha256`：
 
 ```text
 ld-linux-armhf.so.3  libc.so.6  libdl.so.2  libm.so.6
@@ -102,7 +102,7 @@ sh /data/native_asr.sh status
 
 服务以最长一天的有限运行段循环，临近期限只在空闲时排空并重新加载；未就绪的新轮保留原生收音。原生进程身份变化触发重新关联，旧拒绝证据保留。三次相邻故障后停止重试，间隔一分钟以上的运行故障重新计数；此时 status 报不可用，不能将原生回退描述为判停已恢复。专属管理日志约 1 MiB 后轮换。
 
-停用、重新启用与日常日志按[运维手册](../../docs/runbooks/operations.md#boot1-首轮本地判停)。完整回滚须在空闲时执行**本次安装实际输出**的 `BACKUP/restore.sh`，恢复原客户端、配置、SO，归档指令日志再重启，以免重复回答旧问题；安装包会保留，配置恢复为安装前状态。
+停用、重新启用与日常日志按[运维手册](../../docs/advanced/operations.md#boot1-首轮本地判停)。完整回滚须在空闲时执行**本次安装实际输出**的 `BACKUP/restore.sh`，恢复原客户端、配置、SO，归档指令日志再重启，以免重复回答旧问题；安装包会保留，配置恢复为安装前状态。
 
 ### 旧备份的启动目录准备
 
@@ -135,4 +135,4 @@ BACKUP=/data/endpoint-backup-实际时间
 
 看到 `ENDPOINT_ROLLED_BACK` 后，按运维手册检查客户端与原生 ASR，并实际验证报时和一轮问答；文件恢复或进程启动成功不能替代语音验收。
 
-验收采用[EP1–EP7](../../tests/manual_native_first_cases.md#ep-首轮本地判停)。截至 2026-09-20 已完成静默、超长拒绝与恢复、停顿轻声续说、连续轮、再次唤醒、免唤醒交接及实际回滚/启用；模型现场 RSS 约 27.7 MiB。2026-09-20 已完成整机重启及重启后的静默/停顿续说验收，自动恢复为单模型实例；随后用户实际断电，冷启动后的首问/上下文追问和单实例恢复也通过日志核验。全天稳定性仍未验收；200 轮耐久属于较早常驻包的文件输入，不能冒充最终包全部现场测试。版本哈希、反例和最终结果见[日常验收记录](../../docs/history/first-turn-endpoint/native-daily-20260919.md)。
+验收采用[EP1–EP7](../../tests/manual_native_first_cases.md#ep-首轮本地判停)。截至 2026-09-20 已完成静默、超长拒绝与恢复、停顿轻声续说、连续轮、再次唤醒、免唤醒交接及实际回滚/启用；模型现场 RSS 约 27.7 MiB。2026-09-20 已完成整机重启及重启后的静默/停顿续说验收，自动恢复为单模型实例；随后用户实际断电，冷启动后的首问/上下文追问和单实例恢复也通过日志核验。全天稳定性仍未验收；200 轮耐久属于较早常驻包的文件输入，不能冒充最终包全部现场测试。版本哈希、反例和最终结果见[日常验收记录](../../docs/dev/archive/history/first-turn-endpoint/native-daily-20260919.md)。

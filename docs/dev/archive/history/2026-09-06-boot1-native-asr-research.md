@@ -66,7 +66,7 @@ ARM32 protobuf-c 布局核对：顶层 type 在 `+0x0c`、upward 指针在 `+0x1
 
 ## 复现实验与恢复
 
-探针源码：[native_wake_probe.c](../../device/followup_probe/native_wake_probe.c)。临时安装脚本：[native_wake_probe_setup.sh](../../device/followup_probe/native_wake_probe_setup.sh)。构建与操作见 [工具说明](../../device/followup_probe/README.md)。
+探针源码：[native_wake_probe.c](../../../../device/followup_probe/native_wake_probe.c)。临时安装脚本：[native_wake_probe_setup.sh](../../../../device/followup_probe/native_wake_probe_setup.sh)。构建与操作见 [工具说明](../../../../device/followup_probe/README.md)。
 
 本轮使用额外一层 `/etc/init.d/pns` bind mount，在原有 PCM tap 前增加临时 `LD_PRELOAD`。探针及控制文件只在 `/tmp/boot1-native-wake/`，没有替换 `/data/native_first_client.sh`、配置文件或正式 PCM tap。安装脚本设置 480 秒自动恢复；12:12:31 曾实际触发一次，恢复后 PCM 健康检查通过。最后一轮完成后再次主动恢复，并解除尚未到期的恢复标记。
 

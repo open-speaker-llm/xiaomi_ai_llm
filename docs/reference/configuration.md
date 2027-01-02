@@ -9,12 +9,12 @@
 | 机型 | 设备配置入口 |
 |---|---|
 | LX06 · DeepSeek | 分流包自带经过清单校验的配置。DeepSeek 密钥单独存放在 `/data/lx06-full/api_key` |
-| LX06 · 豆包实时语音 | [duplex10 持久版](../../device/doubao/DEPLOY.md)另读 `/data/lx06-doubao/voice.key`。文件只写一行豆包语音 API Key，属主为 root，权限为 `0600`。保留原 DeepSeek 密钥 |
+| LX06 · 豆包实时语音 | [duplex10 持久版](../../docs/models/doubao-deploy.md)另读 `/data/lx06-doubao/voice.key`。文件只写一行豆包语音 API Key，属主为 root，权限为 `0600`。保留原 DeepSeek 密钥 |
 | S12A | 使用 `/data/native_first.env` 配置模型、语音合成和可选组件 |
 
 ### LX06 分流包
 
-下表说明 DeepSeek 试用包。豆包版另有[会话与灯效规则](../../device/doubao/README.md)。
+下表说明 DeepSeek 试用包。豆包版另有[会话与灯效规则](../../docs/models/doubao.md)。
 
 LX06 分流包从[设备配置模板](../../device/profiles/lx06-1.94.14-full.env)生成。以构建器最终生成的配置为准。修改包内配置时，通过开发机重新构建并校验清单；设备上的密钥文件可以单独更换。
 
@@ -33,7 +33,7 @@ LX06 分流包从[设备配置模板](../../device/profiles/lx06-1.94.14-full.en
 
 | 构建参数 | 包内模型 | 设备密钥文件 | 验证范围 |
 |---|---|---|---|
-| `--backend deepseek`（默认） | `deepseek-flash` | `/data/lx06-full/api_key` | [设备联网与文本问答](../testing/2026-12-13-lx06-parity.md) |
+| `--backend deepseek`（默认） | `deepseek-flash` | `/data/lx06-full/api_key` | [设备联网与文本问答](../dev/2026-12-13-lx06-parity.md) |
 | `--backend glm` | `glm-5.3-flash` | `/data/lx06-full/api_key.glm` | 构建与配置校验 |
 | `--backend kimi` | `kimi-k2.6` | `/data/lx06-full/api_key.kimi` | 构建与配置校验 |
 | `--backend minimax` | `MiniMax-M2.7` | `/data/lx06-full/api_key.minimax` | 构建与配置校验 |
@@ -99,7 +99,7 @@ DeepSeek 默认 `LLM_THINKING=disabled`，GLM 使用 `LLM_REASONING_EFFORT=low`�
 
 搜索使用 `DEEPSEEK_API_KEY`；只有官方 DeepSeek 聊天地址才允许回用通用 `LLM_API_KEY`，不会把其它服务商的通用密钥发送给 DeepSeek。需要系统已有的 `jsonfilter`，不需要 Python、jq 或 Mac 搜索服务。判断本身每轮增加一次模型请求；搜索最多返回三条来源，Search/Fetch 及模型调用分别计费。
 
-配置模式非法、缺 `jsonfilter`、缺可用搜索 key 或超时配置非法时，启动只记一次 warning 并按 off 处理，普通回答继续。新增配置非法时记一次警告并用表中默认值。规划/工具的网络临时故障各自重试，预算不足则停止；200 但规划内容损坏或 `finish_reason` 不是 stop 时不重试。默认联网失败、空结果或无效判断后追加“未联网、不得声称查过、实时信息无法确认”的提示并继续回答；`LLM_WEB_FALLBACK=fail` 可恢复固定失败提示。规划 HTTP 401/403 直接提示“大模型密钥无效，请检查配置。”，402 提示“大模型账户余额不足，请充值后再试。”，不请求最终回答；工具鉴权或余额错误只降级。垫话与固定错误提示不写入历史，ttft 不把垫话当答案首片。只有本轮经过规划、最终传输失败且没有答案（或只有垫话）时，补播一次“暂时无法联网查询，请稍后再试。”。回答用口语说明来源，原始网址保留在客户端日志的 `[WEB] source=` 行。具体行为和限制见[联网搜索参考](native-web-search.md)，操作见[重试与兜底测试](../testing/2026-11-04-web-search-retry.md)。可选 `server` 链路不包含此功能。
+配置模式非法、缺 `jsonfilter`、缺可用搜索 key 或超时配置非法时，启动只记一次 warning 并按 off 处理，普通回答继续。新增配置非法时记一次警告并用表中默认值。规划/工具的网络临时故障各自重试，预算不足则停止；200 但规划内容损坏或 `finish_reason` 不是 stop 时不重试。默认联网失败、空结果或无效判断后追加“未联网、不得声称查过、实时信息无法确认”的提示并继续回答；`LLM_WEB_FALLBACK=fail` 可恢复固定失败提示。规划 HTTP 401/403 直接提示“大模型密钥无效，请检查配置。”，402 提示“大模型账户余额不足，请充值后再试。”，不请求最终回答；工具鉴权或余额错误只降级。垫话与固定错误提示不写入历史，ttft 不把垫话当答案首片。只有本轮经过规划、最终传输失败且没有答案（或只有垫话）时，补播一次“暂时无法联网查询，请稍后再试。”。回答用口语说明来源，原始网址保留在客户端日志的 `[WEB] source=` 行。具体行为和限制见[联网搜索参考](native-web-search.md)，操作见[重试与兜底测试](../dev/2026-11-04-web-search-retry.md)。可选 `server` 链路不包含此功能。
 
 ## 再选文字怎样变成声音
 
@@ -111,7 +111,7 @@ DeepSeek 默认 `LLM_THINKING=disabled`，GLM 使用 `LLM_REASONING_EFFORT=low`�
 
 端侧 `DEVICE_TTS_STREAM=1` 默认逐句合成，PCM 按顺序播放；单句失败会重试，仍失败时可按序原生补播，补播也失败则结束本轮。端侧 TTS 并非只能等待整段 MP3 合成完再播放。组件和协议版本参数见 [ettsc](../../device/ettsc/README.md)。
 
-本机现有的 Dirac 播放适配、音量恢复与参考通道各有固件限制；音效的构建和验证见 [Dirac 组件](../../device/dirac/README.md)，出现音量异常从[排障](../runbooks/troubleshooting.md#7-llm-音量忽大忽小)进入。
+本机现有的 Dirac 播放适配、音量恢复与参考通道各有固件限制；音效的构建和验证见 [Dirac 组件](../../device/dirac/README.md)，出现音量异常从[排障](../advanced/troubleshooting.md#7-llm-音量忽大忽小)进入。
 
 ### TTS 正文首段提前切分
 
@@ -141,7 +141,7 @@ DeepSeek 默认 `LLM_THINKING=disabled`，GLM 使用 `LLM_REASONING_EFFORT=low`�
 
 `DEVICE_TTS_PREWARM=0` 默认关闭，允许 `0/1`；非法值启动告警一次并使用 `0`。仅作用于 native + device 句级流式路径。开启后，在 LLM 请求开始前异步启动同一 `ettsc` 二进制的 `prewarm` 模式：提前完成 TCP/TLS/WebSocket 握手，保留连接等待首个待合成段，使用该连接合成一次后退出。首段可能是未命中 PCM 缓存的搜索垫话；缓存已命中时用于答案首段。后续段继续使用原一次性模式。
 
-必须配套支持 `prewarm` 的新 ettsc。设备旧配置无需增加此项。握手、空闲退出、未完成音频或超时等故障回到普通合成，原有重试和原生兜底预算保持；预连接等待最多 `DEVICE_TTS_TIMEOUT`，失败回退会额外花时间。连接建立后无文本空闲 20 秒退出；回答结束或客户端中断时回收本轮子进程并删除其私有任务目录。IPC、音频及日志仅写私有 `/tmp` 轮次目录，不改私有 env，不新增常驻系统服务。启用和恢复步骤见[实际测试说明](../testing/2026-11-05-tts-prewarm.md)。
+必须配套支持 `prewarm` 的新 ettsc。设备旧配置无需增加此项。握手、空闲退出、未完成音频或超时等故障回到普通合成，原有重试和原生兜底预算保持；预连接等待最多 `DEVICE_TTS_TIMEOUT`，失败回退会额外花时间。连接建立后无文本空闲 20 秒退出；回答结束或客户端中断时回收本轮子进程并删除其私有任务目录。IPC、音频及日志仅写私有 `/tmp` 轮次目录，不改私有 env，不新增常驻系统服务。启用和恢复步骤见[实际测试说明](../dev/2026-11-05-tts-prewarm.md)。
 
 ### TTS 会话内连接复用（实验）
 
@@ -155,7 +155,7 @@ DeepSeek 默认 `LLM_THINKING=disabled`，GLM 使用 `LLM_REASONING_EFFORT=low`�
 
 IPC 使用 `/tmp/native_first_tts.*` 私有目录。每句独立任务目录先写文本与音色，再发布 `queued`；完整 turn 结束并解码成功后发布 PCM 和 `done`。同一时刻仅一个任务，超时任务标记取消并隔离，不能被下一句误用。连接失败时丢弃未完成连接并最多重建一次；仍失败或 worker 不可用时回到原一次性合成、原重试及原生兜底。单句等待最多沿用 `DEVICE_TTS_TIMEOUT`，故障回退可能增加等待。
 
-没有任务时达到空闲阈值会关闭连接并退出 worker；下一轮按需重建。模型仍在生成的轮次有 `round_active` 标记：空闲连接照常释放，worker 等待本轮任务并按需重新建链，轮末移除标记；因此慢回答的后续句子仍能复用。需要配套升级支持 `serve` 的 ettsc，真实生产和声学验收见[实际测试说明](../testing/2026-11-05-tts-persistent.md)。
+没有任务时达到空闲阈值会关闭连接并退出 worker；下一轮按需重建。模型仍在生成的轮次有 `round_active` 标记：空闲连接照常释放，worker 等待本轮任务并按需重新建链，轮末移除标记；因此慢回答的后续句子仍能复用。需要配套升级支持 `serve` 的 ettsc，真实生产和声学验收见[实际测试说明](../dev/2026-11-05-tts-persistent.md)。
 
 ### TTS 提前准备（实验）
 
@@ -167,7 +167,7 @@ IPC 使用 `/tmp/native_first_tts.*` 私有目录。每句独立任务目录先�
 
 原消费者本来就不要求正文首 token 到达才播放；此前合成完成到 FIFO 提交的等待，不能直接归因于等待正文。新增计时在提前准备生效时追加 `player_open`（启动播放器到 FIFO 打开）、`wake→filler_commit`、`wake→answer_commit`。`sent0_*` 对应提前准备垫话，`sent1_*` 对应第一段正文；`sent0_tts_end` 为播放器检测并发布预备结果的时刻，可能晚于 worker 实际合成结束，不应用于精确服务耗时。TCP/TLS 和服务端音频耗时继续查看各句 `[T]`。原有 `[LATENCY]` 键名保持，`tts1`/`pcm1` 对应首段正文，而 `wake→commit1` 是垫话或正文的首次 FIFO 提交，不等于声学出声。`commit1` 按首次提交的 PCM 段计算，垫话与正文的独立提交时刻仍可分别查看。
 
-恢复原时序：设 `DEVICE_TTS_EARLY_START=0` 后按原维护流程在空闲时重启；仍可保留会话内复用。验证步骤与尚未执行的真人验收见[提前准备测试说明](../testing/2026-11-06-tts-early-start.md)。
+恢复原时序：设 `DEVICE_TTS_EARLY_START=0` 后按原维护流程在空闲时重启；仍可保留会话内复用。验证步骤与尚未执行的真人验收见[提前准备测试说明](../dev/2026-11-06-tts-early-start.md)。
 
 ### 转 LLM 提示音
 
@@ -196,7 +196,7 @@ IPC 使用 `/tmp/native_first_tts.*` 私有目录。每句独立任务目录先�
 | `LATENCY_LOG_MAX_LINES` | `200` | `/tmp/native_first_latency.log` 最近行数，允许 20–2000 |
 | `ETTSC_TIMING` | `0` | `0/1`，端侧流式 ettsc 输出可选 `[T]` 毫秒计时到各次合成日志 |
 
-非法值只警告一次并回退到表中默认值，警告不打印输入值。新增计时日志只记阶段、时间、PCM 长度、分段数和重试次数，保存在 `/tmp`；原有对话日志的内容保持现状。FIFO 提交时间不等于声学首声。字段、离线统计和录音校准见[诊断参考](diagnostics.md#m03-分段计时)，实际操作见[M03 验收说明](../testing/2026-11-04-latency-trace.md)。
+非法值只警告一次并回退到表中默认值，警告不打印输入值。新增计时日志只记阶段、时间、PCM 长度、分段数和重试次数，保存在 `/tmp`；原有对话日志的内容保持现状。FIFO 提交时间不等于声学首声。字段、离线统计和录音校准见[诊断参考](diagnostics.md#m03-分段计时)，实际操作见[M03 验收说明](../dev/2026-11-04-latency-trace.md)。
 
 ## 会话与可选组件
 
@@ -213,7 +213,7 @@ IPC 使用 `/tmp/native_first_tts.*` 私有目录。每句独立任务目录先�
 | `NATIVE_ENDPOINT_ENABLED` | boot1 首轮判停开关，须先完整安装判停包 |
 | `NATIVE_DIALOG_INPUT_GUARD` | 对少量明确缺对象短句提示补充，不是收音判停 |
 
-不要仅凭开关为 1 判断组件可用。安装与验证顺序见[逐步完善对话](../getting-started/conversation.md)，运行健康状态见[日常操作](../runbooks/operations.md)。
+不要仅凭开关为 1 判断组件可用。安装与验证顺序见[逐步完善对话](../advanced/conversation.md)，运行健康状态见[日常操作](../advanced/operations.md)。
 
 ### 用结束语退出追问
 
@@ -247,4 +247,4 @@ IPC 使用 `/tmp/native_first_tts.*` 私有目录。每句独立任务目录先�
 
 ## 修改后怎么生效
 
-S12A 先[备份实际配置](../runbooks/operations.md#修改配置)，在音箱空闲时停止客户端，编辑 `/data/native_first.env`。按[原来的启动方式](../runbooks/operations.md#客户端)启动。只有已配置自启动时才使用 `/data/init.sh`。随后复测原厂报时和模型回答，确认后端、声音和追问行为。
+S12A 先[备份实际配置](../advanced/operations.md#修改配置)，在音箱空闲时停止客户端，编辑 `/data/native_first.env`。按[原来的启动方式](../advanced/operations.md#客户端)启动。只有已配置自启动时才使用 `/data/init.sh`。随后复测原厂报时和模型回答，确认后端、声音和追问行为。

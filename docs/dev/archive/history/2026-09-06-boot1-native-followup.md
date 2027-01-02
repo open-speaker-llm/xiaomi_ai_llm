@@ -1,6 +1,6 @@
 # 2026-09-06：boot1 原生识别接入 LLM 连续追问
 
-本轮已将 [NONWAKEUP 研究入口](2026-09-06-boot1-native-asr-research.md) 实现为音箱端功能，安装到 S12A boot1 / ROM 1.76.54。已接通 LLM 播放完成 → 原生 ASR-only → 当前 LLM session → 下一次播放和续听。安装说明见 [原生追问组件](../../device/native_asr/README.md)。
+本轮已将 [NONWAKEUP 研究入口](2026-09-06-boot1-native-asr-research.md) 实现为音箱端功能，安装到 S12A boot1 / ROM 1.76.54。已接通 LLM 播放完成 → 原生 ASR-only → 当前 LLM session → 下一次播放和续听。安装说明见 [原生追问组件](../../../../device/native_asr/README.md)。
 
 ## 已取得的证据
 

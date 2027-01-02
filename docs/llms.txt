@@ -6,8 +6,8 @@
 
 ## 事实
 
-- [LX06 豆包实时语音](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/device/doubao/README.md)支持连续对话和播放中插话。源码依赖匹配的持久版运行环境和独立的豆包语音密钥。DeepSeek 免编译试用包不含豆包。
-- S12A 实测 1.54.8 / boot0、1.76.54 / boot1。LX06 实测 1.94.14 / boot0、板号 3。S12（社区实测）见 [S12 与 S12A 差异](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/s12-model-comparison.md)。
+- [LX06 豆包实时语音](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/models/doubao.md)支持连续对话和播放中插话。需匹配的持久版运行环境和独立的豆包语音密钥。DeepSeek 免编译试用包不含豆包。
+- S12A 实测 1.54.8 / boot0、1.76.54 / boot1。LX06 实测 1.94.14 / boot0、板号 3。S12（社区实测）见 [S12 与 S12A 差异](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/s12.md)。
 - 原生优先：开灯、天气、报时、音量等仍可交给小爱。不保证每一句都路由正确。DeepSeek 播报暂不支持语音打断。豆包实时语音支持播放中插话。
 - 客户端在音箱上。豆包会话直接收发音频。普通分流的语音识别走小米云，大模型走配置的云 API，EdgeTTS 走微软在线语音合成。可选的本机 Silero VAD 只判断说完没有，不是大模型。
 - LX06 验证包由音箱直连 DeepSeek 和 EdgeTTS。S12A 选择直连、设备端 TTS 和小米语音识别时也可脱离常驻电脑。
@@ -16,17 +16,20 @@
 - 2026-11-06 合并的 [PR #17](https://github.com/open-speaker-llm/xiaomi_ai_llm/pull/17)：设备端流式 LLM 接管时“咚咚”加绿灯，联网搜索先播“搜索中，请稍等。”，完整回答后“咚”一声；启用 boot1 实时追问后，结束音播完再进入绿灯常亮的收听窗口。绿灯原本就有，native_multirounds 跳过结束音。配置见 LLM_ROUTE_BEEP、LLM_END_BEEP、LLM_WEB_FILLER。
 - LX06 和 S12A 都能在符合条件时自动接管开放问题。LX06 从最终识别文本判断，S12A 可根据原厂结果或失败播报接管。LX06 的 DeepSeek 分流响双声并亮绿灯，播报时用绿色跑马灯，收尾单声结束后才启动原厂实时续听。
 - 普通分流的口头结束语由 FOLLOWUP_EXIT_ENABLED 控制。S12A 示例关闭，LX06 验证包开启。启用后，追问窗口里单独说出“结束对话 / 退出对话 / 停止对话 / 不聊了 / 退下”才会直接结束。真人收听验收尚未完成。
-- S12A 可从串口和 SSH 入手。LX06 原厂机首次接入需拆机连接 Micro-USB。已有 root SSH 和恢复入口的 1.94.14 机主可[下载试用包](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)，无需自行收集四份构建材料。1.94.13 暂不支持安装，已有 SSH 时可参与[只读比对](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06-compare)。
+- S12A 可从串口和 SSH 入手。LX06 原厂机首次接入需拆机连接 Micro-USB。已有 root SSH 和恢复入口的 1.94.14 机主可[下载试用包](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)，无需自行收集四份构建材料。1.94.13 暂不支持安装，已有 SSH 时可参与[只读比对](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/lx06-trial.md#lx06-compare)。
 - 自有代码 MIT。device/ettsc/src/gec_v2.rs 为 LGPL-3.0-only。音箱端 EdgeTTS 无需单独配置合成密钥。模型与搜索用量由服务商计费。
 
 ## 文档
 
 - [本项目特点](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/faq.md#compare)
+- [文档中心（四层）](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/README.md)
+- [我这台从哪开始](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/README.md)
+- [模型与服务](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/models/README.md)
+- [进阶与排障](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/advanced/README.md)
 - [按任务查找](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/README.md#按任务查找)
 - [LX06 分流包与输入](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md)
-- [运行和恢复](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/operations.md)
-- [按症状排障](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/troubleshooting.md)
-- [测试记录](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/testing/README.md)
+- [运行和恢复](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/advanced/operations.md)
+- [按症状排障](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/advanced/troubleshooting.md)
 - [能力与实测结果](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/status.md)
 - [项目页](https://open-speaker-llm.github.io/xiaomi_ai_llm/): 中文首页
 - [English](https://open-speaker-llm.github.io/xiaomi_ai_llm/en/): English landing page
@@ -39,9 +42,9 @@
 - [English README](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/README_en.md): English README
 - [FAQ Markdown](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/faq.md): 中文 FAQ 源文
 - [English FAQ Markdown](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/faq_en.md): English FAQ source
-- [从零接入](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md): 串口与 SSH
+- [S12A 接入](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/s12a.md): 串口、SSH 与客户端
+- [LX06 接入](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/lx06.md): 原厂机与持久部署
 - [设备与准备](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/hardware.md): 型号和工具
-- [跑通第一轮](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md): 部署客户端
 - [配置参考](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/configuration.md): 切换模型和结束语
 
 ## 视频

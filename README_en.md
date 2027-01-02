@@ -1,4 +1,5 @@
 <a id="xiaomi-ai-speaker-llm-assistant"></a>
+<!-- hero: pending author final copy -->
 
 # XiaoAI speakers × DeepSeek and Doubao Realtime Voice
 
@@ -42,11 +43,11 @@
 
 | What you do | What happens |
 |---|---|
-| **Say “小爱同学，呼叫豆包”** | On LX06, start talking at the double chime. Interrupt mid-reply. Say “退出豆包” to return to XiaoAI. [Commands and lights](device/doubao/README.md) |
+| **Say “小爱同学，呼叫豆包”** | On LX06, start talking at the double chime. Interrupt mid-reply. Say “退出豆包” to return to XiaoAI. [Commands and lights](docs/models/doubao.md) |
 | **Say “小爱同学” as usual** | XiaoAI handles time checks and lights. [Matching questions](docs/concepts/native-first.md#4-识别之后交给谁回答) go to the model without a second command. |
 | **Turn off the computer** | The LX06 package contacts the cloud directly. On S12A [use on-speaker TTS](docs/faq_en.md#always-on), direct model access and Xiaomi recognition for follow-ups. |
 | **Ask for AI news from the last three days** | S12A with direct DeepSeek access [decides when to search](docs/reference/native-web-search.md) using your question and its context. News calls for dates and sources. A description of West Lake can come straight from the model. |
-| **Ask XiaoAI to turn on a light during playback** | In the [S12A `boot1` test](docs/history/2026-09-09-parallel-wake-reference.md#验证), the answer continued while the light switched on and off. Voice interruption of DeepSeek playback is unavailable on the S12A. |
+| **Ask XiaoAI to turn on a light during playback** | On S12A `boot1`, the answer continued while the light switched on and off (see [capability matrix](docs/status.md#双系统能力对照)). Voice interruption of DeepSeek playback is unavailable on the S12A. |
 | **After hearing about West Lake, ask “When should I visit?”** | With [follow-ups enabled](docs/faq_en.md#followup), speak again without the wake word. For DeepSeek, LX06 and S12A `boot1` listen live. If cues are on, wait for the chime to end. S12A `boot0` records first, then sends the file to Xiaomi. |
 
 The LX06 DeepSeek trial disables automatic web search and local first-turn endpoint detection. The persistent Doubao build supports on-demand DeepSeek search and a separate question after you call DeepSeek by name. Voice examples are in Mandarin. [Test results](docs/status.md) · [Handoff cue](asset/route-beep/dongdong_523.wav) · [YouTube demo](https://www.youtube.com/watch?v=1R8bhbN42KE)
@@ -62,15 +63,16 @@ Ask for the time before installing anything. Use the same question afterwards to
 
 | Speaker | Tested firmware | Where to start |
 |---|---|---|
-| **Original Xiaomi AI Speaker** · S12A (MDZ-25-DA) | `1.54.8 / boot0` or `1.76.54 / boot1` | [UART and SSH](docs/getting-started/bringup.md#s12a) · [Already have SSH](docs/getting-started/quickstart.md#s12a-部署) |
-| **S12 (community-tested)** · hardware id S12 | `1.74.18 / boot1` (blackboard unit) | [Differences vs S12A](docs/reference/s12-model-comparison.md) |
-| **XiaoAI Speaker Pro** · LX06 | `1.94.14 / boot0`, board `3` | [Stock speaker setup](docs/getting-started/bringup.md#lx06) · [DeepSeek (downloadable trial)](docs/getting-started/quickstart.md#lx06-部署) · [Doubao realtime voice (needs persistent runtime)](device/doubao/DEPLOY.md) · [Developer build](tools/lx06-route/README.md#构建) |
+| **(pick a path)** | — | [**Which speaker is mine?**](docs/devices/README.md) |
+| **Original Xiaomi AI Speaker** · S12A (MDZ-25-DA) | `1.54.8 / boot0` or `1.76.54 / boot1` | [Full bring-up and install](docs/devices/s12a.md) |
+| **S12 (community-tested)** · hardware id S12 | `1.74.18 / boot1` (blackboard unit) | [Differences vs S12A](docs/devices/s12.md) |
+| **XiaoAI Speaker Pro** · LX06 | `1.94.14 / boot0`, board `3` | [Stock setup](docs/devices/lx06.md) · [Trial package](docs/devices/lx06-trial.md) · [Doubao (persistent runtime)](docs/models/doubao-deploy.md) · [Developer build](tools/lx06-route/README.md#构建) |
 
-**Already have root SSH on an LX06?** For firmware `1.94.14`, board `3`, `boot0`, [download the trial ZIP](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1) and [run the read-only check](docs/getting-started/quickstart.md#lx06-部署). No compilation or private build files are needed. The trial stops at reboot and **does not include Doubao**.
+**Already have root SSH on an LX06?** For firmware `1.94.14`, board `3`, `boot0`, [download the trial ZIP](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1) and [run the read-only check](docs/devices/lx06-trial.md). No compilation or private build files are needed. The trial stops at reboot and **does not include Doubao**.
 
-**Want “呼叫豆包”?** You need a matching persistent runtime and a separate Doubao Voice API key. See [deployment requirements](device/doubao/DEPLOY.md) and [voice commands](device/doubao/README.md) (in Chinese). The DeepSeek trial does not include Doubao.
+**Want “呼叫豆包”?** You need a matching persistent runtime and a separate Doubao Voice API key. See [deployment requirements](docs/models/doubao-deploy.md) and [voice commands](docs/models/doubao.md) (in Chinese). The DeepSeek trial does not include Doubao.
 
-**On `1.94.13`?** Keep your current firmware. This ZIP does not support it. If you have SSH, you can share a [read-only comparison](docs/getting-started/bringup.md#lx06-compare). The tested first connection to a stock speaker requires opening the case. The project does not distribute a tool to enable SSH.
+**On `1.94.13`?** Keep your current firmware. This ZIP does not support it. If you have SSH, you can share a [read-only comparison](docs/devices/lx06-trial.md#lx06-compare). The tested first connection to a stock speaker requires opening the case. The project does not distribute a tool to enable SSH.
 
 > [!IMPORTANT]
 > Only modify a device you own or have permission to use. Check your [hardware and firmware](docs/reference/hardware.md) first. Opening the case or writing a partition can damage the speaker or void the warranty. Stop before writing if you lack a backup or recovery method. Other firmware and models are untested.
@@ -79,16 +81,16 @@ Ask for the time before installing anything. Use the same question afterwards to
 
 **Internet access and your own model API key are required.** Xiaomi's cloud handles recognition. The LLM generates text and online speech synthesis (TTS) reads it aloud. API and search requests may incur charges. [Data flow](docs/faq_en.md#offline) · [Costs](docs/faq_en.md#cost)
 
-**Can I turn off my computer?** Yes with the verified LX06 package. The S12A example expects a TTS server by default. To run without it, use `LLM_PIPELINE=native`, [install ettsc and set TTS_ENGINE=device](docs/getting-started/quickstart.md#2-选好回答的声音从哪里来), and use Xiaomi recognition for follow-ups.
+**Can I turn off my computer?** Yes with the verified LX06 package. The S12A example expects a TTS server by default. To run without it, use `LLM_PIPELINE=native`, [install ettsc and set TTS_ENGINE=device](docs/devices/s12a.md#2-选好回答的声音从哪里来), and use Xiaomi recognition for follow-ups.
 
 ## Quick links
 
 | Task | Guide |
 |---|---|
-| Check status, read logs or stop | [S12A](docs/runbooks/operations.md#s12a) · [Read-only diagnostics](docs/reference/diagnostics.md) · [LX06 manager](docs/runbooks/operations.md#lx06-日常操作) |
-| Change settings | [S12A voice](docs/reference/configuration.md#再选文字怎样变成声音) · [Chimes](docs/reference/configuration.md#转-llm-提示音) · [LX06 package](docs/reference/configuration.md#lx06-分流包) |
-| Enable follow-ups and startup | [By firmware](docs/getting-started/conversation.md) · [Autostart](docs/runbooks/autostart.md) |
-| Troubleshoot | [S12A symptoms](docs/runbooks/troubleshooting.md#s12a) · [LX06 status and logs](docs/runbooks/troubleshooting.md#lx06-排障) |
+| Check status, read logs or stop | [S12A](docs/advanced/operations.md#s12a) · [Read-only diagnostics](docs/reference/diagnostics.md) · [LX06 manager](docs/advanced/operations.md#lx06-日常操作) |
+| Change settings | [Models hub](docs/models/README.md) · [S12A voice](docs/reference/configuration.md#再选文字怎样变成声音) · [LX06 package](docs/reference/configuration.md#lx06-分流包) |
+| Enable follow-ups and startup | [By firmware](docs/advanced/conversation.md) · [Autostart](docs/advanced/autostart.md) |
+| Troubleshoot | [S12A symptoms](docs/advanced/troubleshooting.md#s12a) · [LX06 status and logs](docs/advanced/troubleshooting.md#lx06-排障) |
 
 This project runs the client on the speaker: no relay PC or Docker, and native XiaoAI wake and home controls stay. [Switch models on S12A](docs/faq_en.md#llm) when needed.
 
@@ -114,12 +116,12 @@ S12A uses `LLM_WEB_SEARCH=auto` by default when calling DeepSeek directly. Each 
 
 | Bilibili · Mandarin | Related guide |
 |---|---|
-| [06 · Doubao on the Pro — interrupt anytime](https://www.bilibili.com/video/BV18hS3zsEMN/) · 4:41 | [Doubao commands](device/doubao/README.md) · [Deployment](device/doubao/DEPLOY.md) |
-| [05 · Two generations of XiaoAI speakers](https://www.bilibili.com/video/BV12eCfzKECQ/) · 4:37 | [LX06 checks](docs/getting-started/quickstart.md#lx06-验收) |
+| [06 · Doubao on the Pro — interrupt anytime](https://www.bilibili.com/video/BV18hS3zsEMN/) · 4:41 | [Doubao commands](docs/models/doubao.md) · [Deployment](docs/models/doubao-deploy.md) |
+| [05 · Two generations of XiaoAI speakers](https://www.bilibili.com/video/BV12eCfzKECQ/) · 4:37 | [LX06 checks](docs/devices/lx06-trial.md#lx06-验收) |
 | [04 · Listen for the handoff and end cues](https://www.bilibili.com/video/BV16W4E6XEtv/) · 3:57 | [Audio and lights](docs/faq_en.md#audio-feedback) |
-| [03 · Ask for news, then turn on the light](https://www.bilibili.com/video/BV1bu4u6GEEL/) · 1:40 | [Parallel wake test](docs/history/2026-09-09-parallel-wake-reference.md) |
+| [03 · Ask for news, then turn on the light](https://www.bilibili.com/video/BV1bu4u6GEEL/) · 1:40 | [Routing and status cues](docs/concepts/native-first.md) |
 | [02 · How routing works](https://www.bilibili.com/video/BV1Vzja69ELB/) | [Conversation flow](docs/concepts/native-first.md) |
-| [01 · DeepSeek on the original speaker](https://www.bilibili.com/video/BV1ShjG6tEVz/) | [S12A checks](docs/getting-started/quickstart.md#5-按顺序完成三条验证) |
+| [01 · DeepSeek on the original speaker](https://www.bilibili.com/video/BV1ShjG6tEVz/) | [S12A checks](docs/devices/s12a.md#5-按顺序完成三条验证) |
 
 <a id="repository-layout"></a>
 

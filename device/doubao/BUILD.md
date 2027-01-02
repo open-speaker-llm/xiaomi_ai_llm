@@ -1,6 +1,6 @@
 # 构建和校验 LX06 豆包稳定版
 
-`duplex10` 对应的源码位于 `device/doubao/`。[固定清单](releases/duplex10.sha256) 包含 7 项 SHA-256。[使用说明](README.md) · [部署条件](DEPLOY.md) · [验证记录](VALIDATION.md)
+`duplex10` 对应的源码位于 `device/doubao/`。[固定清单](releases/duplex10.sha256) 包含 7 项 SHA-256。[使用说明](../../docs/models/doubao.md) · [部署条件](../../docs/models/doubao-deploy.md) · [验证记录](VALIDATION.md)
 
 在 Mac 仓库根目录执行命令。下文的本地测试和构建不会打开麦克风、调用豆包、读取语音密钥或安装到音箱。首次下载 Rust 依赖可能需要联网。已有依赖缓存时可设置 `CARGO_NET_OFFLINE=true`。
 

@@ -6,7 +6,7 @@
 
 开发机位于仓库根目录，使用已有 Python 环境，不安装依赖、不使用真实 key。音箱验收应先核对当前 boot、客户端安装来源及恢复点，由维护者按匹配版本的部署流程同步活动客户端、组合包内副本及清单；本轮未部署设备。
 
-设备使用 native/device/句级流式链路，`BACKEND=deepseek`、`LLM_WEB_SEARCH=auto`，S3 的 `LATENCY_TRACE_ENABLED=1`。保留已有私有配置，不复制它到仓库或测试记录中。若另行测试缓存，只改真实配置中的唯一有效 `LLM_WEB_FILLER_CACHE` 赋值（默认 `0`），客户端空闲时按[操作手册](../runbooks/operations.md#客户端)重启。
+设备使用 native/device/句级流式链路，`BACKEND=deepseek`、`LLM_WEB_SEARCH=auto`，S3 的 `LATENCY_TRACE_ENABLED=1`。保留已有私有配置，不复制它到仓库或测试记录中。若另行测试缓存，只改真实配置中的唯一有效 `LLM_WEB_FILLER_CACHE` 赋值（默认 `0`），客户端空闲时按[操作手册](../advanced/operations.md#客户端)重启。
 
 ## 开发机步骤与预期
 

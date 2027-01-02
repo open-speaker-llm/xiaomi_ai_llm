@@ -1,179 +1,67 @@
 <a id="从零打通小爱音箱到-llm"></a>
 <a id="1-最终要实现什么"></a>
 
-# 从零接入：先取得可靠的维护入口
+# 从零接入（已迁移）
 
-[文档中心](../README.md) › **准备** → [首次问答](quickstart.md) → [追问](conversation.md) → [自启动](../runbooks/autostart.md)
+设备分型号指南已迁到 **[docs/devices/](../devices/README.md)**。本页保留旧书签锚点，正文请打开对应机型文档。
 
-先翻到音箱底部看型号，再对照[设备与实测固件](../reference/hardware.md)。SSH 是在电脑上登录音箱、上传文件和维护服务的通道。**能用小爱 App 控制音箱，不能证明 SSH 可用。**
+[文档中心](../README.md) › [支持的音箱](../devices/README.md) · [S12A](../devices/s12a.md) · [LX06](../devices/lx06.md)
 
-| 现在的情况 | 下一步 |
+| 锚点 / 主题 | 新位置 |
 |---|---|
-| 初代 S12A，还不能登录 | [查看恢复条件和串口接线](#s12a) |
-| S12A 已有 SSH | [核对固件和分区](../reference/hardware.md#核对-s12a-系统) → [上传客户端](quickstart.md#s12a-部署)，跳过串口与写分区步骤 |
-| 小爱音箱 Pro，系统代号 LX06 | [原厂机准备与首次登录](#lx06) · [已能登录，直接查看试用包](quickstart.md#lx06-部署) |
-| 型号、板号或固件对不上 | 停在这里。先查看[实测范围](../status.md#双系统能力对照)，不要尝试其他机型的写入步骤 |
+| S12A 全流程 | [devices/s12a.md](../devices/s12a.md) |
+| LX06 原厂首次接入 | [devices/lx06.md](../devices/lx06.md) |
+| LX06 只读比对 | [devices/lx06-trial.md#lx06-compare](../devices/lx06-trial.md#lx06-compare) |
+| 先在电脑上准备（S12A） | [devices/s12a.md#先在电脑上准备](../devices/s12a.md#先在电脑上准备) |
+| 串口与 boot0 SSH | [devices/s12a.md#4-先通过串口进入音箱](../devices/s12a.md#4-先通过串口进入音箱) · [boot0 手册](../advanced/boot0-ssh.md) |
+| 补齐另一套系统 | [devices/s12a.md#5-补齐另一套系统](../devices/s12a.md#5-补齐另一套系统) · [boot1 手册](../advanced/boot1-ssh.md) |
+| 自启动与日常 | [autostart.md](../advanced/autostart.md) · [conversation.md](../advanced/conversation.md) |
 
-> [!WARNING]
-> 仅操作自有或已获授权的设备。拆机、修改启动项和写系统分区可能造成数据丢失或无法开机。涉及写入系统前，确认已有可核验的备份并能恢复。[风险与隐私](../../README.md#开源与法律免责声明)
+<a id="lx06"></a>
 
 ## LX06
 
-**先在小爱音箱 App 中核对固件，再决定是否拆机。** 试用包仅适用于小爱音箱 Pro（LX06）`1.94.14`、板号 `3`、`boot0`。已能用 SSH 以 root 登录的机主可直接[检查试用条件](quickstart.md#lx06-部署)。使用 `1.94.13` 的机主请保留原固件，只做[只读比对](#lx06-compare)。
-
-### 原厂机第一次接入
-
-1. **确认原厂语音正常。** 让音箱联网，问“小爱同学，现在几点了？”听到正确报时后再继续。
-2. **先确认手上有适用于这台设备的维护和恢复途径。** 项目还未发布从原厂状态取得临时 root 和 SSH 的工具。只有音箱、固件和仓库源码时，请先保留原状。试用包不能开通 SSH。不要使用下方 S12A 的串口或分区步骤。
-3. **了解接线条件。** 我们实测的首次接入方式必须拆机。需要电脑和支持数据传输的 Micro-USB 线，无需 USB 转串口线。拆机前断开电源。下图中，银色屏蔽罩右上方、黑色排线左上方的小银色插座就是 Micro-USB。仅插线不会开通 SSH。
-
-[![LX06 主板。Micro-USB 位于银色屏蔽罩右上方](../assets/lx06-mainboard-in-chassis.jpg)](../assets/lx06-mainboard-in-chassis.jpg)
-
-实测机通过 USB 加载临时启动镜像，再通过局域网登录 SSH。临时接入没有刷写固件。后来为保留重启后的 SSH，另行修改了 `system0`。试用助手不会修改系统分区。详见 [LX06 临时 SSH 与两轮断电复验记录](../testing/2026-11-10-lx06-ssh.md)。
-
-### 验证首次登录
-
-在已获授权且开通 SSH 的设备上，确认音箱和电脑网络互通。准备音箱地址、端口和现有登录凭据。在**电脑**终端执行以下只读检查。示例使用实测机的端口 `2222`，请换成自己的地址和端口，并沿用已有的密钥参数。首次连接先核对主机指纹。
-
-```sh
-ssh -p 2222 root@192.0.2.10 'id -u && micocfg_model && uci -c /usr/share/mico get version.version.ROM'
-```
-
-三行结果应依次为 `0`、`LX06`、`1.94.14`。连接失败请核对地址、端口和登录方式。结果不符时停止。符合后进入[试用包与首次问答](quickstart.md#lx06-部署)。机主无需下载源码或准备构建文件。
+**先在小爱音箱 App 中核对固件。** 试用包适用于小爱音箱 Pro（LX06）`1.94.14`、板号 `3`、`boot0`。原厂机还没有 SSH 时，请阅读 **[LX06 首次接入](../devices/lx06.md)**，不要使用 S12A 串口或分区步骤。已能 SSH 登录的机主见 **[试用包](../devices/lx06-trial.md#lx06-部署)**。固件 `1.94.13` 请保留原版本，只做[只读比对](#lx06-compare)。
 
 <a id="lx06-compare"></a>
 
-### 1.94.13 已有 SSH，怎样参与兼容性验证？
+### 1.94.13 比对
 
-**保留现有固件，先不要安装。** USB 能连上 SSH，只说明可以登录。试用包要求在正常启动的原厂语音系统里运行。若当前只进入了临时恢复系统，先说明这一点，不要为了比对切换分区或写入固件。
-
-只在自己的或已获授权的 LX06 上操作。在电脑上单独下载 [lx06-compare.sh](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/download/lx06-1.94.14-trial.1/lx06-compare.sh) 和 [校验文件](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/download/lx06-1.94.14-trial.1/lx06-compare.sh.sha256)。无需下载 ZIP。可先[查看脚本](../../tools/lx06-route/lx06-compare.sh)。它只读取机型、固件版本、板号、启动和挂载信息，比对八个原厂语音文件。它不写文件、不重启服务、不读取密钥，也不会自动提交结果。
-
-1. 在下载目录运行 `shasum -a 256 -c lx06-compare.sh.sha256`。Linux 也可用 `sha256sum -c lx06-compare.sh.sha256`。看到 `lx06-compare.sh: OK` 后继续。
-2. 在**电脑**终端沿用已能登录的 SSH 命令。把下面的示例端口和地址换成自己的。若原命令用了私钥或 SSH 别名，保留原参数，在末尾加上 `'sh -s' < lx06-compare.sh`。
-
-   ```sh
-   ssh -p 22 root@192.0.2.10 'sh -s' < lx06-compare.sh
-   ```
-
-3. 如愿意协助测试，请在 [Issue #33](https://github.com/open-speaker-llm/xiaomi_ai_llm/issues/33) 只粘贴 `LX06_COMPARE_V1` 到 `END_LX06_COMPARE` 的内容，并注明是正常系统还是临时恢复系统。请勿上传完整终端截图、SSH 命令、IP、序列号、固件、日志或密钥。
-
-`same` 表示文件与 `1.94.14` 基准一致，`different` 表示不同，`mounted` 表示路径被临时挂载覆盖，`unreadable` 表示无法读取。即使八项全是 `same`，仍需在 `1.94.13` 真机验证启动、问答和恢复。请勿绕过版本检查。
+说明与脚本用法见 **[lx06-trial.md#lx06-compare](../devices/lx06-trial.md#lx06-compare)**（与 [lx06.md](../devices/lx06.md#lx06-compare) 摘要一致）。
 
 <a id="3-准备-mac-环境"></a>
+<a id="先在电脑上准备"></a>
 
 ## 先在电脑上准备
 
-下列源码准备适用于 S12A 和自行构建的开发者。LX06 机主请使用[上方的首次接入说明](#lx06)。
-
-先问“小爱同学，现在几点了”。如果原厂报时已经异常，先恢复原厂语音。准备一台有 Git、SSH 和 SCP 的电脑，以及自己的模型 API 密钥。密钥保存在私有配置里。
-
-还没有源码时，在电脑终端执行一次。已有源码时直接进入仓库根目录。
-
-```sh
-git clone https://github.com/open-speaker-llm/xiaomi_ai_llm.git
-cd xiaomi_ai_llm
-```
-
-后文的**电脑**命令都从这里开始。**音箱**命令需要先登录音箱。S12A 使用[登录别名 xiaomi](../README.md#文档约定)。所有地址和串口名都要换成自己的值。
+S12A 与自行构建的开发者：见 **[s12a.md#先在电脑上准备](../devices/s12a.md#先在电脑上准备)**。LX06 机主请使用 **[lx06.md](../devices/lx06.md)**。
 
 <a id="2-完整路线图"></a>
 <a id="1-先看要走过的几步"></a>
 <a id="s12a"></a>
 
-## 1. S12A 接入步骤
+## S12A
 
-还没有源码时，先[在电脑上准备](#先在电脑上准备)。先确认备份和恢复途径，再考虑写分区。已经可以登录时，跳到[首次问答](quickstart.md#s12a-部署)。
-
-| 阶段 | 为什么需要 | 何时可以继续 |
-|---|---|---|
-| 串口与恢复 | SSH 尚未建立时，需要能看到启动过程并进入恢复入口 | 能读取日志、确认系统和恢复条件 |
-| 首个系统的 SSH | 用网络可靠地备份和上传文件 | 可登录，已有可核验备份 |
-| 第一轮问答 | 先验证原生与 LLM 两条链路 | 原厂报时、天气、模型问答分别通过 |
-| 另一套系统 | 设备可能切换启动槽位，只打通一边容易失联 | 两边均单独验证 SSH 与语音功能 |
-| 追问和首轮判停 | 在基本闭环稳定后逐项改善对话 | 每个组件安装后独立验收 |
-| 自启动 | 让部署在整机重启后仍可恢复 | 不手动启动也能完成真实对话 |
-
-两套系统共用 `/data`，但原生服务版本不同；背景见[启动链路与双系统](../concepts/boot-and-partitions.md)。
+完整独立指南：**[devices/s12a.md](../devices/s12a.md)**（串口 → boot0/boot1 SSH → 客户端 → 验收）。
 
 <a id="4-先通过串口进入音箱"></a>
 
-## 2. 接上串口，确认恢复条件
-
-实测主板有 JST 串口插座，无需焊接。先确认串口仍可用于救援。用 USB-TTL 模块（例如 CH340）连接 `TXD/RXD/GND` 三根线。收发交叉、地线共地，串口参数为 115200、8N1。**不要接电源脚。** 建立 SSH 后仍需保留串口，以便在系统无法启动时恢复。
-
-![USB-TTL 模块与杜邦线接线示例](../assets/usb-ttl-uart-adapter.jpg)
-
-上图是 CH340 一类 USB-TTL 模块的接线示例，只需要接 `TXD/RXD/GND` 三根线；`TXD` 和 `RXD` 要与音箱侧交叉连接，`GND` 共地，`5V/3V3` 不需要接到音箱主板。
-
-![小米 AI 音箱 S12A 主板上的 JST 串口插座位置](../assets/s12a-mainboard-uart-jst.jpg)
-
-上图是拆开后的 S12A 主板参考，串口使用主板上的白色 JST 插座。不同批次的丝印和插座朝向可能略有差异，接线前先确认 `TX/RX/GND`，不要把电源脚误接到串口线上。
-
-<details>
-<summary>串口转接线采购参考及实物图</summary>
-
-### 串口转接线采购参考
-
-本项目实际购买并使用的是 **SH1.0 转 2.54 mm 杜邦端子线（3P、约 20 cm）**。购买平台上的商品标题和规格选项可能写作：
-
-- 搜索关键词：`SH1.0 转 2.54 杜邦 3P 端子线 20CM`
-- 实购规格选项：`SH1.0转2.54杜邦端子线-3P`
-- 杜邦端选择：连接常见带排针的 USB-TTL 模块时，选 **2.54 mm 杜邦母头**
-
-![SH1.0 转 2.54 mm 杜邦 3P 端子线实购参考](../assets/sh1.0-to-dupont-3p-purchase-reference.jpg)
-
-截图仅用于确认线材类型和检索关键词，店铺、价格及库存可能变化，不作为指定购买渠道。收到线后先用万用表确认三根线与插头针脚的对应关系；**不要只按线色判断 `TX/RX/GND`，也不要连接 USB-TTL 模块的 `5V/3V3` 电源脚。**
-
-</details>
-
-在 Mac 上查看串口，替换下面的设备名再连接。
-
-```sh
-ls /dev/tty.*
-screen /dev/tty.usbserial-3120 115200
-```
-
-退出 screen：`Ctrl+A → K → Y`。
-
-
-串口连接后先读取启动日志，确认设备、当前系统和可以使用的恢复入口。原始 boot0 固件曾提供 failsafe；如果 boot0 内核已经被替换，入口可能不存在。项目实机有过[原始 failsafe 丢失的记录](../history/journey.md#14-学费failsafe-永久丢失)，不能仅凭 `boot_part=boot0` 判断还能进入。
+串口接线、日志与恢复条件：**[s12a.md#4-先通过串口进入音箱](../devices/s12a.md#4-先通过串口进入音箱)**。
 
 <a id="5-打通-boot0-ssh"></a>
 
-## 3. 打通第一套系统的 SSH
-
-按 [boot0 SSH 手册](../runbooks/boot0-ssh.md)核对适用前提，完成临时入口、备份、SSH hook 和验证。若当前设备已在可用系统中提供 SSH，不为照搬路线重复刷写；按实际状态进入下一步。
-
-在开发机配置 `xiaomi` 别名后，验证：
-
-```sh
-ssh xiaomi
-```
-
-首次连接需核对身份。主机密钥变化时先确认设备与系统切换原因，再处理旧记录；不要把清除主机密钥当作所有连接问题的修复。
+**[s12a.md#5-打通-boot0-ssh](../devices/s12a.md#5-打通-boot0-ssh)** · [boot0 SSH 手册](../advanced/boot0-ssh.md)
 
 <a id="6-上传音箱端文件并首次联调"></a>
 
-## 4. 先跑通一轮原生与 LLM 问答
-
-按 [S12A 快速上手](quickstart.md#s12a-部署)上传客户端、配置模型和语音合成。依次验证原厂报时、天气和 DeepSeek 问答。已绑定灯具时再试开灯。首轮通过后再加追问或判停组件。
-
-开发电脑在这里负责部署。仅选择 server LLM/TTS 时，才需要[额外启动服务端](../reference/server.md)。
+上传客户端与首轮问答：**[s12a.md#s12a-部署](../devices/s12a.md#s12a-部署)**。
 
 <a id="7-打通-boot1"></a>
+<a id="5-补齐另一套系统"></a>
 
-## 5. 补齐另一套系统
-
-能够登录 boot0，并不能证明 boot1 也能登录；共享 `/data` 也不意味着原生语音服务相同。按 [boot1 SSH 手册](../runbooks/boot1-ssh.md)处理匹配固件，保持至少一套可启动系统和串口恢复条件。
-
-切到 boot1 后，按快速上手的 [guard 步骤](quickstart.md#3-boot1-补齐失败提示拦截)安装快速拦截器，再重复三条首轮验证。启动分区变更与串口恢复见[日常操作](../runbooks/operations.md#切换系统)。两套系统要分别验收，不复制 boot0 的原生音频库覆盖 boot1。日后控制 OTA 和维护镜像见[双系统维护](../runbooks/owner-maintenance.md)。
+**[s12a.md#5-补齐另一套系统](../devices/s12a.md#5-补齐另一套系统)** · [boot1 SSH 手册](../advanced/boot1-ssh.md)
 
 <a id="8-配置断电自启动"></a>
 <a id="9-下一步读什么"></a>
 
-## 6. 从可用走向日常使用
-
-首轮通过后，按[逐步完善对话](conversation.md)选择原生追问和首轮本地判停。它们是两种不同的收听入口，分别安装、分别验收；本地判停安装器还要求匹配已知基线，不能把新设备视为自动满足条件。
-
-最后配置[自启动](../runbooks/autostart.md)，通过整机重启核验，再把[日常操作](../runbooks/operations.md)作为常用入口。每一步不符合预期时，先停在这一层，按[排障手册](../runbooks/troubleshooting.md)定位。
+自启动与追问：**[autostart.md](../advanced/autostart.md)** · **[conversation.md](../advanced/conversation.md)** · **[troubleshooting.md](../advanced/troubleshooting.md)**

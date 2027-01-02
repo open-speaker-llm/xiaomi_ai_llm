@@ -15,7 +15,7 @@
 
 切换前 Kimi 配置和运行日志备份：`/data/deepseek-default-backup-20260906-201436/`。
 此次仅部署运行配置，未更改音箱脚本、TTS、追问组件或固件。
-操作步骤见 [日常运维：切换 LLM](../runbooks/operations.md#切换-llm默认-deepseek)。
+操作步骤见 [日常运维：切换 LLM](../../../advanced/operations.md#切换-llm默认-deepseek)。
 
 ## 后续语音验证汇总
 

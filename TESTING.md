@@ -12,7 +12,7 @@
 
 本页维护“怎样验证”；某个版本已经通过什么、仍缺什么，统一看[当前状态](docs/status.md)及其证据链接。
 
-每轮功能优化都必须交付一份[实际测试说明](docs/testing/README.md)，写清版本、准备、逐步操作、预期现象、失败记录与恢复方法。用户暂不测试时照常交付说明，并把真人验收保持为未执行；自动化通过不能替代它。
+每轮功能优化都必须交付一份[实际测试说明](docs/dev/README.md)，写清版本、准备、逐步操作、预期现象、失败记录与恢复方法。用户暂不测试时照常交付说明，并把真人验收保持为未执行；自动化通过不能替代它。
 
 ## 验证文档和网站
 
@@ -81,19 +81,19 @@ node --check docs/find.js
 
 | 改动范围 | 必跑 |
 |---|---|
-| native DeepSeek 联网搜索 | 完整自动化、真实 jsonfilter/BusyBox 独立 API；[联网搜索实际步骤](docs/testing/2026-11-02-web-search.md)及原生路由、播放与追问复验 |
+| native DeepSeek 联网搜索 | 完整自动化、真实 jsonfilter/BusyBox 独立 API；[联网搜索实际步骤](docs/dev/2026-11-02-web-search.md)及原生路由、播放与追问复验 |
 | 服务端 LLM/TTS/ASR | 完整自动化测试 |
 | 主客户端状态机或路由 | 自动化 + M1/M2/M3 |
 | 播放 freeze/replay | 自动化 + M1/M2/M3/B3 |
 | boot1 兼容、guard 或失败文案 | 自动化 + P3/S2，含重启及原生报时对照 |
 | 首轮判停、路由记录或常驻管理 | 自动化 + EP1–EP7；模型/ABI 改动另需 ARM 独立测试及真实模型回放 |
 | 追问相关 | 自动化 + F1/F2；boot1 另跑 F-NATIVE 和设备 ABI/提示音隔离；旧 PCM 路线跑 F-PCM |
-| 结束语、自启动或只读诊断 | 自动化 + [第二轮人工步骤](docs/testing/2026-10-30-operations-and-conversation.md)中对应项目；结束语另跑 F-EXIT |
-| 会话换题、缓存、协议模块或发布预检 | 自动化 + [第三轮实际步骤](docs/testing/2026-10-30-session-and-maintenance.md)；涉及原生恢复另做 ARM 编译及匹配设备独立验证 |
+| 结束语、自启动或只读诊断 | 自动化 + [第二轮人工步骤](docs/dev/2026-10-30-operations-and-conversation.md)中对应项目；结束语另跑 F-EXIT |
+| 会话换题、缓存、协议模块或发布预检 | 自动化 + [第三轮实际步骤](docs/dev/2026-10-30-session-and-maintenance.md)；涉及原生恢复另做 ARM 编译及匹配设备独立验证 |
 | 仅文档 | 相对链接与标题锚点、Mermaid 渲染、命令运行位置、`git diff --check` |
 
 ## 5. 提交验证结果
 
-说明对应提交或安装包、测试环境、通过/失败/跳过项，以及实机测试的边界。原始录音、私有配置、完整对话和固件资产不提交仓库，证据描述放入[历史记录](docs/history/README.md)。
+说明对应提交或安装包、测试环境、通过/失败/跳过项，以及实机测试的边界。原始录音、私有配置、完整对话和固件资产不提交仓库，证据描述放入 [docs/dev/](docs/dev/README.md) 与 [archive/history](docs/dev/archive/history/)。
 
 文档修改后检查导航是否仍能走通；操作步骤迁移时保留必要的旧锚点。确认 `git status --short`，避免把本机产物一并提交。

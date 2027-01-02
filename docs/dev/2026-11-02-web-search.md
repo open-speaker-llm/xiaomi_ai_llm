@@ -71,7 +71,7 @@ tail -f /tmp/native_first_client.log
 
 ## 关闭与恢复
 
-仅关闭功能：把音箱 `/data/native_first.env` 中的唯一有效赋值设置为 `LLM_WEB_SEARCH=off`，空闲时按[客户端操作](../runbooks/operations.md#客户端)重启。无需删除密钥或修改原生组件。
+仅关闭功能：把音箱 `/data/native_first.env` 中的唯一有效赋值设置为 `LLM_WEB_SEARCH=off`，空闲时按[客户端操作](../advanced/operations.md#客户端)重启。无需删除密钥或修改原生组件。
 
 需要撤回脚本版本时，在当前 boot1、客户端空闲且私有配置和启动入口仍与备份时一致的条件下，于音箱执行：
 

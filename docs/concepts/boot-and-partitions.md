@@ -4,7 +4,7 @@
 
 同一份客户端在 boot0 和 boot1 上会面对不同的小米服务，原因藏在启动链路里。先分清三个层次：**boot 负责启动内核，system 提供原生系统，data 保存两边共用的文件。**
 
-本页描述项目实测 S12A 的布局和已有核验，不是对你手中设备的实时检查。型号见[硬件参考](../reference/hardware.md)，具体写入和恢复步骤见[双系统维护](../runbooks/owner-maintenance.md)。
+本页描述项目实测 S12A 的布局和已有核验，不是对你手中设备的实时检查。型号见[硬件参考](../reference/hardware.md)，具体写入和恢复步骤见[双系统维护](../advanced/owner-maintenance.md)。
 
 <a id="2-完整启动链路"></a>
 
@@ -95,6 +95,6 @@ bind mount 可以在运行时让某个路径指向另一份文件，例如替换
 
 原生升级或失败切换机制可能改变启动槽位。只打通一边的 SSH，切到另一边就可能失联；只改一边 `rc.local`，另一边能 SSH 却不会自动启动助手。关闭 OTA 也不等于关闭所有失败切换。
 
-这里有一个容易忽略的恢复条件：原始 boot0 的 failsafe 入口可能随内核覆盖而丢失。项目中发生过这样的事故，见[探索记录](../history/journey.md#14-学费failsafe-永久丢失)。因此，不能只靠“切回 boot0”推断一定能进入救援模式。
+这里有一个容易忽略的恢复条件：原始 boot0 的 failsafe 入口可能随内核覆盖而丢失。项目中发生过这样的事故，见[探索记录](../dev/archive/history/journey.md#14-学费failsafe-永久丢失)。因此，不能只靠“切回 boot0”推断一定能进入救援模式。
 
-操作前确认实际启动环境、备份、目标备用分区和串口恢复能力。切换命令集中在[日常操作](../runbooks/operations.md#切换系统)，镜像校验与受控升级在[维护手册](../runbooks/owner-maintenance.md)，助手的后期启动入口见[自启动](../runbooks/autostart.md)。
+操作前确认实际启动环境、备份、目标备用分区和串口恢复能力。切换命令集中在[日常操作](../advanced/operations.md#切换系统)，镜像校验与受控升级在[维护手册](../advanced/owner-maintenance.md)，助手的后期启动入口见[自启动](../advanced/autostart.md)。

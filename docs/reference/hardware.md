@@ -10,7 +10,7 @@
 |---|---|---|
 | 初代小米 AI 音箱（S12A，产品型号 MDZ-25-DA） | `boot0` `1.54.8`、`boot1` `1.76.54` | [核对系统](#核对-s12a-系统) · [准备串口](../getting-started/bringup.md#s12a) |
 | S12（社区实测；零售型号未核实） | `boot1` `1.74.18`（黑板） | [与 S12A 的差异与边界](s12-model-comparison.md) |
-| 小爱音箱 Pro（LX06） | `boot0` `1.94.14`、板号 `3`、只读根分区 `/dev/mtdblock4` | [核对条件](../getting-started/bringup.md#lx06) · [核对系统](../../tools/lx06-route/README.md#安装前核对) · [接豆包](../../device/doubao/DEPLOY.md) |
+| 小爱音箱 Pro（LX06） | `boot0` `1.94.14`、板号 `3`、只读根分区 `/dev/mtdblock4` | [核对条件](../devices/lx06.md#lx06) · [核对系统](../../tools/lx06-route/README.md#安装前核对) · [接豆包](../../docs/models/doubao-deploy.md) |
 
 ### S12A
 
@@ -62,7 +62,7 @@ awk '$2=="/" {print $1, $3, $4}' /proc/mounts
 
 ### LX06
 
-[接入前检查](../getting-started/bringup.md#lx06) · [免编译试用包](../getting-started/quickstart.md#lx06-部署)
+[接入前检查](../devices/lx06.md#lx06) · [免编译试用包](../devices/lx06-trial.md#lx06-部署)
 
 部署前通过现有 SSH 核对 `micocfg_model`、ROM、板号、启动分区和实际根分区。命令和预期值见[安装前核对](../../tools/lx06-route/README.md#安装前核对)。分流包复用原厂收音和判停，软件运行内存及私有包目录由管理器检查。
 
@@ -81,4 +81,4 @@ S12A 自建端侧 TTS 时需要 Rust、Zig 和 cargo-zigbuild，原生追问及�
 
 小米识别与设备原生服务继续沿用音箱自身的联网环境。本项目无需额外的小米云账号轮询程序，这不意味着摆脱小米云依赖。
 
-下一步按机型选择 [S12A 串口与 SSH](../getting-started/bringup.md#s12a)、[S12A 已有 SSH](../getting-started/quickstart.md#s12a-部署)或 [LX06 接入条件](../getting-started/bringup.md#lx06)。
+下一步按机型选择 [S12A 串口与 SSH](../getting-started/bringup.md#s12a)、[S12A 已有 SSH](../getting-started/quickstart.md#s12a-部署)或 [LX06 接入条件](../devices/lx06.md#lx06)。

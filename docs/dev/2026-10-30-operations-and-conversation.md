@@ -135,7 +135,7 @@ tail -n 60 /tmp/native_first_autostart.log
 
 实际 native + server 配置应显示 `dependency=tts`，探测 `TTS_SERVER`；server 模式应显示 `dependency=server`，探测 `SERVER`。服务不可达时仍按既有等待预算和 `START_WITHOUT_SERVER` 决定启动。日志不得输出 URL 凭据和密钥。
 
-异常时保留日志，恢复事先备份的 init 脚本及实际配置，再按[自启动说明](../runbooks/autostart.md)检查。不要为测试第二种模式临时覆盖生产密钥或破坏可用组件。
+异常时保留日志，恢复事先备份的 init 脚本及实际配置，再按[自启动说明](../advanced/autostart.md)检查。不要为测试第二种模式临时覆盖生产密钥或破坏可用组件。
 
 ## E. 旧 Mac ASR 路线的兼容检查
 

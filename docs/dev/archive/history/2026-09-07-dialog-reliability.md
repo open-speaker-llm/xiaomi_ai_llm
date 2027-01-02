@@ -30,4 +30,4 @@
 - 稳定原生组件 ARM 交叉编译通过；独立设备进程验证 JsonCpp ABI、重复 Finish、旧会话动作隔离、15 项提示音隔离和 18 个唤醒回调组合。测试不启动原生服务、不录音、不调用云端或家居操作。
 - 提交整理仅调整测试隔离目录及文档，生产客户端与最后安装版本一致。客户端 SHA256：`beac3ab1f05cbff3aaeb6506b3ed85d677357c62c2789ec7d741786b64b901d8`；`native_asr.so` SHA256：`1417d670342a2ed237aea0e0caba740a96e19ad524f131d7e73d63c1b9086cc2`。
 
-细节见[追问唤醒交接](2026-09-07-native-followup-wake-handoff.md)、[网络异常根因](2026-09-07-native-finish-timeout.md)、[播放期间原生回调与串音](2026-09-07-playback-native-parallel.md)、[追问音量回归](2026-09-07-followup-volume-regression.md)。真实验收入口见[人工测试用例](../../tests/manual_native_first_cases.md)。
+细节见[追问唤醒交接](2026-09-07-native-followup-wake-handoff.md)、[网络异常根因](2026-09-07-native-finish-timeout.md)、[播放期间原生回调与串音](2026-09-07-playback-native-parallel.md)、[追问音量回归](2026-09-07-followup-volume-regression.md)。真实验收入口见[人工测试用例](../../../../tests/manual_native_first_cases.md)。

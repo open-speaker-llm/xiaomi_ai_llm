@@ -17,7 +17,7 @@
   <meta property="og:description" content="按机型核对固件、SSH、运行组件和恢复入口。">
   <meta property="og:url" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/install.html">
   <meta property="og:image" content="https://open-speaker-llm.github.io/xiaomi_ai_llm/assets/bilibili-lx06.jpg">
-  <link rel="stylesheet" href="site.css?v=20261226-4">
+  <link rel="stylesheet" href="site.css?v=20270102">
 </head>
 <body>
   <header class="top">
@@ -36,30 +36,30 @@
   </header>
   <main class="wrap guide">
     <h1>第一次安装</h1>
-    <p class="lead">先<a href="models.html">核对型号和固件</a>。问一句“小爱同学，现在几点了”，确认原厂报时正常。准备好联网的电脑、SSH 客户端和自己的模型 API 密钥。</p>
+    <p class="lead">先<a href="models.html">核对型号和固件</a>，或从 <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/README.md">我这台从哪开始</a> 分流。问一句“小爱同学，现在几点了”，确认原厂报时正常。准备好联网的电脑、SSH 客户端和自己的模型 API 密钥。</p>
     <p class="warning">只操作自有或已获授权的音箱。写系统分区前先确认备份和恢复入口。已有 SSH 时，跳过建立 SSH 的步骤。请勿把密钥提交到仓库。<a href="faq.html#license">风险与隐私</a></p>
     <div class="models">
       <article id="s12a">
         <h2><span>S12A</span>安装音箱客户端</h2>
         <ol>
-          <li><strong>检查 SSH。</strong> 还不能登录时，先看<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#s12a">串口和恢复条件</a>。实测主板有 JST 插座，无需焊接。准备十字螺丝刀、USB-TTL 和 SH1.0 转 2.54 mm 杜邦 3P 线。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#2-接上串口确认恢复条件">查看接线图</a></li>
+          <li><strong>检查 SSH。</strong> 还不能登录时，先看<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/s12a.md">S12A 完整接入</a>。实测主板有 JST 插座，无需焊接。准备十字螺丝刀、USB-TTL 和 SH1.0 转 2.54 mm 杜邦 3P 线。</li>
           <li><strong>上传四个文件。</strong> 在音箱上创建私有配置 <code>/data/native_first.env</code>，填入模型密钥。保留已有配置。</li>
           <li><strong>选择声音。</strong> 模板默认使用电脑上的<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/reference/server.md#准备与启动">语音合成服务</a>。要关掉电脑，选音箱直连模型和设备端 TTS，用 Rust、Zig 和 cargo-zigbuild 构建 <code>ettsc</code>。</li>
-          <li><strong>先听完整回答。</strong> 依次验证原厂报时、天气和模型回答。之后按固件选择<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/conversation.md">追问组件</a>。</li>
+          <li><strong>先听完整回答。</strong> 依次验证原厂报时、天气和模型回答。之后按固件选择<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/advanced/conversation.md">追问组件</a>。</li>
         </ol>
         <div class="pair">
-          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#s12a-部署">打开 S12A 安装命令 →</a>
-          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/autostart.md#s12a">设置自启动 →</a>
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/s12a.md#s12a-部署">打开 S12A 安装命令 →</a>
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/advanced/autostart.md#s12a">设置自启动 →</a>
         </div>
       </article>
       <article id="lx06">
         <h2><span>LX06</span>小爱音箱 Pro</h2>
         <ol>
-          <li><strong>原厂机，还没有 SSH。</strong> 实测方式需拆机连接内部 Micro-USB。开通 SSH 的工具尚未发布，请先保留原状。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06">查看接入条件和首次登录检查</a></li>
-          <li><strong>已能登录，固件为 1.94.13。</strong> 请保留现有固件。仅做<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/bringup.md#lx06-compare">只读比对</a>，不要安装下方试用包。</li>
+          <li><strong>原厂机，还没有 SSH。</strong> 实测方式需拆机连接内部 Micro-USB。开通 SSH 的工具尚未发布，请先保留原状。<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/lx06.md">查看接入条件和首次登录检查</a></li>
+          <li><strong>已能登录，固件为 1.94.13。</strong> 请保留现有固件。仅做<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/lx06-trial.md#lx06-compare">只读比对</a>，不要安装下方试用包。</li>
           <li><strong>已能登录，固件为 1.94.14。</strong> 板号 3、boot0 的机主可<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1">下载 DeepSeek 试用包和校验文件</a>。无需寻找四份材料。试用包不含豆包。</li>
           <li><strong>在电脑上校验并解压。</strong> 先运行 <code>bash install.sh check</code>。通过后运行 <code>bash install.sh</code>。等到 <code>FULL_READY</code> 再验证报时和问答。</li>
-          <li><strong>要用“呼叫豆包”。</strong> 需要匹配的持久版运行环境和独立的豆包语音 API Key，见<a href="faq.html#doubao">豆包说明</a>与<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/device/doubao/DEPLOY.md">部署条件</a>。</li>
+          <li><strong>要用“呼叫豆包”。</strong> 需要匹配的持久版运行环境和独立的豆包语音 API Key，见<a href="faq.html#doubao">豆包说明</a>与<a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/models/doubao-deploy.md">部署条件</a>。</li>
         </ol>
         <figure class="lx06-port">
           <a href="assets/lx06-mainboard-in-chassis.jpg" aria-label="查看 LX06 主板原图">
@@ -68,7 +68,7 @@
           <figcaption>圈内为 Micro-USB 接口。点击可查看原图。</figcaption>
         </figure>
         <div class="pair">
-          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/getting-started/quickstart.md#lx06-部署">接 DeepSeek（试用包） →</a>
+          <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/devices/lx06-trial.md">接 DeepSeek（试用包） →</a>
           <a href="faq.html#doubao">接豆包实时语音 →</a>
           <a href="https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/tools/lx06-route/README.md#构建">开发者构建 →</a>
         </div>

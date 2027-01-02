@@ -81,7 +81,7 @@ LLM_WEB_TEST_FAULT=""
 LLM_WEB_TIMEOUT=8
 ```
 
-仅作用于 `LLM_PIPELINE=native`、`BACKEND=deepseek`。每次进入 LLM 的问题增加一次结构化判断请求；需要搜索时再增加一次搜索或读取请求及资料输入 token，所以首声可能变慢。单次判断默认 4 秒、单次工具默认 8 秒，判断、工具、退避及重试共用 12 秒总预算；最终回答单独受 `LLM_DIRECT_TIMEOUT` 约束。老配置中显式设置的超时仍保留；升级时没有配置联网搜索的用户仍默认 auto，会增加规划及可能的工具费用。配置允许值、默认值及非法值处理见[配置参考](configuration.md#联网搜索)。`LLM_WEB_TEST_FAULT` 仅测试时使用，正常运行留空，非空会在启动时醒目告警；故障类型与操作见[重试验收说明](../testing/2026-11-04-web-search-retry.md)。
+仅作用于 `LLM_PIPELINE=native`、`BACKEND=deepseek`。每次进入 LLM 的问题增加一次结构化判断请求；需要搜索时再增加一次搜索或读取请求及资料输入 token，所以首声可能变慢。单次判断默认 4 秒、单次工具默认 8 秒，判断、工具、退避及重试共用 12 秒总预算；最终回答单独受 `LLM_DIRECT_TIMEOUT` 约束。老配置中显式设置的超时仍保留；升级时没有配置联网搜索的用户仍默认 auto，会增加规划及可能的工具费用。配置允许值、默认值及非法值处理见[配置参考](configuration.md#联网搜索)。`LLM_WEB_TEST_FAULT` 仅测试时使用，正常运行留空，非空会在启动时醒目告警；故障类型与操作见[重试验收说明](../dev/2026-11-04-web-search-retry.md)。
 
 官方工具使用 `DEEPSEEK_API_KEY`，仅在聊天地址为官方 DeepSeek 地址时才回用 `LLM_API_KEY`。HTTP 临时文件使用私有目录，密钥不放入搜索请求的命令行参数；返回体最多 128 KiB，拒绝损坏 JSON、NUL 和空内容。网页读取只接受会话中已有的公共 DNS 网址，拒绝 IP、localhost、内网域名和含凭据的链接；不保证受登录、反爬或站点政策限制的页面可读取。
 
@@ -91,7 +91,7 @@ LLM_WEB_TIMEOUT=8
 
 LX06 重新构建时使用 `--web-search off`，核对包摘要后部署。不要改动已安装包内的配置。
 
-S12A 将实际配置中的唯一有效赋值改为 `LLM_WEB_SEARCH=off`，在音箱空闲时按[客户端操作](../runbooks/operations.md#客户端)重启，后续问题不做联网判断或搜索。此开关不关闭 DeepSeek 聊天自身所需的网络。
+S12A 将实际配置中的唯一有效赋值改为 `LLM_WEB_SEARCH=off`，在音箱空闲时按[客户端操作](../advanced/operations.md#客户端)重启，后续问题不做联网判断或搜索。此开关不关闭 DeepSeek 聊天自身所需的网络。
 
 维护源码为 `device/lib/native_web.sh`，由开发机生成器嵌入单文件客户端。修改后执行：
 
