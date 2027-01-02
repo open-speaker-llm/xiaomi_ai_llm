@@ -38,13 +38,13 @@
 
 **[看初代实拍 · 新闻还在播，灯已经亮了](https://www.bilibili.com/video/BV1bu4u6GEEL/)**
 
-1. **等人说完。** “说明日期和来源……”停一下，再补一句“最好每条一句话”。S12A `boot1` 启用首轮本地判停后，可以保留短暂停顿后的补充。[另一场独立测试](../history/first-turn-endpoint/native-daily-20260919.md#最终接入与-c2-验收2026-09-20-0000)记录了约 1.5 秒的停顿。更长的停顿仍可能结束收音。
+1. **等人说完。** “说明日期和来源……”停一下，再补一句“最好每条一句话”。S12A `boot1` 启用首轮本地判停后，可以保留短暂停顿后的补充。[另一场独立测试](../dev/archive/history/first-turn-endpoint/native-daily-20260919.md#最终接入与-c2-验收2026-09-20-0000)记录了约 1.5 秒的停顿。更长的停顿仍可能结束收音。
 2. **按问题查资料。** S12A 直连 DeepSeek 并启用自动搜索时，会结合上下文判断是否查资料。近期新闻需要核对日期和来源，常识问题可以直接回答。[搜索规则](../reference/native-web-search.md)
-3. **播报中仍能唤醒小爱。** S12A `boot1` 把播放声音送回原厂回声消除通道，帮助音箱在自己说话时听清人声。实测播报期间能开关灯，回答继续播放。语音叫停回答尚未实现。[原理和实测](../history/2026-09-09-parallel-wake-reference.md)
+3. **播报中仍能唤醒小爱。** S12A `boot1` 把播放声音送回原厂回声消除通道，帮助音箱在自己说话时听清人声。实测播报期间能开关灯，回答继续播放。语音叫停回答尚未实现。[原理和实测](../dev/archive/history/2026-09-09-parallel-wake-reference.md)
 
 **[看 Pro 实拍 · 介绍西湖以后，接着问什么时候去](https://www.bilibili.com/video/BV12eCfzKECQ/)**
 
-LX06 采用独立分流包。开启原厂续听和提示音后，回答末尾响一声，等声音结束就能接着问。[真机回归](../testing/2026-12-11-lx06-route-regression.md#lx06-真机)记录了两次连续追问。Pro 在构建时可选 [DeepSeek 搜索](../testing/2026-12-13-lx06-parity.md)，首轮沿用原厂判停。[Pro 实测](../testing/2026-12-13-lx06-parity.md#播报期间开灯)中，播报期间喊小爱开灯，回答结束后仍能直接追问。
+LX06 采用独立分流包。开启原厂续听和提示音后，回答末尾响一声，等声音结束就能接着问。[真机回归](../dev/2026-12-11-lx06-route-regression.md#lx06-真机)记录了两次连续追问。Pro 在构建时可选 [DeepSeek 搜索](../dev/2026-12-13-lx06-parity.md)，首轮沿用原厂判停。[Pro 实测](../dev/2026-12-13-lx06-parity.md#播报期间开灯)中，播报期间喊小爱开灯，回答结束后仍能直接追问。
 
 <a id="可借鉴--未来方向"></a>
 
@@ -54,4 +54,4 @@ LX06 采用独立分流包。开启原厂续听和提示音后，回答末尾响
 - **上手前要准备什么。** 先核对固件、SSH、备份和恢复入口。S12A 首次开通 SSH 可能需要拆机使用串口。LX06 原厂机[首次接入](../getting-started/bringup.md#lx06)需拆机连接 Micro-USB。已有 SSH 时查看[试用包说明](../getting-started/quickstart.md#lx06-部署)。
 - **升级后要复测什么。** 固件、原厂服务或在线语音协议变化时，先核对兼容性。按[首次问答](../getting-started/quickstart.md)重测报时、模型回答和追问。已有包校验失败时停止安装，保留旧包与恢复入口。
 
-[查看各机型实测范围](../status.md) · [从串口到原生优先](../history/journey.md)
+[查看各机型实测范围](../status.md) · [从串口到原生优先](../dev/archive/history/journey.md)

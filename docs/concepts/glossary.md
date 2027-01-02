@@ -13,7 +13,7 @@
 | SSH / SCP | 从电脑远程登录音箱 / 在电脑和音箱间传文件。[命令约定](../README.md#文档约定) |
 | 原生优先 / 分流 | 沿用原厂语音能力，按规则把部分问题交给大模型。[各机型的判断依据](native-first.md#4-识别之后交给谁回答) |
 | 分流包 / 管理器 | LX06 用的整套客户端与适配组件 / 包内负责启动、检查和恢复的 `manager.sh` |
-| `START_REQUESTED` / `FULL_READY` / `RESTORED` | LX06 已请求启动 / 客户端和原生适配就绪 / 停止后已恢复。还要听原厂报时确认。[查状态](../runbooks/operations.md#lx06-日常操作) |
+| `START_REQUESTED` / `FULL_READY` / `RESTORED` | LX06 已请求启动 / 客户端和原生适配就绪 / 停止后已恢复。还要听原厂报时确认。[查状态](../advanced/operations.md#lx06-日常操作) |
 | 追问 / 停顿续说 | 回答播完后继续聊 / 首轮还没说完，停顿后继续说。[按固件选择](../getting-started/conversation.md) |
 
 下文关于 `boot0` 和 `boot1` 的双系统术语指 S12A。LX06 也使用 `boot0`，其追问走原厂实时识别。

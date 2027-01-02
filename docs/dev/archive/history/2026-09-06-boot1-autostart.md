@@ -30,4 +30,4 @@
 - 构建器拒绝未装 SSH/OTA 维护补丁的输入，以及已有自定义启动内容的输入，拒绝时不生成镜像。
 - 本次重启后的实际语音测试：用户确认“已正常转 LLM 并播报”，无需手动启动客户端。
 
-维护命令见 [双系统 SSH 与受控升级](../runbooks/owner-maintenance.md)，启动机制见 [自启动手册](../runbooks/autostart.md)。
+维护命令见 [双系统 SSH 与受控升级](../../../advanced/owner-maintenance.md)，启动机制见 [自启动手册](../../../advanced/autostart.md)。

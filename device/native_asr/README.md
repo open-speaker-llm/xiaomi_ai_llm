@@ -1,6 +1,6 @@
 # boot1 原生 ASR 连续追问
 
-适用：S12A / MDZ-25-DA，boot1/system1，ROM 1.76.54。功能已接入 `native_first_client.sh` 并安装到实机，验证进度见 [实测记录](../../docs/history/2026-09-06-boot1-native-followup.md)。
+适用：S12A / MDZ-25-DA，boot1/system1，ROM 1.76.54。功能已接入 `native_first_client.sh` 并安装到实机，验证进度见 [实测记录](../../docs/dev/archive/history/2026-09-06-boot1-native-followup.md)。
 
 LLM 播报结束后，音箱主动创建新的小米原生识别会话；识别文本进入当前 LLM session，再播报并打开下一轮。无需 Mac Whisper 或其他外部识别程序。识别仍通过小米云服务完成；音箱端直连 LLM 和 EdgeTTS 也需要网络。
 
@@ -66,7 +66,7 @@ PAUSE_NATIVE_ASR_DURING_LLM=0
 5. 本地唤醒词缓存通过零长度 IVW 完成通知放行；实际上传的始终是原生麦克风流。最终 ASR 文本以数据交给 shell，绝不作为 shell 配置执行。
 6. `wakeup.sh` hook 跳过续听期间的原生灯效和脚本提示音，客户端继续显示绿灯。真实唤醒先撤销追问归属和 busy 标记，再调用原生回调，恢复原生提示与处理。此固件另有 `wakeup_tone_raw` 线程直接向 ALSA 播放“欸”等本地 WAV，绕过脚本：组件在线程创建时记录本次续听的归属，仅在该线程读取五个已知唤醒音文件时将 PCM 缓冲区置零，保留 80 字节文件头、长度及播放结束时序。普通唤醒、其他线程和其他文件不受影响；原始音频文件不改写。线程归属保留到结束，避免识别完成或取消后延迟响起。静音清理旧原生队列及恢复音量在开启追问收听前完成。
 
-播放期间的原生回调只在自有续听 phase 1–6 且 busy 时屏蔽；IDLE、FAILED、交接或状态不可用时透传。LLM 保持连续播报。追问开麦前恢复原生音量，同时保留本轮 LLM 的音量目标，避免下一段重新计算后变响。2026-09-09 已修复 AEC 参考通道的初始化时机，参考电平及串音对照见[验证记录](../../docs/history/2026-09-09-parallel-wake-reference.md)。参考信号存在不等于每次家居命令都能成功，仍需分别核对真实唤醒、最终 ASR 和家居动作。
+播放期间的原生回调只在自有续听 phase 1–6 且 busy 时屏蔽；IDLE、FAILED、交接或状态不可用时透传。LLM 保持连续播报。追问开麦前恢复原生音量，同时保留本轮 LLM 的音量目标，避免下一段重新计算后变响。2026-09-09 已修复 AEC 参考通道的初始化时机，参考电平及串音对照见[验证记录](../../docs/dev/archive/history/2026-09-09-parallel-wake-reference.md)。参考信号存在不等于每次家居命令都能成功，仍需分别核对真实唤醒、最终 ASR 和家居动作。
 
 首轮失败文案在匹配固件的 JSON 解析入口提前拦截（`AIVS_EARLY_GUARD_ENABLED=1`）。客户端发布存活 PID 和同一份 `UNSUPPORTED_PATTERNS`，只有 think 已激活、未 busy、当前原生 ASR final 的同一 dialog、15 秒期限内的失败 Speak 才可触发。先原子写入仅含 PID/dialog_id 的接管标记，再拒绝 Speak 分发；客户端从原始 ASR 日志取问题并转 LLM。重复解析同一被拦截 dialog 不会重新放出失败语音，`Dialog.Finish` 仍透传。普通原生回答、家居/音量指令和 LLM 播放期间新唤醒的 dialog 继续原生处理。
 

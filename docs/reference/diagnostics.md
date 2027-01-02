@@ -6,7 +6,7 @@
 
 适用主线为 S12A 的 boot0/system0 与 boot1/system1。诊断按 `/data/native_first.env` 中的静态配置区分 `native-device`、`native-server` 和 `server`，不把可选组件缺失统一判成故障。配置正常、文件存在或进程存活，均不代表真实对话已通过验收。
 
-LX06 使用分流包管理器查看包状态，再按日志定位识别、接管、播报和追问。[LX06 日常操作](../runbooks/operations.md#lx06-日常操作)
+LX06 使用分流包管理器查看包状态，再按日志定位识别、接管、播报和追问。[LX06 日常操作](../advanced/operations.md#lx06-日常操作)
 
 ## 在音箱上运行
 
@@ -188,4 +188,4 @@ ssh xiaomi 'sh /data/latency_summary.sh'
 
 `ETTSC_TIMING=1` 时，端侧流式每次尝试日志 `/tmp/native_first_stream/NNNN.attempt-N.log` 中出现 `[T] tcp_ms=… tls_ws_ms=… first_audio_ms=… turn_end_ms=…`。TCP 含 DNS，`tls_ws_ms` 含请求构建和 TLS/WebSocket 握手；后两项从 config/SSML 发送完成起算，分别至首个非空音频负载和真实 `turn.end`。未达到的阶段为 `-`。该行使用 `[T]`，不会触发已有 `[!]` 失败判定；握手失败沿用原有退出路径，可能没有完整计时行。
 
-声学校准仍需真机录音：固定手机位置，保留唤醒词和首段语音，测唤醒词末尾到首个语音波形；同时对齐 `handle_wakeup` 入口和唤醒词末尾的偏移，再与 `wake→commit1` 相减，得到 FIFO 提交至实际出声的偏移。至少记录 5 轮、设备分区/音量和测量误差；存在垫话时单列测量，不能把垫话首声当答案首声。结果未测前不使用固定补偿值。人工验收见[M03 实际测试](../testing/2026-11-04-latency-trace.md)。
+声学校准仍需真机录音：固定手机位置，保留唤醒词和首段语音，测唤醒词末尾到首个语音波形；同时对齐 `handle_wakeup` 入口和唤醒词末尾的偏移，再与 `wake→commit1` 相减，得到 FIFO 提交至实际出声的偏移。至少记录 5 轮、设备分区/音量和测量误差；存在垫话时单列测量，不能把垫话首声当答案首声。结果未测前不使用固定补偿值。人工验收见[M03 实际测试](../dev/2026-11-04-latency-trace.md)。

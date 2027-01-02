@@ -263,7 +263,7 @@ def page(english: bool, intro: str, sections) -> str:
   <meta property="og:description" content="{html.escape(description)}">
   <meta property="og:url" content="{canonical}">
   <meta property="og:image" content="{SITE}assets/bilibili-lx06.jpg">
-  <link rel="stylesheet" href="{css}?v=20261213">
+  <link rel="stylesheet" href="{css}?v=20270102">
   <script type="application/ld+json">
 {ld}
   </script>

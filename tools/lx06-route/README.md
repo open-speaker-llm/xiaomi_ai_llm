@@ -1,8 +1,8 @@
 # LX06 开发者构建与手动部署
 
-**只想在音箱上试用？** 请先看[原厂机首次接入](../../docs/getting-started/bringup.md#lx06)或[免编译试用包](../../docs/getting-started/quickstart.md#lx06-部署)。下文供自行构建或手动维护的开发者使用。
+**只想在音箱上试用？** 请先看[原厂机首次接入](../../docs/devices/lx06.md#lx06)或[免编译试用包](../../docs/devices/lx06-trial.md#lx06-部署)。下文供自行构建或手动维护的开发者使用。
 
-本工具用于 LX06 `1.94.14`、板号 `3`、`boot0`。需已有 SSH 和适用于该固件的恢复入口。[开始使用](../../docs/getting-started/quickstart.md#lx06-部署) · [原理与机型差异](../../docs/concepts/native-first.md)
+本工具用于 LX06 `1.94.14`、板号 `3`、`boot0`。需已有 SSH 和适用于该固件的恢复入口。[开始使用](../../docs/devices/lx06-trial.md#lx06-部署) · [原理与机型差异](../../docs/concepts/native-first.md)
 
 ## 安装前核对
 
@@ -39,7 +39,7 @@ sh tools/lx06-route/build_trial.sh "$HOME/Downloads/xz-5.8.4.tar.gz" dist/lx06-b
 成功时输出 `lx06-1.94.14-trial.zip` 的 SHA-256。ZIP 位于 `dist/lx06-build/`。在一个新的目录解压，运行 `bash lx06-trial/install.sh verify`。这一步仅验证安装文件，不会连接音箱。真机试用请看[安装说明](trial/README.md)。
 
 - [构建脚本](build_trial.sh)从项目源码编译三个分流组件。[只读比对脚本](lx06-compare.sh)中的八项基准生成包内的 `stock.sha256`。首次安装时由 SSH 标准输入传送该清单，避免超出音箱的命令长度限制。语音合成程序在 `device/ettsc` 下以 `aarch64-unknown-linux-musl` 为目标构建。[试用包的构建命令](trial/README.md#对应源码)把 Rust 诊断路径统一为 `/build/lx06-public/.cargo`，避免记录个人目录。解码器由[固定版本的 XZ 源码](build_xz_decoder.sh)构建为静态 ARM 程序。
-- `--reproduce-trial` 只允许复现同一份带原厂续听、提示音的临时包。它保留两个程序的固定摘要检查，并在输出前核对完整安装清单的 SHA-256。原始记录通过下节的维护者流程验证。开发者无需生成同名日志，也不会获得新的设备验证结论。重编译的语音合成程序仅用于此试用包。[真机验收记录](../../docs/testing/2026-12-15-lx06-trial.md)
+- `--reproduce-trial` 只允许复现同一份带原厂续听、提示音的临时包。它保留两个程序的固定摘要检查，并在输出前核对完整安装清单的 SHA-256。原始记录通过下节的维护者流程验证。开发者无需生成同名日志，也不会获得新的设备验证结论。重编译的语音合成程序仅用于此试用包。[真机验收记录](../../docs/dev/2026-12-15-lx06-trial.md)
 - 如果编译器、依赖、源码或压缩结果不同，完整清单可能不匹配。请核对工具版本和源码，勿直接替换摘要。带修改的版本需要重新构建和验证。
 - [打包工具](bundle_trial.py)只将五个安装文件放进 `trial.tar`。ZIP 还包含安装助手、使用说明、对应的 ettsc 源码、许可证、补丁和 XZ 源码包。源码清单在 [ettsc-sources.sha256](trial/ettsc-sources.sha256)。发布前在干净电脑上重新解压，按用户说明在匹配音箱上完成报时、问答、停止、清理，核对发行包不含私有配置或设备日志。
 
@@ -88,11 +88,11 @@ python3 tools/lx06-route/build_package.py "$OUTPUT/ram-package" \
 
 换其他模型时，只保留一个 `--backend`，取值为 `glm`、`kimi` 或 `minimax`。省略 `--web-search auto`。构建器会拒绝不支持的组合。各模型的[密钥文件和实测范围](../../docs/reference/configuration.md#lx06-分流包)不同。
 
-播放结束后，等单声提示音结束再直接追问。单独说“换个话题”或“重新开始”，听到确认语后说新问题。单独说“结束对话”退出追问。[查看验收口令与搜索日志](../../docs/testing/2026-12-13-lx06-parity.md#语音复验)。
+播放结束后，等单声提示音结束再直接追问。单独说“换个话题”或“重新开始”，听到确认语后说新问题。单独说“结束对话”退出追问。[查看验收口令与搜索日志](../../docs/dev/2026-12-13-lx06-parity.md#语音复验)。
 
 ### 从临时试用转为持久部署
 
-先做完[语音验收](../../docs/getting-started/quickstart.md#lx06-验收)。已有经验证的共享运行时和开机维护入口时，复用 `"$OUTPUT/components"`。仅重跑上面 `python3` 开始的构建命令，把输出目录改为 `"$OUTPUT/compact-package"`，并加上 `--shared-runtime /path/to/verified-shared-runtime`。该目录提供与设备 `/data/lx06-full/` 一致的 `core.tar.xz` 和 `xzdec`。构建器分别核对共享 TTS 和解码器。部署见[持久部署与自启动](../../docs/runbooks/autostart.md#lx06-自启动)。
+先做完[语音验收](../../docs/devices/lx06-trial.md#lx06-验收)。已有经验证的共享运行时和开机维护入口时，复用 `"$OUTPUT/components"`。仅重跑上面 `python3` 开始的构建命令，把输出目录改为 `"$OUTPUT/compact-package"`，并加上 `--shared-runtime /path/to/verified-shared-runtime`。该目录提供与设备 `/data/lx06-full/` 一致的 `core.tar.xz` 和 `xzdec`。构建器分别核对共享 TTS 和解码器。部署见[持久部署与自启动](../../docs/advanced/autostart.md#lx06-自启动)。
 
 ## 临时启动与恢复
 
@@ -131,7 +131,7 @@ cd /tmp/lx06-route-package && sha256sum -c install.sha256 && sh manager.sh start
 sh /tmp/lx06-route-package/manager.sh status
 ```
 
-`START_REQUESTED` 表示开始启动，等状态返回 `FULL_READY` 再进行[首轮语音验收](../../docs/getting-started/quickstart.md#lx06-验收)。停止、恢复和查看日志按[LX06 日常操作](../../docs/runbooks/operations.md#lx06-日常操作)执行。
+`START_REQUESTED` 表示开始启动，等状态返回 `FULL_READY` 再进行[首轮语音验收](../../docs/devices/lx06-trial.md#lx06-验收)。停止、恢复和查看日志按[LX06 日常操作](../../docs/advanced/operations.md#lx06-日常操作)执行。
 
 ## 用文字检查分流
 

@@ -1,8 +1,8 @@
 # followup_probe —— 原生追问逆向工具
 
-> 2026-09-06：这里的限制仅针对免唤醒追问。boot1 首轮失败提示快速拦截已实测通过，见 [修复记录](../../docs/history/2026-09-06-boot1-fallback-guard.md)。
+> 2026-09-06：这里的限制仅针对免唤醒追问。boot1 首轮失败提示快速拦截已实测通过，见 [修复记录](../../docs/dev/archive/history/2026-09-06-boot1-fallback-guard.md)。
 
-这些是探索“无唤醒词连续追问”的实验工具。旧的下行注入方案失败；2026-09-06 新的 **NONWAKEUP 上行识别入口已实测成功**，现场免唤醒问时间、算术题均获原生回答，用户确认。见 [原生识别实测](../../docs/history/2026-09-06-boot1-native-asr-research.md)。后续已实现并安装 [原生 LLM 连续追问组件](../native_asr/README.md)；这里仍保留研究工具，不用作正式开机服务。
+这些是探索“无唤醒词连续追问”的实验工具。旧的下行注入方案失败；2026-09-06 新的 **NONWAKEUP 上行识别入口已实测成功**，现场免唤醒问时间、算术题均获原生回答，用户确认。见 [原生识别实测](../../docs/dev/archive/history/2026-09-06-boot1-native-asr-research.md)。后续已实现并安装 [原生 LLM 连续追问组件](../native_asr/README.md)；这里仍保留研究工具，不用作正式开机服务。
 
 ## 编译
 

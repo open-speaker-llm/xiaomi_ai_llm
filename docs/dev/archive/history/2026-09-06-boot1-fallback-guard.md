@@ -38,7 +38,7 @@
 
 切换候选客户端到正式文件时，停止过程出现灯效 sysfs 写阻塞，内核栈为 `i2c_adapter_lock_bus`；没有据此认定是 guard 的原因。终止本轮安装进程，核对待安装文件哈希后完成原子替换，并重启设备恢复与验证。
 
-回退可设置 `AIVS_GUARD_ENABLED=0` 后重启客户端；完整回退需从本机备份恢复原客户端。构建、机制和限制见 [helper 说明](../../device/aivs_guard/README.md)。
+回退可设置 `AIVS_GUARD_ENABLED=0` 后重启客户端；完整回退需从本机备份恢复原客户端。构建、机制和限制见 [helper 说明](../../../../device/aivs_guard/README.md)。
 
 ## 后续复测：同义失败文案仍漏匹配
 
@@ -52,7 +52,7 @@
 
 - `2e06ab9`（2026-06-03）最早提交尚无 boot1 专用适配：通用路径读取 `nlp_result_get`，已有失败文本辅助、`michat/model` 和原生能力白名单路由。
 - `2371819`（2026-06-07）加入 boot1 AIVS 适配，从一开始就是提问触发词/失败 Speak 文本匹配，匹配后客户端自己填入 `michat/model`。现有 Git 历史未发现已正常工作的 boot1 独立失败状态判定阶段。
-- 历史 `nlp_result_get` 与 mibrain 记录文件、ubus monitor 的比较见 [旧调试记录](../archive/2026-06-07-pre-doc-reorg/DEV_COMMANDS.md)。boot1 的旧接口可能不刷新，不能拿旧缓存判断当前提问。
+- 历史 `nlp_result_get` 与 mibrain 记录文件、ubus monitor 的比较见 [旧调试记录](../../../archive/2026-06-07-pre-doc-reorg/DEV_COMMANDS.md)。boot1 的旧接口可能不刷新，不能拿旧缓存判断当前提问。
 - [追问实验](followup-exploration.md#83-实测注入-0x03--0x01-仍被拒) 出现过 `finish open_mic:0, valid_speech:0, valid_speak:0`，但没有证明这些值能区分业务回答成功/失败，也没有证明 finish 时仍来得及拦播。本次未实现免唤醒追问。
 - 本次收益来自 shell 约 0.2 秒轮询之外的 C 快速监听（约 10ms 检查间隔）与规则补全；这不是硬实时延迟保证，也不是新发现了业务状态字段。
 - LLM 回答不参与原生失败文本分类；LLM 请求和播报期间的 busy 标记还会禁用 guard 拦截。小爱原生正常回答包含匹配词时仍可能被误判。

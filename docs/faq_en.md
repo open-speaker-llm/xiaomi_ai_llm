@@ -4,7 +4,7 @@
 
 [Models](#models) · [SSH](#hardware) · [LX06 trial](#lx06-trial) · [Doubao](#doubao) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Project traits](#compare) · [Cost](#cost) · [Risks and license](#license)
 
-[Watch a demo](../README_en.md#video-series) · Troubleshooting in Chinese for [S12A](runbooks/troubleshooting.md#s12a) and [LX06](runbooks/troubleshooting.md#lx06-排障)
+[Watch a demo](../README_en.md#video-series) · Troubleshooting in Chinese for [S12A](advanced/troubleshooting.md#s12a) and [LX06](advanced/troubleshooting.md#lx06-排障)
 
 <a id="models"></a>
 
@@ -16,23 +16,21 @@
 | S12 (community-tested, hardware id S12) | `boot1` `1.74.18` (blackboard); see [differences vs S12A](reference/s12-model-comparison.md) |
 | XiaoAI Speaker Pro (LX06) | `boot0` `1.94.14`, board `3` |
 
-Check the model and firmware before choosing the installation path. [Hardware and preparation](reference/hardware.md) · [On-device results](status.md)
+Check the model and firmware, then follow [Which speaker is mine?](devices/README.md). [Hardware and preparation](reference/hardware.md) · [On-device results](status.md)
 
 <a id="hardware"></a>
 
 ## Do I have to solder or flash the speaker?
 
-S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. [S12A bring-up](getting-started/bringup.md)
-
-The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening the case to reach the internal Micro-USB port. The trial does not enable SSH or flash firmware.
+UART, case opening, SSH and recovery steps live in the device layer. Confirm backup access before writing a partition. [S12A bring-up](devices/s12a.md) · [Stock LX06](devices/lx06.md)
 
 <a id="lx06-trial"></a>
 
 ## I have SSH on LX06. Do I need the four build files?
 
-No. On `1.94.14`, board `3`, `boot0`, [download the trial ZIP](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1) and [check your speaker](getting-started/quickstart.md#lx06-部署). Maintainers use `verified-result.json` and `target-probe.log` to verify the build. The ZIP includes `ettsc` and `xzdec`.
+No. On `1.94.14`, board `3`, `boot0`, [download the trial ZIP](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1) and follow the [LX06 trial guide](devices/lx06-trial.md). Maintainers use `verified-result.json` and `target-probe.log` to verify the build. The ZIP includes `ettsc` and `xzdec`.
 
-**On `1.94.13`, keep your current firmware.** This trial does not support it. If you have SSH, you can share a [read-only comparison](getting-started/bringup.md#lx06-compare). Please keep firmware and private logs on your device.
+**On `1.94.13`, keep your current firmware.** This trial does not support it. If you have SSH, you can share a [read-only comparison](devices/lx06-trial.md#lx06-compare). Please keep firmware and private logs on your device.
 
 <a id="doubao"></a>
 
@@ -42,7 +40,7 @@ On an LX06 running `duplex10`, say “小爱同学，打开豆包” or “小�
 
 Get everyone’s consent first. During a session the speaker streams audio directly to Doubao, including while waiting for a question or playing a regular reply. Press mute to stop capture immediately.
 
-[Doubao source](../device/doubao/README.md) requires a matching persistent runtime and a separate Doubao Voice API key. The downloadable DeepSeek trial does not include Doubao. [Deployment requirements](../device/doubao/DEPLOY.md) · [Device tests](../device/doubao/VALIDATION.md)
+Voice commands, deployment and build boundaries are in [Doubao realtime voice](models/doubao.md) and [Doubao deployment](models/doubao-deploy.md). The DeepSeek trial does not include Doubao. Device tests: [VALIDATION.md](../device/doubao/VALIDATION.md).
 
 <a id="offline"></a>
 
@@ -89,7 +87,7 @@ S12A has an on-device test for native control during LLM playback. On LX06, a ne
 
 ## Which LLMs are supported, how do I switch, and is there web search?
 
-The LX06 trial uses DeepSeek with automatic web search turned off. On `duplex10`, DeepSeek searches on demand and waits for a question if you say only the model name. For custom builds, [choose the backend and search mode at build time](../tools/lx06-route/README.md#搜索追问与模型选择). The settings below apply to S12A. [Configuration](reference/configuration.md)
+Model choice, search and API keys for LX06 and S12A are summarized in the [models layer](models/README.md). The table below lists S12A direct `BACKEND` values only; see [configuration](reference/configuration.md) for details.
 
 On the direct-from-speaker path, set `BACKEND` in `/data/native_first.env` on the device and restart the client when it is idle. Defaults in the current script:
 
@@ -124,7 +122,7 @@ See [configuration](reference/configuration.md) for supported paths and controls
 
 ## Can I ask follow-ups without the wake word, and how does that end?
 
-In a [Doubao session](#doubao) you can interrupt a reply without waiting for a cue. DeepSeek on LX06 boot0 uses live Xiaomi recognition with the matching package and follow-up enabled. Wait until the end cue finishes before speaking. The deployed LX06 profile enables spoken exit phrases. The S12A example leaves them off. That exit behavior is still pending a dedicated on-device test. [Follow-up setup](getting-started/conversation.md)
+In a [Doubao session](#doubao) you can interrupt a reply without waiting for a cue. Follow-up modes, exit phrases and timeouts: [conversation guide](advanced/conversation.md).
 
 With the matching component installed and enabled, S12A boot1 can listen again after the answer and keep the same context. The words still come from Xiaomi's cloud. A steady green light means it is ready for the next utterance. Native VAD decides when speech has stopped. After the end cue, real-time follow-up uses `FOLLOWUP_TIMEOUT` (8 seconds by default) as the listening turn’s timeout limit. Native VAD or a session-end event may stop listening earlier; it is not a guaranteed full 8-second wait. Without the end-cue path, `NATIVE_ASR_LISTEN_TIMEOUT` (20 seconds by default) is the whole-turn safety timeout. Staying quiet ends the session.
 

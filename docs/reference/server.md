@@ -1,6 +1,6 @@
 # 可选服务端
 
-[文档中心](../README.md) · [准备与启动](#准备与启动) · [健康检查](#确认服务可用) · [接口](#常用接口) · [TTS 排障](../runbooks/troubleshooting.md#9-tts-路线排障)
+[文档中心](../README.md) · [准备与启动](#准备与启动) · [健康检查](#确认服务可用) · [接口](#常用接口) · [TTS 排障](../advanced/troubleshooting.md#9-tts-路线排障)
 
 音箱可以自己调用 LLM 和 EdgeTTS。只有选择服务端 TTS、服务端 LLM/TTS 一体链路，或研究旧 Mac ASR 路线时，才需要本页的 FastAPI 服务。
 
@@ -89,7 +89,7 @@ curl -m 5 http://192.168.8.150:8080/
 
 根接口保留原有配置字段，并增加 `mode` 与 `components`。`tts-only` 下 LLM/ASR 的 `state` 是 `disabled`，已初始化的 TTS 是 `ready`；完整模式未配置的组件是 `not_configured`，顶层 `status` 为 `degraded`。`ready` 表示本地初始化完成，不表示云端请求已经验证成功。
 
-`tts-only` 保留健康、纯 TTS 和临时调试文件传输接口。LLM、ASR、一体语音对话及会话历史 HTTP 接口返回 503，并说明需要 `full` 模式。WebSocket 语音接口也拒绝连接；支持握手拒绝扩展时返回 503，否则发送关闭码 1013。HTTP 可达不等于云端 TTS 或 LLM 已成功；随后按[首轮用例](../getting-started/quickstart.md#5-按顺序完成三条验证)完成实际播放。端口不通、合成失败等情况见 [TTS 排障](../runbooks/troubleshooting.md#9-tts-路线排障)。
+`tts-only` 保留健康、纯 TTS 和临时调试文件传输接口。LLM、ASR、一体语音对话及会话历史 HTTP 接口返回 503，并说明需要 `full` 模式。WebSocket 语音接口也拒绝连接；支持握手拒绝扩展时返回 503，否则发送关闭码 1013。HTTP 可达不等于云端 TTS 或 LLM 已成功；随后按[首轮用例](../getting-started/quickstart.md#5-按顺序完成三条验证)完成实际播放。端口不通、合成失败等情况见 [TTS 排障](../advanced/troubleshooting.md#9-tts-路线排障)。
 
 ## 服务模式人工检查与恢复
 

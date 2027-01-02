@@ -1,6 +1,6 @@
 # 首轮判停实现与实验工具
 
-日常使用从[项目原理](../../docs/concepts/native-first.md#首轮收音与结果提交)、[正式运行包](../native_endpoint/README.md)和[运维手册](../../docs/runbooks/operations.md#boot1-首轮本地判停)进入。按阶段形成的研究记录已归入现有文档架构的[历史目录](../../docs/history/first-turn-endpoint/README.md)，其中“未接入、已恢复旧版”等描述仅对应当次实验，不能当作当前部署状态。
+日常使用从[项目原理](../../docs/concepts/native-first.md#首轮收音与结果提交)、[正式运行包](../native_endpoint/README.md)和[运维手册](../../docs/advanced/operations.md#boot1-首轮本地判停)进入。按阶段形成的研究记录已归入现有文档架构的[历史目录](../../docs/dev/archive/history/first-turn-endpoint/README.md)，其中“未接入、已恢复旧版”等描述仅对应当次实验，不能当作当前部署状态。
 
 本目录保留共用底层实现和可复现的独立实验代码。虽然目录名为 probe，下表前四组已是日常包的构建依赖，不可作为“旧探针”整体删除。
 
@@ -18,7 +18,7 @@
 
 在仓库根目录执行 `sh scripts/run_tests.sh`；分层验证要求见[TESTING.md](../../TESTING.md)。日常构建统一通过 `device/native_endpoint/build_package.py`，避免误把旧协议试验 SO 当作生产 native_asr。第三方模型/运行库、私有音频、日志和构建产物都留在忽略目录，不提交。
 
-实验工具仅适配已校验的 S12A boot1 ROM 1.76.54。它们会建立临时 bind mount、重启原生服务或在明确的试验会话内改变识别请求，具体边界、现场提示和恢复步骤须读相应[历史实验记录](../../docs/history/first-turn-endpoint/README.md)。不要在正在运行的日常判停服务上直接叠加。`CAPTURE_READY` 才表示某轮采样可开始，进程已启动不等于可说测试句。
+实验工具仅适配已校验的 S12A boot1 ROM 1.76.54。它们会建立临时 bind mount、重启原生服务或在明确的试验会话内改变识别请求，具体边界、现场提示和恢复步骤须读相应[历史实验记录](../../docs/dev/archive/history/first-turn-endpoint/README.md)。不要在正在运行的日常判停服务上直接叠加。`CAPTURE_READY` 才表示某轮采样可开始，进程已启动不等于可说测试句。
 
 ## 被动采样入口（专项诊断）
 

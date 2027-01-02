@@ -25,7 +25,7 @@ git diff --check
 ## 真机准备（全部未执行）
 
 1. 在 S12A 的 boot0 和 boot1 分别执行下表，记录系统、固件、提交、curl/BusyBox 版本及 TTS 路径。不要从另一系统的结果推定通过。
-2. 音箱空闲时按[客户端维护流程](../runbooks/operations.md#客户端)备份并成组更新 `device/native_first_client.sh` 对应的活动客户端 `/data/native_first_client.sh`、安装包内客户端与 `package.sha256`，确认当前安装入口再操作。设备不需要源模块或 Python 生成器；此提交未部署到设备，也未修改真实配置。
+2. 音箱空闲时按[客户端维护流程](../advanced/operations.md#客户端)备份并成组更新 `device/native_first_client.sh` 对应的活动客户端 `/data/native_first_client.sh`、安装包内客户端与 `package.sha256`，确认当前安装入口再操作。设备不需要源模块或 Python 生成器；此提交未部署到设备，也未修改真实配置。
 3. 由机主保留私有配置备份，再在 `/data/native_first.env` 中调整下表测试开关；同名配置只保留一个有效赋值，空闲时重启客户端。不要将私有配置、key、完整对话或录音提交仓库。
 4. 默认 `LLM_WEB_PLAN_TIMEOUT=4`、`LLM_WEB_TIMEOUT=8`、`LLM_WEB_RETRIES=1`、`LLM_WEB_RETRY_BACKOFF_MS=500`、`LLM_WEB_TOTAL_BUDGET=12`、`LLM_WEB_FILLER="搜索中，请稍等。"`、`LLM_WEB_FALLBACK=answer`。已有配置显式写了 8 秒规划超时的，升级不覆盖它；按此初始阈值验收时由机主临时设为 4。
 5. 垫话验收需要 `TTS_ENGINE=device`、`DEVICE_TTS_STREAM=1`。整段路径（包括 server TTS）应无垫话，仍需验证错误提示与历史。正常测试应可调用最终回答与 TTS。

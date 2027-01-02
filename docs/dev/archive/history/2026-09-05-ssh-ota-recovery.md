@@ -45,4 +45,4 @@ system1 写入时跳过已知 `0x00060000` 坏块。内核、bootloader、分区
 - `/data/init.sh` 修复前后 SHA256 一致：`9aefae73a82c923fa7ce31ec79e8ab482111bf2a2a06b69be6ed9953a9c0e807`。
 - 最终 boot0 实际语音测试：用户在设备旁确认“唤醒和回复正常”。system1 仅验证上述服务进程，未做实际语音交互测试。
 
-后续维护方法见 [双系统 SSH 与受控升级](../runbooks/owner-maintenance.md)。
+后续维护方法见 [双系统 SSH 与受控升级](../../../advanced/owner-maintenance.md)。

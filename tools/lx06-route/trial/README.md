@@ -27,7 +27,7 @@
 
 试用包位于 `/tmp/lx06-route-package`，运行目录位于 `/tmp/lx06-full`。密钥保存在 `/data/lx06-full/api_key`。**如需清除本次新建的密钥，先 stop 再 clean，然后再重启。** 重启会清空临时目录，包括密钥归属记录，已保存的密钥仍会保留。助手不会删除归属不明的密钥。清理后运行日志和已停止的临时运行目录可保留到下次重启。
 
-收到设备不匹配提示时停止安装。遇到旧包或服务冲突时请用原包查看状态，切勿覆盖。看到 `START_REQUESTED` 只表示启动请求已受理。等待超时请使用 status 并查看[排障说明](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/runbooks/troubleshooting.md#lx06-排障)。
+收到设备不匹配提示时停止安装。遇到旧包或服务冲突时请用原包查看状态，切勿覆盖。看到 `START_REQUESTED` 只表示启动请求已受理。等待超时请使用 status 并查看[排障说明](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/main/docs/advanced/troubleshooting.md#lx06-排障)。
 
 ## 对应源码
 
