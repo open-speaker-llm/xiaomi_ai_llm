@@ -64,15 +64,17 @@ Ask for the time before installing anything. Use the same question afterwards to
 |---|---|---|
 | **Original Xiaomi AI Speaker** · S12A (MDZ-25-DA) | `1.54.8 / boot0` or `1.76.54 / boot1` | [UART and SSH](docs/getting-started/bringup.md#s12a) · [Already have SSH](docs/getting-started/quickstart.md#s12a-部署) |
 | **S12 (community-tested)** · hardware id S12 | `1.74.18 / boot1` (blackboard unit) | [Differences vs S12A](docs/reference/s12-model-comparison.md) |
-| **XiaoAI Speaker Pro** · LX06 | `1.94.14 / boot0`, board `3` | [Stock speaker setup](docs/getting-started/bringup.md#lx06) · [DeepSeek (downloadable trial)](docs/getting-started/quickstart.md#lx06-部署) · [Doubao realtime voice (needs persistent runtime)](device/doubao/DEPLOY.md) · [Developer build](tools/lx06-route/README.md#构建) |
+| **XiaoAI Speaker Pro** · LX06 | `1.94.14 / boot0`, board `3` | [First access on a stock speaker (draft in Chinese)](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/b2dc6f83eb03882f9cc7f7def5002b42a9d1acd8/docs/getting-started/lx06-first-access.md) · [Board photo and requirements](docs/getting-started/bringup.md#lx06) · [DeepSeek (downloadable trial)](docs/getting-started/quickstart.md#lx06-部署) · [Doubao realtime voice (needs persistent runtime)](device/doubao/DEPLOY.md) · [Developer build](tools/lx06-route/README.md#构建) |
 
-**[LX06 quick installer preview](docs/getting-started/lx06-quick.md)** for Mac and Windows lets you select DeepSeek, Doubao Realtime Voice and Muse. It requires authorized SSH and a supported startup script. [Windows USB checks and backup verification](docs/getting-started/lx06-usb.md) are available in the local preview. After an interrupted install or removal, run `quick.py status` for recovery instructions. The package is unpublished. Stock speakers still need a supported way to obtain first access. Cold starts await hardware tests.
+**[LX06 quick installer preview](docs/getting-started/lx06-quick.md)** for Mac and Windows lets you select DeepSeek, Doubao Realtime Voice and Muse. It requires authorized SSH and a supported startup script. [Windows USB checks and backup verification](docs/getting-started/lx06-usb.md) are available in the local preview. After an interrupted install or removal, run `quick.py status` for recovery instructions. The installer is unpublished and cannot enable SSH. Cold starts await hardware tests.
 
 **Already have root SSH on an LX06?** For firmware `1.94.14`, board `3`, `boot0`, [download the trial ZIP](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1) and [run the read-only check](docs/getting-started/quickstart.md#lx06-部署). No compilation or private build files are needed. The trial stops at reboot and **does not include Doubao**.
 
 **Want “呼叫豆包”?** You need a matching persistent runtime and a separate Doubao Voice API key. See [deployment requirements](device/doubao/DEPLOY.md) and [voice commands](device/doubao/README.md) (in Chinese). The DeepSeek trial does not include Doubao.
 
-**On `1.94.13`?** Keep your current firmware. This ZIP does not support it. If you have SSH, you can share a [read-only comparison](docs/getting-started/bringup.md#lx06-compare). The tested first connection to a stock speaker requires opening the case. The project does not distribute a tool to enable SSH.
+**On `1.94.13`?** Keep your current firmware. This ZIP does not support it. If you have SSH, you can share a [read-only comparison](docs/getting-started/bringup.md#lx06-compare).
+
+**First access on a stock LX06 requires opening the case.** The project provides written steps and describes the checks your own helper scripts must perform. It does not distribute ready-to-run first-access tools, boot images, firmware or keys.
 
 > [!IMPORTANT]
 > Only modify a device you own or have permission to use. Check your [hardware and firmware](docs/reference/hardware.md) first. Opening the case or writing a partition can damage the speaker or void the warranty. Stop before writing if you lack a backup or recovery method. Other firmware and models are untested.

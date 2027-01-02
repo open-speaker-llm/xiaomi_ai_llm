@@ -24,7 +24,7 @@
 
 S12A 主板有现成的 JST 串口插座。首次建立 SSH 时，按接线图使用 USB-TTL 和 SH1.0 转 2.54 mm 杜邦 3P 线，串口参数为 115200 8N1。按实际启动分区使用对应的 SSH 手册。涉及写入时，先确认备份和恢复入口。[S12A 从零接入](getting-started/bringup.md)
 
-LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。试用包不会开通 SSH 或刷写固件。
+LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。文字教程说明自写辅助脚本的要求。项目不分发首次接入的成品工具、镜像、固件或密钥。试用包不会开通 SSH 或刷写固件。
 
 <a id="lx06-quick"></a>
 

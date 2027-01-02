@@ -24,7 +24,7 @@ Check the model and firmware before choosing the installation path. [Hardware an
 
 S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. [S12A bring-up](getting-started/bringup.md)
 
-The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening the case to reach the internal Micro-USB port. The trial does not enable SSH or flash firmware.
+The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening the case to reach the internal Micro-USB port. The written guide describes what your own helper scripts must do. The project does not supply ready-to-run first-access tools, images, firmware or keys. The trial does not enable SSH or flash firmware.
 
 <a id="lx06-quick"></a>
 

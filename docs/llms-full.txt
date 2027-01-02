@@ -31,7 +31,7 @@ The two FAQ sources follow. Relative links use the original Markdown file as the
 
 S12A 主板有现成的 JST 串口插座。首次建立 SSH 时，按接线图使用 USB-TTL 和 SH1.0 转 2.54 mm 杜邦 3P 线，串口参数为 115200 8N1。按实际启动分区使用对应的 SSH 手册。涉及写入时，先确认备份和恢复入口。[S12A 从零接入](getting-started/bringup.md)
 
-LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。试用包不会开通 SSH 或刷写固件。
+LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主板上的 Micro-USB。文字教程说明自写辅助脚本的要求。项目不分发首次接入的成品工具、镜像、固件或密钥。试用包不会开通 SSH 或刷写固件。
 
 <a id="lx06-quick"></a>
 
@@ -203,7 +203,7 @@ Check the model and firmware before choosing the installation path. [Hardware an
 
 S12A has a JST UART connector. To establish SSH, follow the wiring guide for a USB-TTL adapter and an SH1.0 to 2.54 mm 3-pin cable. Use 115200 8N1 and follow the guide for the active system. Confirm your backup and recovery access before writing a system partition. [S12A bring-up](getting-started/bringup.md)
 
-The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening the case to reach the internal Micro-USB port. The trial does not enable SSH or flash firmware.
+The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening the case to reach the internal Micro-USB port. The written guide describes what your own helper scripts must do. The project does not supply ready-to-run first-access tools, images, firmware or keys. The trial does not enable SSH or flash firmware.
 
 <a id="lx06-quick"></a>
 

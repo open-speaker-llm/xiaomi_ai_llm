@@ -66,15 +66,17 @@ LX06 的 DeepSeek 试用包关闭自动搜索和首轮本地判停。Pro 持久�
 |---|---|---|
 | **初代小米 AI 音箱** · S12A（MDZ-25-DA） | `1.54.8 / boot0` 或 `1.76.54 / boot1` | [还不能 SSH 登录](docs/getting-started/bringup.md#s12a) · [已有 SSH，部署客户端](docs/getting-started/quickstart.md#s12a-部署) |
 | **S12（社区实测）** · 系统代号 S12 | `1.74.18 / boot1`（黑板） | [与 S12A 的差异与边界](docs/reference/s12-model-comparison.md) |
-| **小爱音箱 Pro** · LX06 | `1.94.14 / boot0`，板号 `3` | [原厂机首次接入](docs/getting-started/bringup.md#lx06) · [接 DeepSeek（免编译试用包）](docs/getting-started/quickstart.md#lx06-部署) · [接豆包实时语音（需持久版运行环境）](device/doubao/DEPLOY.md) · [DeepSeek 构建](tools/lx06-route/README.md#构建) |
+| **小爱音箱 Pro** · LX06 | `1.94.14 / boot0`，板号 `3` | [原厂机首次接入（文字教程草稿）](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/b2dc6f83eb03882f9cc7f7def5002b42a9d1acd8/docs/getting-started/lx06-first-access.md) · [主板照片与接入条件](docs/getting-started/bringup.md#lx06) · [接 DeepSeek（免编译试用包）](docs/getting-started/quickstart.md#lx06-部署) · [接豆包实时语音（需持久版运行环境）](device/doubao/DEPLOY.md) · [DeepSeek 构建](tools/lx06-route/README.md#构建) |
 
-**[LX06 快速安装预览](docs/getting-started/lx06-quick.md)** 支持在 Mac 或 Windows 上选择 DeepSeek、豆包实时语音、Muse。仅限已有授权 SSH 和指定开机入口的设备。[Windows USB 检查与备份说明](docs/getting-started/lx06-usb.md)可帮助核对驱动和本地备份。安装或卸载中断后，先运行 `quick.py status` 查看恢复提示。尚未发布，原厂首次授权未打通，断电恢复待实机验证。
+**[LX06 快速安装预览](docs/getting-started/lx06-quick.md)** 支持在 Mac 或 Windows 上选择 DeepSeek、豆包实时语音、Muse。仅限已有授权 SSH 和指定开机入口的设备。[Windows USB 检查与备份说明](docs/getting-started/lx06-usb.md)可帮助核对驱动和本地备份。安装或卸载中断后，先运行 `quick.py status` 查看恢复提示。快装包尚未发布，不能用于首次开通 SSH。断电恢复待实机验证。
 
 **LX06 已有 root SSH？** 固件 `1.94.14`、板号 `3`、`boot0` 的机主可[下载免编译试用包](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)，按[安装步骤](docs/getting-started/quickstart.md#lx06-部署)先做只读检查。无需收集四份构建材料。试用包重启后失效，且**不含豆包客户端**。
 
 **要用“呼叫豆包”？** 需要匹配的持久版运行环境与独立的豆包语音 API Key，见[部署条件](device/doubao/DEPLOY.md)和[口令说明](device/doubao/README.md)。DeepSeek 试用包不含豆包。
 
-**固件是 `1.94.13`？** 请保留原版本。这个包不支持该固件。已有 SSH 的机主可自愿参与[只读比对](docs/getting-started/bringup.md#lx06-compare)。原厂机首次接入需拆机，项目尚未提供开通 SSH 的工具。
+**固件是 `1.94.13`？** 请保留原版本。这个包不支持该固件。已有 SSH 的机主可自愿参与[只读比对](docs/getting-started/bringup.md#lx06-compare)。
+
+**原厂 LX06 首次接入需拆机。** 文字教程列出接入步骤，说明自写辅助脚本的要求。项目不分发首次接入的成品工具、镜像、固件或密钥。
 
 > [!IMPORTANT]
 > 仅在自有或获授权的设备上操作。拆机、写系统分区可能导致无法启动或保修失效。没有备份和恢复途径时请停在核对步骤。其他机型或固件未经验证，不能照搬命令。[风险与隐私](#开源与法律免责声明)

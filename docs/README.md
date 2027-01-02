@@ -14,11 +14,15 @@
 
 **先听原厂报时，再验证模型回答，最后加追问和自启动。** 每次只改一项。下面两列分别对应不同的硬件，沿自己那一列向下读。
 
+**原厂 LX06** 先看[首次接入文字教程（草稿）](https://github.com/open-speaker-llm/xiaomi_ai_llm/blob/b2dc6f83eb03882f9cc7f7def5002b42a9d1acd8/docs/getting-started/lx06-first-access.md)。这条路线需要拆机。教程说明自行编写辅助脚本的要求，不附成品接入工具、镜像、固件或密钥。
+
+**已具备授权和维护入口的 LX06** 可直接看第 3 步。[快装预览 3](getting-started/lx06-quick.md)支持续装和卸载，尚未发布。
+
 | 阶段 | 初代小米 AI 音箱 · S12A | 小爱音箱 Pro · LX06 |
 |---|---|---|
 | 1　确认能否接入 | [MDZ-25-DA 和两套固件](reference/hardware.md#s12a) · [S12 差异](reference/s12-model-comparison.md) | [1.94.14、板号 3、boot0](reference/hardware.md#lx06) · [1.94.13 只读比对](getting-started/bringup.md#lx06-compare) |
 | 2　准备维护入口 | [串口、恢复与 SSH](getting-started/bringup.md#s12a) | [原厂机准备与首次 SSH 登录](getting-started/bringup.md#lx06) |
-| 3　第一次安装 | [上传四个文件，选语音合成方式](getting-started/quickstart.md#s12a-部署) | [三模型快装、续装和卸载（预览 3，未发布）](getting-started/lx06-quick.md) · [Windows USB 检查与备份还原](getting-started/lx06-usb.md) · [接 DeepSeek（免编译试用包）](getting-started/quickstart.md#lx06-部署) · [接豆包（需持久版）](../device/doubao/DEPLOY.md) |
+| 3　第一次安装 | [上传四个文件，选语音合成方式](getting-started/quickstart.md#s12a-部署) | [三模型快装预览（未发布）](getting-started/lx06-quick.md) · [Windows USB 检查与备份还原](getting-started/lx06-usb.md) · [接 DeepSeek（免编译试用包）](getting-started/quickstart.md#lx06-部署) · [接豆包（需持久版）](../device/doubao/DEPLOY.md) |
 | 4　开口验证 | [原厂报时、天气和模型问答](getting-started/quickstart.md#5-按顺序完成三条验证) | [DeepSeek：报时、西湖和两次追问](getting-started/quickstart.md#lx06-验收) · [豆包口令](../device/doubao/README.md) |
 | 5　日常使用 | [选追问方式](getting-started/conversation.md) · [检查自启动](runbooks/autostart.md#s12a) | [停止试用](runbooks/operations.md#lx06-停止) · [持久部署](runbooks/autostart.md#lx06-自启动) |
 
