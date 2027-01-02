@@ -519,6 +519,57 @@ class Audit(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.bundle_files({"SHA256SUMS": b"", "extra": b"extra"})
 
+    def test_external_key_files_are_not_release_inputs(self):
+        import zipfile
+
+        import audit_quick as audit
+
+        release = fixtures.release
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # 模拟用户运行后的私有目录，不读取本机已有密钥。
+            private = root / "home/.lx06-ssh/demo"
+            private.mkdir(parents=True)
+            secret = b"-----BEGIN " + b"OPENSSH PRIVATE KEY-----\nsynthetic"
+            (private / "owner").write_bytes(secret)
+            (private / "owner.pub").write_bytes(b"synthetic public material")
+            files = {"README.txt": "电脑上生成的登录密钥留在私有目录。".encode()}
+            files["SHA256SUMS"] = release.manifest(files)
+            with (
+                patch.object(Path, "home", return_value=root / "home"),
+                redirect_stdout(io.StringIO()),
+            ):
+                release.package(files, root / "dist")
+                (archive,) = (root / "dist").glob("*.zip")
+                self.assertEqual(audit.scan_zip(archive), 2)
+            with zipfile.ZipFile(archive) as packed:
+                self.assertCountEqual(
+                    packed.namelist(), [archive.stem + "/" + n for n in files]
+                )
+            self.assertEqual((private / "owner").read_bytes(), secret)
+            with self.assertRaises(ValueError):
+                audit.scan("copy.txt", secret, bundle=True)
+
+    def test_ssh_key_artifacts_not_allowed_in_manifests(self):
+        import audit_quick as audit
+
+        for name in (
+            "config/ssh_host_ed25519_key",
+            "config/ssh_host_rsa_key.pub",
+            "dropbear_rsa_host_key",
+            "dropbear_ecdsa_host_key",
+            ".lx06-ssh/example/owner",
+            "auth/owner.pub",
+            "id_ecdsa",
+        ):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    audit.scan(name, b"synthetic")
+                with self.assertRaises(ValueError):
+                    audit.scan(
+                        "SHA256SUMS", fixtures.release.manifest({name: b"synthetic"})
+                    )
+
     def test_nested_binary(self):
         import audit_quick as audit
 

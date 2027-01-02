@@ -62,9 +62,12 @@ PRIVATE = re.compile(
 UNSAFE = re.compile(
     r"(^|/)(boot[01]|system[01]|ramdisk|rootfs|firmware|recovery)([.-]|$)"
     r"|(^|/)(?:boot|system|uImage|zImage|bootloader|ramfs)(?:$|[.](?:gz|xz|tar))|(^|/)(?:etc/(?:init\.d|dropbear)|usr/(?:bin|lib)|squashfs-root|backups?)/"
-    r"|(^|/)(?:rc\.local(?:\..*)?|done-original|host_rsa|id_rsa|id_ed25519|authorized_keys|"
+    r"|(^|/)\.(?:lx06-)?ssh(/|$)"
+    r"|(^|/)(?:ssh_host_(?:[a-z0-9_]+_)?key|dropbear_[a-z0-9_]+_host_key|"
+    r"id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?)(?:\..*)?$"
+    r"|(^|/)(?:rc\.local(?:\..*)?|done-original|host_rsa|authorized_keys|"
     r"known_hosts|serialno|serial|sdk_token|api_key|\.env|mipns-xiaomi|mico_aivs_lab|update|stock-record\.json)$"
-    r"|\.(?:img|ubi|ubifs|dtb|dump|bin|raw|squashfs|pem|key|p12|pfx|ppk|der|dll|dylib|exe|o|a|so(?:\.\d+)*)$",
+    r"|\.(?:img|ubi|ubifs|dtb|dump|bin|raw|squashfs|pem|key|pub|p12|pfx|ppk|der|dll|dylib|exe|o|a|so(?:\.\d+)*)$",
     re.IGNORECASE,
 )
 MAGIC = (
