@@ -29,14 +29,14 @@
 
 [![LX06 主板。Micro-USB 位于银色屏蔽罩右上方](../assets/lx06-mainboard-in-chassis.jpg)](../assets/lx06-mainboard-in-chassis.jpg)
 
-实测机获取临时 root 和 SSH 时没有刷写固件。为了让 SSH 在重启后仍然可用，我们另外修改了系统分区。试用助手不会修改系统分区。
+实测机通过 USB 加载临时启动镜像，再通过局域网登录 SSH。临时接入没有刷写固件。后来为保留重启后的 SSH，另行修改了 `system0`。试用助手不会修改系统分区。详见 [LX06 临时 SSH 与两轮断电复验记录](../testing/2026-11-10-lx06-ssh.md)。
 
 ### 验证首次登录
 
-在已获授权且开通 SSH 的设备上，确认音箱和电脑网络互通。准备音箱地址、端口和现有登录凭据。在**电脑**终端执行以下只读检查。示例地址和端口请换成自己的值。首次连接先核对主机指纹。
+在已获授权且开通 SSH 的设备上，确认音箱和电脑网络互通。准备音箱地址、端口和现有登录凭据。在**电脑**终端执行以下只读检查。示例使用实测机的端口 `2222`，请换成自己的地址和端口，并沿用已有的密钥参数。首次连接先核对主机指纹。
 
 ```sh
-ssh -p 22 root@192.0.2.10 'id -u && micocfg_model && uci -c /usr/share/mico get version.version.ROM'
+ssh -p 2222 root@192.0.2.10 'id -u && micocfg_model && uci -c /usr/share/mico get version.version.ROM'
 ```
 
 三行结果应依次为 `0`、`LX06`、`1.94.14`。连接失败请核对地址、端口和登录方式。结果不符时停止。符合后进入[试用包与首次问答](quickstart.md#lx06-部署)。机主无需下载源码或准备构建文件。

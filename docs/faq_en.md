@@ -2,7 +2,7 @@
 
 [简体中文](faq.md) · [Project README](../README_en.md)
 
-[Models](#models) · [SSH](#hardware) · [LX06 trial](#lx06-trial) · [Doubao](#doubao) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Alternatives](#compare) · [Cost](#cost) · [Risks and license](#license)
+[Models](#models) · [SSH](#hardware) · [LX06 trial](#lx06-trial) · [Doubao](#doubao) · [Offline use](#offline) · [Computer](#always-on) · [Native commands](#native) · [Models and search](#llm) · [Audio cues](#audio-feedback) · [Follow-ups](#followup) · [Project traits](#compare) · [Cost](#cost) · [Risks and license](#license)
 
 [Watch a demo](../README_en.md#video-series) · Troubleshooting in Chinese for [S12A](runbooks/troubleshooting.md#s12a) and [LX06](runbooks/troubleshooting.md#lx06-排障)
 
@@ -13,6 +13,7 @@
 | Tested speaker | Firmware |
 |---|---|
 | Original Xiaomi AI Speaker (S12A, MDZ-25-DA) | `boot0` `1.54.8`, `boot1` `1.76.54` |
+| S12 (community-tested, hardware id S12) | `boot1` `1.74.18` (blackboard); see [differences vs S12A](reference/s12-model-comparison.md) |
 | XiaoAI Speaker Pro (LX06) | `boot0` `1.94.14`, board `3` |
 
 Check the model and firmware before choosing the installation path. [Hardware and preparation](reference/hardware.md) · [On-device results](status.md)
@@ -139,11 +140,9 @@ Saying “小爱同学” again during follow-up hands the turn back to XiaoAI. 
 
 <a id="compare"></a>
 
-## How is this different from mi-gpt and open-xiaoai?
+## What makes this project different?
 
-The client keeps Xiaomi’s wake word, recognition and home controls. Direct mode calls the model and speech services from the speaker. There is no extra relay to run at home. Installation requires SSH and matching firmware. The LX06 trial includes its speech client and decoder.
-
-The [XiaoGPT](https://github.com/yihong0618/xiaogpt) and [MiGPT](https://github.com/idootop/mi-gpt) guides start with a Xiaomi account. They use Python and Node.js respectively, and both offer Docker. [Open-XiaoAI](https://github.com/idootop/open-xiaoai) pairs an on-speaker client with a server for custom voice interactions such as wake words. [Comparison and sources in Chinese](concepts/comparison.md#四个项目怎么选) · [Check hardware](reference/hardware.md)
+The client runs on the speaker: no relay PC or Docker. Xiaomi’s wake word, recognition and home controls stay. Direct mode calls the model and speech services from the speaker. Installation requires SSH and matching firmware. The LX06 DeepSeek trial includes its speech client and decoder; Doubao realtime voice needs a matching persistent runtime. [Check hardware](reference/hardware.md) · [Acknowledgements](../README_en.md#acknowledgements)
 
 <a id="cost"></a>
 

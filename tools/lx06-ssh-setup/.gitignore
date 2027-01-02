@@ -1,0 +1,9 @@
+# 仅跟踪公开源码和文档。私钥、固件、运行输出不进入源码目录。
+*
+!.gitignore
+!LICENSE
+!README.md
+!lx06_ssh.py
+!baseline.py
+!release.py
+!test_lx06_ssh_setup.py
