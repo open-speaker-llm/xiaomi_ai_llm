@@ -8,7 +8,7 @@
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <img src="docs/assets/logo-doubao.png" height="18" alt="">&nbsp;豆包
   &nbsp;&nbsp;·&nbsp;&nbsp;
-  <img src="docs/assets/logo-muse.svg" height="18" alt="">&nbsp;Muse&nbsp;<sup title="仅在未合入 main 的 PR #39；合入前不可用">即将上线</sup>
+  <img src="docs/assets/logo-muse.png" height="18" alt="">&nbsp;Muse&nbsp;<sup title="仅在未合入 main 的 PR #39；合入前不可用">即将上线</sup>
 </p>
 
 **“小爱同学，呼叫豆包。”** 小爱音箱 Pro 听到双音后，就能像打电话一样全双工聊天，随时插话。说“退出豆包”，再喊小爱，家控照常。
@@ -134,7 +134,7 @@ LX06 的 DeepSeek 试用包关闭自动搜索和首轮本地判停。Pro 持久�
 
 ## 开源与法律免责声明
 
-本项目是个人自有设备的本地研究和学习项目，**不隶属于、关联于或代表小米/小爱官方**。仓库中的“小米”“小爱同学”等名称仅用于说明兼容设备和技术背景。
+本项目是个人自有设备的本地研究和学习项目，**不隶属于、关联于或代表小米/小爱官方**。仓库中的“小米”“小爱同学”等名称仅用于说明兼容设备和技术背景。Muse 是 Meta 的商标，DeepSeek、豆包等名称和图标归各自权利人所有；本项目与上述各方无隐含合作或背书关系。
 
 请在使用或二次分发前理解以下边界：
 

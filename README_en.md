@@ -8,7 +8,7 @@
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <img src="docs/assets/logo-doubao.png" height="18" alt="">&nbsp;Doubao
   &nbsp;&nbsp;·&nbsp;&nbsp;
-  <img src="docs/assets/logo-muse.svg" height="18" alt="">&nbsp;Muse&nbsp;<sup title="Only on unmerged PR #39; not available on main yet">coming soon</sup>
+  <img src="docs/assets/logo-muse.png" height="18" alt="">&nbsp;Muse&nbsp;<sup title="Only on unmerged PR #39; not available on main yet">coming soon</sup>
 </p>
 
 **“小爱同学，呼叫豆包” (“XiaoAI, call Doubao”).** On the LX06 Pro, start talking at the double chime. Full-duplex chat lets you interrupt a reply or ask a follow-up without another wake word. Say “退出豆包” to return to XiaoAI home controls.
@@ -133,7 +133,7 @@ Browse the [documentation](docs/README.md), [component map](docs/README.md#读�
 
 ## Disclaimer
 
-This is a personal research project for devices you own. It is **not affiliated with, endorsed by, or representing Xiaomi / XiaoAI**. Names are used only to describe compatible hardware.
+This is a personal research project for devices you own. It is **not affiliated with, endorsed by, or representing Xiaomi / XiaoAI**. Names are used only to describe compatible hardware. Muse is a trademark of Meta; names and icons such as DeepSeek and Doubao belong to their respective owners. This project does not imply any partnership with or endorsement by those parties.
 
 - Use only on devices you own or are authorized to modify.
 - This repo does not and must not contain Xiaomi firmware images, partition dumps, proprietary binaries, keys, tokens or serial numbers.
