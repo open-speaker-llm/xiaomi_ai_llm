@@ -1,6 +1,6 @@
 # 小爱音箱 Pro（LX06）快速安装
 
-**本地预览 2，尚未发布，待实机验证。** 仅供已有整机恢复准备、可用公钥登录 root、能在普通开机时运行维护脚本的机主测试。需要固件 `1.94.14`、板号 `3`、`boot0` 和只读 `system0`。快装只识别原版维护入口 v1 或配套的 OTA 暂停包装器。其他版本会停止。
+**本地预览 3，尚未发布，待实机验证。** 仅供已有整机恢复准备、可用公钥登录 root、能在普通开机时运行维护脚本的机主测试。需要固件 `1.94.14`、板号 `3`、`boot0` 和只读 `system0`。快装只识别原版维护入口 v1 或配套的 OTA 暂停包装器。其他版本会停止。
 
 **从原厂机到听见第一句回答，目前没有可执行的命令总数。** 原厂机缺少已核验的首次登录和开机维护入口。请在 App 核对固件，请小爱报时，保留原状。单独插线、检查驱动或校验备份都不能开通 SSH。请勿刷机或降级。
 
@@ -18,6 +18,8 @@
 
 Mac 用终端，Windows 10/11 用 PowerShell。准备 [Python 3.11 或更高版本](https://www.python.org/downloads/) 和 OpenSSH 客户端。Windows 可在“设置”里搜索“可选功能”，添加 [OpenSSH 客户端](https://learn.microsoft.com/zh-cn/windows-server/administration/openssh/openssh_install_firstuse)。已授权登录走 Wi-Fi，无需 USB 驱动。无需下载源码或编译。请保留原有 SSH 配置和已核对的主机指纹。
 
+先用自己的备份核对音箱。已有登录权限时，可另用 `python3 quick.py backup`（Windows 用 `py -3 quick.py backup`）备份当前启动文件。带维护入口的副本会单独保存。它不能用来还原原厂分区。
+
 只申请所选服务的凭据。费用随时可能调整，以控制台为准。开始前请告知在场人员，语音或文字可能上传，其他人也能使用你的额度。
 
 | 编号与服务 | 申请与费用 | 第一句话 |
@@ -28,12 +30,12 @@ Mac 用终端，Windows 10/11 用 PowerShell。准备 [Python 3.11 或更高版�
 
 ## 2　校验并安装
 
-拿到 `lx06-1.94.14-quick-preview.2.zip` 和同名 `.zip.sha256` 后，在下载目录打开终端。解压和切换目录用文件管理器。无需进入音箱终端。
+拿到 `lx06-1.94.14-quick-preview.3.zip` 和同名 `.zip.sha256` 后，在下载目录打开终端。解压和切换目录用文件管理器。无需进入音箱终端。
 
 | 电脑 | ① 校验下载文件 | ② 在解压后能看到 quick.py 的目录打开终端并安装 |
 |---|---|---|
-| Mac | `shasum -a 256 -c lx06-1.94.14-quick-preview.2.zip.sha256` | `python3 quick.py` |
-| Windows | `(Get-FileHash .\lx06-1.94.14-quick-preview.2.zip).Hash -eq (Get-Content .\lx06-1.94.14-quick-preview.2.zip.sha256).Split()[0]` | `py -3 quick.py` |
+| Mac | `shasum -a 256 -c lx06-1.94.14-quick-preview.3.zip.sha256` | `python3 quick.py` |
+| Windows | `(Get-FileHash .\lx06-1.94.14-quick-preview.3.zip).Hash -eq (Get-Content .\lx06-1.94.14-quick-preview.3.zip.sha256).Split()[0]` | `py -3 quick.py` |
 
 1. 第①条显示 `OK` 或 `True` 才继续。右击 ZIP，全部解压。请勿选 GitHub 的 Source code。
 2. 执行第②条。输入音箱 IP 或已有的 SSH 别名。若端口和文件未存入 SSH 配置，可在同一条命令后加 `--port 2222 --identity "登录私钥路径" --known-hosts "主机指纹文件路径"`。请用自己的端口和文件，切勿关闭指纹检查。
@@ -46,7 +48,18 @@ Mac 用终端，Windows 10/11 用 PowerShell。准备 [Python 3.11 或更高版�
 以下命令在同一目录运行。Windows 把 `python3` 换成 `py -3`。
 
 - 用 `python3 quick.py status` 查看余量、状态和上次启动错误。历史记录不会在成功启动时清除。首版快装显示“未启用日志”时，可用新版的 `python3 quick.py enable-log` 更新已核对的语音入口。指纹改变、固件不符、网关异常或空间不足时，请停止。不要删除系统文件。
-- 断线后保持供电，先查状态。看到“等待续装”时会沿用上次选择。安装未完成时重跑 `python3 quick.py`。配对结果不明确时先检查手机。重复运行会保留已有选择。授权未通过时，先在对应控制台核对密钥和余额。
-- 用 `python3 quick.py key` 更新一项已选凭据。已创建身份的 Muse 不能换令牌。要新增服务，请先备份，再卸载全部后重新选择。
-- 用 `python3 quick.py remove` 选一个编号或“全部”。卸载 Muse 会移除本机绑定，另在手机撤销设备授权。卸载全部后请小爱报时。重新安装前请正常重启，清空上一次的临时运行目录。若卸载中断，先保持供电，待空闲后用 `python3 quick.py recover` 撤销未完成的切换。
-- 卸载语音保留原有 SSH。还原原厂分区会失去持久登录。该操作只供维护者在 [实机验证清单](../testing/lx06-quick-validation.md) 的条件下单独验证。Windows 支持 `py -3 usb_stock.py detect` 查看 USB 驱动和 `py -3 usb_stock.py verify` 离线核对备份。分区还原仅供有配套工具的 Apple 芯片 Mac 验证。
+- 用 `python3 quick.py key` 更换一项凭据。已创建身份的 Muse 不能直接换令牌。要新增服务，请先备份，再卸载全部后重新选择。
+- 用 `python3 quick.py remove` 选编号或“全部”。卸载 Muse 后还要在手机撤销授权。全卸载后请小爱报时。原有 SSH 保留。
+
+**安装或卸载中断后，保持供电。先查 `status`，再按下表操作。**
+
+| 看到的提示 | 下一步 |
+|---|---|
+| 等待续装、基础安装中断 | 重跑 `python3 quick.py`。确认“安装”后，程序沿用原选择，先核对并清理放了一半的基础包。只清理可用 `python3 quick.py recover`。 |
+| 卸载中断或仍有待清理文件 | 等音箱空闲，运行 `python3 quick.py recover`，输入“恢复”。未完成的卸载会撤销。已经完成的卸载只清理残留。再查状态并试用保留的服务。 |
+| 临时目录残留 | 确认安装器已退出、没有通话，再正常重启音箱。无需手动删文件。 |
+| Muse 已保存绑定，但未确认手机授权 | 先检查手机授权和米家网关。旧版可能缺少授权记录。已有服务能用时请保留。若要重新配对，在手机移除设备，用 `python3 quick.py remove` 选“全部”。这会清除所选服务的凭据，请先确认可以重新获取。重启后按原选择重装。 |
+| 文件冲突或无法确认开机入口 | 保留现有文件，停止操作。请维护者核对原安装。请勿发送密钥、备份或原始日志。 |
+| 网络、Key、蓝牙或网关异常 | 按屏幕提示分别检查网络、账号权限与余额、蓝牙音频或米家网关。恢复正常后再续装。 |
+
+还原原厂分区会失去持久登录。该操作只供维护者在 [实机验证清单](../testing/lx06-quick-validation.md) 的条件下单独验证。Windows 可用 `py -3 usb_stock.py detect` 检查驱动，用 `py -3 usb_stock.py verify` 离线核对备份。分区还原仅供有配套工具的 Apple 芯片 Mac 验证。

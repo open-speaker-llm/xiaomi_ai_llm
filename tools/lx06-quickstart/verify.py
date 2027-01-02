@@ -15,7 +15,7 @@ import package as pkg
 ARCHIVES = {
     "base.tar": "997a28ea8e772073f77d0d311dec16fab37fac7cf9662df23f5d5e12683d6be9",
     "pair.tar": "f2c125f139cff4ff2e68210affa680baf79eca086c57d4a0e79890a35035c34b",
-    "tasks.tar": "2a59dbe2143afdedddf1da8960fba332bd3d47041ca80685534db5edd355eebe",
+    "tasks.tar": "418bbd2bb268b970479c0d9ebdbac83eeef2c8e6eb138a20ba5b75d7aad69d67",
     "voice.tar": "b13ad7ff8a2592073f0845135cfdfba34f4044b277140486899d118a4717007c",
 }
 MOCK = r"""
@@ -235,6 +235,7 @@ sh() {
             if name == "guard.sh":
                 src += mock
             (root / name).write_text(mock + src)
+        (root / "base.sha256").write_bytes(tasks["base.sha256"])
         (root / "session").write_text(
             '#!/bin/sh\n[ "$1" = start ] && exec /bin/sh ./device.sh START\n'
         )
@@ -275,6 +276,31 @@ sh() {
         pkg.check(speaker.status().hook == "clean", "初始状态错误")
         speaker.task("stage 15", parts["base.tar"][:-16], fail=True)
         pkg.check(speaker.status().models == "15", "未保留续装选择")
+        # 最后一个目录发布前模拟断电。保留原始暂存文件和三个已发布目录。
+        stage = root / "stage.sh"
+        normal = stage.read_text()
+        point = '    absent "$dir" && mv "$w/$dir" "$dir" || exit 20'
+        pkg.check(normal.count(point) == 1, "基础包发布顺序变化")
+        stage.write_text(
+            normal.replace(
+                point, '    [ "$dir" != lx06-voice ] || kill -KILL $$\\n' + point
+            )
+        )
+        try:
+            speaker.task("stage 15", parts["base.tar"], fail=True)
+        finally:
+            stage.write_text(normal)
+        pkg.check(
+            speaker.status().need == "CLEANUP" and not (data / "lx06-voice").exists(),
+            "未识别部分安装",
+        )
+        pkg.check(
+            speaker.task("recover") == "RECOVERED"
+            and not list(data.glob(".voice-new.*"))
+            and not (data / "lx06-full").exists(),
+            "未清除上次基础安装",
+        )
+
         with patch.object(
             quick, "credential", return_value=b"synthetic-example"
         ) as ask:
@@ -342,6 +368,9 @@ def main(path):
         "licenses/zig/LICENSE",
     ):
         pkg.check(n in files, "缺少许可 " + n)
+    import audit_quick
+
+    audit_quick.bundle_files(files)
     parts = {n: d for n, d in files.items() if n.endswith(".tar")}
     pkg.check(
         {k: pkg.sha(v) for k, v in parts.items()} == ARCHIVES, "归档不属于已核对的版本"

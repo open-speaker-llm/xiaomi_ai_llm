@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "device/muse"))
 from pairing import pair
 from speaker_layout import MODELS, launcher_guard
 
-TITLE = "lx06-1.94.14-quick-preview.2"
+TITLE = "lx06-1.94.14-quick-preview.3"
 V8 = "lx06-multimodel-persistent-v8-preview"
 V8_SHA = "3730d311a51a65cf86f111dcec845cb6b05592aec0afba74c03f1470dd0e814e"
 RUN_SHA = "8ab190652340afddc04b934e1e213b9cabeb71cbf13ea5c6a05f47ec532bda87"
@@ -264,6 +264,9 @@ def build(path, clients):
     for name in ("manage.sh", "guard.sh", "voice-boot.sh"):
         tasks[name] = (HERE / name).read_bytes()
     runtime.refresh(parts, tasks, binaries)
+    tasks["base.sha256"] = manifest(
+        {**unpack(parts["base.tar"]), "base.tar": parts["base.tar"]}
+    )
     for name, data in tasks.items():
         if name.endswith(".sh"):
             subprocess.run(["sh", "-n"], input=data, check=True)
@@ -310,6 +313,9 @@ def build(path, clients):
 
 
 def package(files, root):
+    import audit_quick
+
+    audit_quick.bundle_files(files)
     target = root / (TITLE + ".zip")
     for name, content in files.items():
         inspect(name, content)

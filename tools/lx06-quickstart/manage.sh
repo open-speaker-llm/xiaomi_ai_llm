@@ -1,5 +1,28 @@
 # 控制文件位于本次连接专用的临时目录。调用前核对清单。
 . ./guard.sh
+# 只向电脑传递约定标签。旧 V8 的返回码需要结合操作名解释。
+report() {
+    local rc=$1 tag
+    [ "$rc" = 0 ] && return 0
+    case "$2:$rc" in
+        pair:14|pair:20|pair:21|pair:22|pair:30|gateway:*) tag=GATEWAY ;;
+        pair:23|pair:24|pair:25|pair:27) tag=BLUETOOTH ;;
+        pair:26|pair:28) tag=PAIR ;;
+        pair:29) tag=PHONE ;;
+        stage:15|pair:15|voice:14|sdk:23|*:61) tag=SPACE ;;
+        stage:17|stage:18|pair:18|*:66) tag=TRANSFER ;;
+        *:47|*:48|*:13|pair:11|voice:12) tag=BUSY ;;
+        sdk:27|*:52) tag=KEY ;;
+        *:60) tag=MODEL ;;
+        *:62) tag=HOOK ;;
+        *:63|sdk:24|stage:14|stage:19|stage:20|*:40|*:41|*:42|*:43|*:45|*:46) tag=CONFLICT ;;
+        *:64) tag=CHANGE ;;
+        *:65) tag=LOCK ;;
+        *) tag=SERVICE ;;
+    esac
+    echo "LX06_ERROR $tag" >&2
+}
+trap 'report "$?" "$1"' EXIT
 target || exit 60
 sample
 hook=$(maintenance) || exit 62
@@ -7,10 +30,25 @@ valid() { case "$1" in 1|5|6|15|16|56|156) return 0;; *) return 1;; esac; }
 selected() { case "$1" in *"$2"*) return 0;; *) return 1;; esac; }
 room() { sample; [ "$ram" -ge "$1" ] && [ "$tmp" -ge "$2" ] && [ "$data" -ge "$3" ] || exit 61; }
 entry() {
-    state=$(sh ./device.sh inspect) || exit 63
+    state=$(sh ./device.sh inspect) || {
+        case "$?" in
+            13) fail BUSY 63 ;;
+            15) fail SPACE 61 ;;
+            *) fail CONFLICT 63 ;;
+        esac
+    }
     set -- $state
     [ "$#" = 5 ] || exit 63
     kind=$1 stage=$2 account=$3 need=$4 models=$5
+    # V8 在校验 identity 和 pairing 两个文件后报告 BOUND。
+    # 新版另要求本机配对程序已观察到手机完成授权。
+    if [ "$account" = BOUND ] && ! absent "$D/identity.json"; then
+        if ! absent "$D/rejected.json" || ! regular "$Q/muse-auth" -rw------- ||
+            [ "$(wc -c <"$Q/muse-auth")" -ne 76 ] ||
+            ! grep -Fqx "AUTHORIZED $(digest "$D/identity.json")" "$Q/muse-auth"; then
+            account=UNCONFIRMED
+        fi
+    fi
     if [ "$kind" != NEW ]; then
         valid "$models" && regular "$Q/selection" -rw------- &&
             cmp -s "$F/models" "$Q/selection" || exit 63
@@ -104,14 +142,154 @@ known_dir() {
         case " $* " in *" $name "*) ;; *) return 1;; esac
     done
 }
+installed_dirs() {
+    known_dir "$1/lx06-full" core.tar.xz xzdec models api_key &&
+        known_dir "$1/lx06-doubao" voice.key &&
+        known_dir "$1/lx06-route" manager.sh core.tar.xz payload.sha256 install.sha256 shared.sha256 doubao-voice &&
+        known_dir "$1/lx06-voice" boot.sh voice-start.sh &&
+        known_dir "$1/lx06-muse" sdk_token identity.json pairing.json rejected.json &&
+        known_dir "$1/lx06-muse-voice-v7" voice.sh boot.before boot.voice voice.tar.xz doubao.xz
+}
 known_install() {
-    known_dir "$F" core.tar.xz xzdec models api_key &&
-        known_dir "$B" voice.key &&
-        known_dir "$O" manager.sh core.tar.xz payload.sha256 install.sha256 shared.sha256 doubao-voice &&
-        known_dir "$E" boot.sh voice-start.sh &&
-        known_dir "$D" sdk_token identity.json pairing.json rejected.json &&
-        known_dir "$V" voice.sh boot.before boot.voice voice.tar.xz doubao.xz &&
-        known_dir "$Q" maintenance selection active boot-voice.log boot-maintenance.log
+    installed_dirs "${F%/*}" &&
+        known_dir "$Q" maintenance selection active boot-voice.log boot-maintenance.log muse-auth
+}
+# 基础包按完整目录依次发布。入口最后放置，之前不接收任何凭据。
+# base.sha256 与任务一起核对，不能使用设备目录提供的清单决定删除范围。
+new_base() {
+    local parent=$1 dir f rel hash
+    known_dir "$parent/lx06-full" core.tar.xz xzdec models &&
+        known_dir "$parent/lx06-doubao" &&
+        known_dir "$parent/lx06-route" manager.sh core.tar.xz payload.sha256 install.sha256 shared.sha256 doubao-voice &&
+        known_dir "$parent/lx06-voice" boot.sh voice-start.sh || return 1
+    for dir in lx06-full lx06-route lx06-voice; do
+        for f in "$parent/$dir"/*; do
+            absent "$f" && continue
+            rel=$dir/${f##*/}
+            if [ "$rel" = lx06-full/models ]; then
+                cmp -s "$f" "$Q/selection" || return 1
+            else
+                hash=$(digest "$f") && [ "${#hash}" = 64 ] &&
+                    grep -Fqx "$hash  $rel" ./base.sha256 || return 1
+            fi
+        done
+    done
+}
+# 上一次进程可能在移走第一个目录后就消失，私有暂存目录也会保留。
+partial_base() {
+    local w f
+    work=
+    [ "$hook" = pending ] && absent "$Q/active" && absent "$E" && absent "$D" && absent "$V" &&
+        cmp -s "$H" "$Q/maintenance" && known_dir "$Q" maintenance selection &&
+        regular "$Q/selection" -rw------- && valid "$(cat "$Q/selection")" &&
+        new_base "${F%/*}" || return 1
+    for w in /data/.voice-new.*; do
+        absent "$w" && continue
+        [ -z "$work" ] && private "$w" && regular "$w/files.tar" -rw------- &&
+            grep -Fqx "$(digest "$w/files.tar")  base.tar" ./base.sha256 || return 1
+        for f in "$w"/* "$w"/.[!.]* "$w"/..?*; do
+            absent "$f" && continue
+            case "${f##*/}" in
+                files.tar|lx06-full|lx06-route|lx06-doubao|lx06-voice) ;;
+                *) return 1 ;;
+            esac
+        done
+        new_base "$w" || return 1
+        work=$w
+    done
+    # 旧版发布顺序保证已有的基础目录必有同一份选择记录。
+    if ! absent "$F" || ! absent "$O" || ! absent "$B"; then
+        regular "$F/models" -rw------- && cmp -s "$F/models" "$Q/selection" || return 1
+    fi
+}
+clean_partial() {
+    idle || fail BUSY 63
+    partial_base || fail CONFLICT 63
+    if [ -n "$work" ]; then rm -rf "$work"; fi
+    rm -rf "$O" "$B" "$F"
+    sync
+}
+stale_runtime() {
+    local path
+    for path in /tmp/lx06-full /tmp/lx06-route-package /tmp/lx06-muse-switch \
+        /tmp/lx06-muse-standby /tmp/muse-pair.* /tmp/lx06-quick.*; do
+        [ "$path" = "$PWD" ] || absent "$path" || return 0
+    done
+    return 1
+}
+# 卸载有两种提交结果。全卸载移动整个 Q，部分卸载仅移动 change。
+# 先核对完整树、已恢复的入口及原选择，再允许移走已知内容。
+change_tree() {
+    local root=$1 file name
+    private "$root" && regular "$root/models" -rw------- &&
+        valid "$(cat "$root/models")" || return 1
+    for file in "$root"/* "$root"/.[!.]* "$root"/..?*; do
+        absent "$file" && continue
+        name=${file##*/}
+        case "$name" in
+            models|voice|api_key|voice.key|doubao.xz|doubao-voice)
+                regular "$file" -rw------- || regular "$file" -rwx------ || return 1 ;;
+            lx06-full|lx06-route|lx06-doubao|lx06-voice|lx06-muse|lx06-muse-voice-v7)
+                private "$file" || return 1 ;;
+            *) return 1 ;;
+        esac
+    done
+    installed_dirs "$root"
+}
+R=/data/.lx06-quick-retired
+retired() {
+    local f previous now digit
+    private "$R" && absent "$J" || return 1
+    if [ "$hook" = clean ]; then
+        for f in "$D" "$V" "$O" "$B" "$E" "$F"; do absent "$f" || return 1; done
+        for f in "$R"/* "$R"/.[!.]* "$R"/..?*; do
+            absent "$f" && continue
+            case "${f##*/}" in
+                change) ;;
+                maintenance) original "$f" || return 1 ;;
+                selection|active|boot-voice.log|boot-maintenance.log|muse-auth)
+                    regular "$f" -rw------- || return 1 ;;
+                *) return 1 ;;
+            esac
+        done
+        change_tree "$R/change" && original "$R/maintenance" &&
+            cmp -s "$R/maintenance" "$H" && cmp -s "$R/selection" "$R/change/models" &&
+            cmp -s "$R/selection" "$R/change/lx06-full/models" &&
+            private "$R/change/lx06-voice" && private "$R/change/lx06-route" &&
+            private "$R/change/lx06-doubao" || return 1
+        # 有启动选择标记时必须与卸载事务相同。
+        absent "$R/active" || cmp -s "$R/active" "$R/selection" || return 1
+        for f in "$R/change/lx06-full/core.tar.xz" "$R/change/lx06-route/install.sha256"; do
+            absent "$f" && continue
+            grep -Fqx "$(digest "$f")  ${f#"$R/change/"}" ./base.sha256 || return 1
+        done
+    else
+        [ "$hook" = active ] && change_tree "$R" &&
+            regular "$Q/active" -rw------- && cmp -s "$Q/active" "$Q/selection" &&
+            cmp -s "$Q/selection" "$F/models" || return 1
+        previous=$(cat "$R/models")
+        now=$(cat "$Q/selection")
+        valid "$now" && [ "$now" != "$previous" ] || return 1
+        for digit in 1 5 6; do
+            if selected "$now" "$digit"; then selected "$previous" "$digit" || return 1; fi
+        done
+        for f in "$R"/*; do
+            case "${f##*/}" in
+                models|voice) continue ;;
+                api_key) digit=1 ;;
+                voice.key|doubao-voice|doubao.xz) digit=5 ;;
+                lx06-muse|lx06-muse-voice-v7) digit=6 ;;
+                *) return 1 ;;
+            esac
+            selected "$previous" "$digit" && ! selected "$now" "$digit" || return 1
+        done
+    fi
+}
+finish_retired() {
+    hook=$(maintenance) || exit 62
+    retired || fail CONFLICT 63
+    rm -rf "$R"
+    sync
 }
 # 保存被移除的程序与密钥，直到剩余服务通过就绪检查。掉线后可用 recover 撤销。
 stash() {
@@ -121,8 +299,14 @@ put_back() {
     absent "$J/$2" || { absent "$1" && mv "$J/$2" "$1"; }
 }
 rollback() {
-    private "$J" && regular "$J/models" -rw------- &&
-        valid "$(cat "$J/models")" && idle || exit 64
+    if private /tmp/lx06-muse-switch; then switch_voice recover BASE || exit 64; fi
+    idle || fail BUSY 63
+    installed_dirs "${F%/*}" || fail CONFLICT 63
+    absent "$Q/active" || regular "$Q/active" -rw------- || fail CONFLICT 63
+    # 不让中断前的临时副本成为符号链接写入目标。
+    for next in "$Q/selection.next" "$Q/models.next"; do
+        absent "$next" || regular "$next" -rw------- || fail CONFLICT 63
+    done
     if [ -f "$E/voice-start.sh" ] && [ "$(digest "$E/voice-start.sh")" = ce0f0b8657c2fb1c6252d68463bfec45ff82711d3c8d485e83dfd70731a6d043 ]; then
         switch_voice rollback BASE || exit 64
     fi
@@ -144,9 +328,10 @@ rollback() {
     mv -f "$Q/models.next" "$F/models"
     entry
     if [ -f "$Q/active" ]; then
-        start_base || exit 64
+        if [ "$need" = START ]; then start_base || exit 64; fi
         if [ -f "$J/voice" ]; then switch_voice install VOICE || exit 64; fi
         write_hook on || exit 64
+        cp "$Q/selection" "$Q/active"
     fi
     rm -f "$J/voice" "$J/models"
     rmdir "$J"
@@ -155,13 +340,15 @@ rollback() {
 }
 remove() {
     local rest= digit
-    valid "$1" && known_install && idle || exit 63
+    valid "$1" && known_install || exit 63
+    idle || fail BUSY 63
     for digit in 1 5 6; do
         if selected "$1" "$digit"; then selected "$models" "$digit" || exit 63
         elif selected "$models" "$digit"; then rest=$rest$digit
         fi
     done
     if [ "$hook" != active ]; then [ -z "$rest" ] || exit 63; fi
+    if selected "$rest" 6 && [ "$account" = UNCONFIRMED ]; then fail PHONE 64; fi
     if [ -n "$rest" ]; then room 26001 12001 1100; fi
     mkdir -m 700 "$J"
     cp "$F/models" "$J/models"
@@ -180,8 +367,7 @@ remove() {
         cmp -s "$H" "$Q/maintenance" && absent "$E" && absent "$F" || exit 64
         sync
         mv "$Q" /data/.lx06-quick-retired
-        rm -rf /data/.lx06-quick-retired
-        sync
+        finish_retired
         echo STOCK
         return
     fi
@@ -208,7 +394,7 @@ remove() {
     cp "$Q/selection" "$Q/active"
     mv "$J" /data/.lx06-quick-retired
     sync
-    rm -rf /data/.lx06-quick-retired
+    finish_retired
     echo "KEPT $rest"
 }
 if [ "$1" = logs ]; then
@@ -224,19 +410,81 @@ if [ "$1" = logs ]; then
     fi
     exit 0
 fi
-absent /data/.lx06-quick-retired || exit 64
-if [ "$1" = recover ]; then
-    if ! absent "$J"; then rollback; exit; fi
-    if private /tmp/lx06-muse-switch; then switch_voice recover BASE && echo RECOVERED; exit; fi
-    exit 64
+if ! absent "$R"; then
+    retired || fail CONFLICT 63
+    if [ "$1" = inspect ]; then
+        echo "clean NEW NONE EMPTY RETIRED -"
+    elif [ "$1" = recover ]; then
+        idle || fail BUSY 63
+        finish_retired
+        echo RECOVERED
+    else
+        fail CHANGE 64
+    fi
+    exit
 fi
-absent "$J" || exit 64
+if ! absent "$J"; then
+    change_tree "$J" || fail CONFLICT 63
+    if [ "$1" = inspect ]; then
+        echo "$hook BASE NONE EMPTY ROLLBACK $(cat "$J/models")"
+    elif [ "$1" = recover ]; then
+        rollback
+    else
+        fail CHANGE 64
+    fi
+    exit
+fi
+if [ "$hook" = pending ] && absent "$E"; then
+    partial_base || fail CONFLICT 63
+    if [ -n "$work" ] || ! absent "$F"; then
+        case "$1" in
+            inspect) echo "pending NEW NONE EMPTY CLEANUP $(cat "$Q/selection")"; exit ;;
+            recover) clean_partial; echo RECOVERED; exit ;;
+            stage) [ "$(cat "$Q/selection")" = "$2" ] || exit 63; clean_partial ;;
+            *) fail CHANGE 64 ;;
+        esac
+    fi
+fi
+if [ "$1" = recover ]; then
+    if private /tmp/lx06-muse-switch; then switch_voice recover BASE && echo RECOVERED; exit; fi
+    fail NOTHING 64
+fi
+if [ "$hook" = clean ] || { [ "$hook" = pending ] && absent "$E"; }; then
+    if stale_runtime; then
+        if [ "$1" = inspect ]; then
+            if [ "$hook" = clean ]; then echo "clean NEW NONE EMPTY REBOOT -"
+            else echo "pending NEW NONE EMPTY REBOOT $(cat "$Q/selection")"; fi
+            exit
+        fi
+        fail STALE 63
+    fi
+fi
+if [ "$1" = inspect ] && [ "$hook" = pending ] && absent "$E"; then
+    echo "pending NEW NONE EMPTY NONE $(cat "$Q/selection")"
+    exit
+fi
 if [ "$1" = inspect ] && [ "$hook" = clean ]; then
     for dir in "$D" "$F" "$O" "$E" "$B" "$V" /tmp/lx06-route-package; do absent "$dir" || exit 63; done
     echo "clean NEW NONE EMPTY NONE -"
     exit
 fi
 entry
+# 已保存但尚未启动的基础包也可能碰到上一轮残留。
+# 已运行的服务及其正常工作目录不能算作残留。
+case "$hook:$kind:$need" in
+    pending:BASE:DEEPSEEK|pending:BASE:DOUBAO)
+        if stale_runtime; then
+            case "$1" in
+                inspect) echo "$hook $kind $stage $account REBOOT $models"; exit ;;
+                key|start) fail STALE 63 ;;
+            esac
+        fi ;;
+esac
+case "$1" in
+    key|replace|sdk|start|pair|voice|enable|remove|enable-log)
+        idle || fail BUSY 63
+        case "$1" in start|pair|voice|enable) absent /tmp/mipns/mute || fail MUTED 64;; esac ;;
+esac
 case "$1" in
     inspect)
         if [ "$kind" = VOICE ] && ! ready; then
@@ -245,22 +493,23 @@ case "$1" in
             regular "$Q/selection" -rw------- && valid "$(cat "$Q/selection")" || exit 63
             echo "pending NEW NONE EMPTY NONE $(cat "$Q/selection")"
         else
-            echo "$hook $state"
+            echo "$hook $kind $stage $account $need $models"
         fi ;;
     stage)
-        [ "$kind" = NEW ] && valid "$2" && idle || exit 63
+        [ "$kind" = NEW ] && valid "$2" || exit 63
+        idle || fail BUSY 63
         room 35000 12001 4900
         if [ "$hook" = clean ]; then
-            sh ./stock.sh >/dev/null || exit 63
+            sh ./stock.sh >/dev/null
             qnew=$(mktemp -d /data/.lx06-new.XXXXXX)
-            trap 'rm -rf "$qnew"' EXIT
+            trap 'rc=$?; rm -rf "$qnew"; report "$rc" "$1"' EXIT
             cp "$H" "$qnew/maintenance"
             chmod 700 "$qnew/maintenance"
             cmp -s "$H" "$qnew/maintenance" && original "$qnew/maintenance" || exit 62
             printf %s "$2" >"$qnew/selection"
             sync
             absent "$Q" && mv "$qnew" "$Q" || exit 63
-            trap - EXIT
+            trap 'report "$?" "$1"' EXIT
         fi
         [ "$(cat "$Q/selection")" = "$2" ] || exit 63
         sh ./stage.sh "$2" ;;
@@ -296,7 +545,13 @@ case "$1" in
     pair)
         [ "$hook:$account:$need" = pending:TOKEN:READY ] && selected "$models" 6 || exit 63
         room 35525 24025 1024
-        case "$2" in off|pause) sh "./pair-$2.sh";; *) exit 63;; esac ;;
+        case "$2" in off|pause) sh "./pair-$2.sh";; *) exit 63;; esac
+        # pair 脚本仅在 AUTH_COMPLETED 且网关检查通过后返回成功。
+        regular "$D/identity.json" -rw------- && regular "$D/pairing.json" -rw------- &&
+            absent "$D/rejected.json" && absent "$Q/muse-auth" || fail PHONE 64
+        auth=$(digest "$D/identity.json")
+        [ "${#auth}" = 64 ] && printf 'AUTHORIZED %s\n' "$auth" >"$Q/muse-auth" && sync || fail PHONE 64
+        echo PHONE_AUTHORIZED ;;
     voice)
         [ "$hook:$account:$kind:$need" = pending:BOUND:BASE:READY ] && idle || exit 63
         if [ "$stage" = NONE ]; then

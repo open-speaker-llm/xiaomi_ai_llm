@@ -39,16 +39,17 @@ target() {
         awk '$2=="/" {r++;ok=($1=="/dev/mtdblock4" && $3=="squashfs" &&
             (","$4",")~/,ro,/ && (","$4",")!~/,rw,/)}
             $2=="/data"{d++;flash=($3=="ubifs" && (","$4",")~/,rw,/)}
-            $2~/^\/data\/lx06-/ {bad=1}
+            $2~/^\/data\/(\.?lx06-|\.voice-new\.)/ {bad=1}
             END{exit !(r==1 && ok && d==1 && flash && !bad)}' /proc/mounts
 }
 free_kib() {
     df -k "$1" | awk 'END{if(NF<5 || $(NF-1)!~/^[0-9]+%$/ || $(NF-2)!~/^[0-9]+$/) exit 1; print $(NF-2)}'
 }
+fail() { echo "LX06_ERROR $1" >&2; exit "$2"; }
 sample() {
     ram=$(awk '/^MemAvailable:/{n++;if(NF==3 && $2~/^[0-9]+$/ && $3=="kB")v=$2}
               END{if(n!=1 || v=="")exit 1;print v}' /proc/meminfo) &&
-        tmp=$(free_kib /tmp) && data=$(free_kib /data) || exit 61
+        tmp=$(free_kib /tmp) && data=$(free_kib /data) || fail SPACE 61
 }
 # 仅接受两种已核对的维护脚本。未知包装器和自定义入口均保持原样。
 original() {
@@ -75,11 +76,32 @@ render() {
 legacy_voice_hook() {
     [ "$(render_v1 | sha256sum | cut -d' ' -f1)" = "$(digest "$H")" ]
 }
+# 已审查的多行入口按整个文件核对。其余只认简单的直接调用。
+# 不解释任意 Shell，不执行被检查的文件。拒绝不认识的控制流和重定向。
+active_rc() {
+    local file=/etc/rc.local
+    [ -f "$file" ] && [ ! -L "$file" ] && [ "$(wc -c <"$file")" -le 16384 ] || return 1
+    if [ "$(digest "$file")" = c1635bd9481eed26e71dfe69f8c1c26421af59d4bf7e392151f586de79b63e78 ]; then
+        return 0
+    fi
+    sh -n "$file" 2>/dev/null && awk -v script="$H" '
+        /^[ \t]*(#|$)/ {next}
+        {
+            sub(/[ \t]+#.*/, ""); sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "")
+            if ($0=="exit 0" && seen && !done) {done=1; next}
+            if (done || seen) {bad=1; next}
+            sub(/[ \t]*&$/, ""); sub(/^exec[ \t]+/, "")
+            sub(/^(\/bin\/)?sh[ \t]+/, "")
+            if ($0==script || $0=="\"" script "\"" || $0==q script q) seen=1
+            else bad=1
+        }
+        END {exit !(seen && !bad)}
+    ' q="'" "$file"
+}
 maintenance() {
     private "$M" && regular "$M/enabled" -rw------- &&
         grep -qx lx06-maintenance-v1 "$M/enabled" && regular "$H" -rwx------ &&
-        grep -qF '/data/lx06-maintenance' /etc/rc.local &&
-        grep -qF 'ssh-start.sh' /etc/rc.local || return 1
+        active_rc || return 1
     if absent "$Q"; then original "$H" || return 1; echo clean; return; fi
     private "$Q" && original "$Q/maintenance" || return 1
     if cmp -s "$H" "$Q/maintenance"; then

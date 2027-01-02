@@ -4,7 +4,7 @@
 
 ## 标题
 
-小爱音箱 Pro（LX06）1.94.14 快装预览 2 · DeepSeek、豆包实时语音和 Muse（需已授权 SSH）
+小爱音箱 Pro（LX06）1.94.14 快装预览 3 · DeepSeek、豆包实时语音和 Muse（需已授权 SSH）
 
 ## 说明
 
@@ -19,11 +19,19 @@
 - 开机错误保存到音箱私有目录。用 `quick.py status` 查看最近的历史错误。已有预览 1 时用 `quick.py enable-log` 启用新日志。
 - 这是非官方项目。只在自己的或经授权的设备上使用。语音或文字会按所选服务发送给第三方。不要分享密钥、设备标识、备份或原始日志。第三方组件和许可见 `THIRD-PARTY.md`、`licenses/` 和 `source/`。
 
+## 预览 3 的变化
+
+- 断线或断电后用 `quick.py status` 查看下一步。基础包可以续装。`quick.py recover` 可以撤销未完成的卸载，或清理已提交的卸载。文件归属不明时会停止。
+- 维护入口检查会拒绝注释和仅打印路径的语句。`quick.py backup` 分开保存原厂启动文件和已识别的维护版本。
+- 电脑会提示空间、占用、连接、文件和凭据问题。Muse 绑定已保存但手机授权未确认时不会跳过检查。旧版可能缺少授权记录。
+- 还原前必须核对原厂文件系统、本机登记和 USB 设备身份。没有登记的旧备份只能离线比对。USB 身份能否稳定区分同版机待实测。Windows 可检查驱动和本地记录，不能读写分区。
+- 预编译语音程序和开机日志逻辑沿用上一版。新增文件和包内清单经过自动扫描。
+
 ## 本地候选附件
 
 | 文件 | 用途 |
 |---|---|
-| `lx06-1.94.14-quick-preview.2.zip` | 预编译包，8,743,378 字节。内含 `README.txt`、`USB.md`、`CHECKLIST.md` 和 `SHA256SUMS`。 |
-| `lx06-1.94.14-quick-preview.2.zip.sha256` | ZIP 的外部校验文件。 |
+| `lx06-1.94.14-quick-preview.3.zip` | 预编译包，8,757,217 字节。内含 `README.txt`、`USB.md`、`CHECKLIST.md` 和 `SHA256SUMS`。 |
+| `lx06-1.94.14-quick-preview.3.zip.sha256` | ZIP 的外部校验文件。 |
 
-ZIP 的 SHA-256 为 `68a5feef5fdff22fc099ee09aee306d5cc3a4b8722d6669dd376d0cb48748d18`。
+ZIP 的 SHA-256 为 `a6de02837885feddad33ae741cb1a64f0e7bf6b4763aa22d6b4f81bcc90199e5`。

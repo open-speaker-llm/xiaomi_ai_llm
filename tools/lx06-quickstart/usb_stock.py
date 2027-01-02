@@ -3,8 +3,10 @@
 import argparse
 import ctypes as C
 import hashlib
+import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -115,7 +117,99 @@ def check_boot(usb, wait):
     return boot
 
 
-def verified_backup(path, *, allow_readback=False):
+# 固件基线只覆盖只读文件系统本体。分区尾部也要完整保存和逐字节核对，
+# 但不同设备的尾部空闲区不必与样机一致。
+FS_BYTES = 37_501_023
+FS_SHA = "bdcac4449491bfaa9b3960ee006fd6e4932a9dae4473736fc808564d5eab7439"
+RECORD = "stock-record.json"
+
+
+def stock_image(data):
+    return len(data) == PARTITIONS["system0"][0] and sha(data[:FS_BYTES]) == FS_SHA
+
+
+def owner_tag(raw):
+    # 只使用启动阶段提供的非通用设备标识。不记录序列号原文或 USB 地址。
+    value = raw.strip().lower()
+    require(
+        re.fullmatch(rb"[a-z0-9_.-]{12,126}", value)
+        and len(set(value)) >= 6
+        and not any(
+            x in value
+            for x in (
+                b"123456",
+                b"abcdef",
+                b"012345",
+                b"amlogic",
+                b"default",
+                b"unknown",
+            )
+        ),
+        "未取得可区分音箱的 USB 身份。请保留原备份，停止还原并联系维护者。",
+    )
+    return sha(b"LX06-STOCK-DEVICE-V2\0" + raw)
+
+
+def make_record(original, owner):
+    require(stock_image(original), "原厂文件系统或完整分区长度不匹配。请保留旧备份。")
+    require(
+        isinstance(owner, str) and re.fullmatch("[0-9a-f]{64}", owner),
+        "无法核实这台音箱的身份。请停止还原。",
+    )
+    return (
+        json.dumps(
+            {
+                "version": 2,
+                "model": "LX06",
+                "rom": "1.94.14",
+                "board": 3,
+                "device": owner,
+                "boot0": PARTITIONS["boot0"][1],
+                "bytes": len(original),
+                "system0": sha(original),
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        + "\n"
+    ).encode("ascii")
+
+
+def read_record(path, original, registry=None):
+    require(
+        path.with_name(RECORD).is_file(),
+        "缺少 stock-record.json。请找回同一批原厂备份。",
+    )
+    record = read_file(path.with_name(RECORD), 1024)
+    try:
+        owner = json.loads(record.decode("ascii"))["device"]
+    except (KeyError, TypeError, ValueError):
+        raise Stop("备份记录损坏。请找回完整的原厂备份目录。") from None
+    require(
+        record == make_record(original, owner),
+        "文件和备份记录不一致。请找回同一批备份，不要拼接不同目录。",
+    )
+    if registry is not None:
+        check_registry(registry)
+        saved = registry / (sha(record) + ".json")
+        require(
+            saved.is_file() and read_file(saved, 1024) == record,
+            "本机没有相符的原厂备份登记。请找回原电脑上的 records 目录。",
+        )
+    return owner
+
+
+def check_registry(path):
+    require(
+        not path.is_symlink()
+        and path.is_dir()
+        and path.stat().st_uid == os.getuid()
+        and not path.stat().st_mode & 0o077,
+        "无法核对本机备份登记目录。请检查 records 的归属和权限 700。",
+    )
+
+
+def verified_backup(path, *, allow_readback=False, registry=None):
     allowed = {"system0.bin", "after.bin"} if allow_readback else {"system0.bin"}
     require(
         path.name in allowed and not path.parent.is_symlink(),
@@ -123,9 +217,18 @@ def verified_backup(path, *, allow_readback=False):
     )
     boot_size, boot_hash = PARTITIONS["boot0"]
     boot = read_file(path.with_name("boot0.bin"), boot_size, boot_hash)
-    size, digest = PARTITIONS["system0"]
-    original = read_file(path, size, digest)
+    size, legacy_hash = PARTITIONS["system0"]
+    original = read_file(path, size)
     require(len(boot) == boot_size and len(original) == size, "逻辑分区长度不符。")
+    record = path.with_name(RECORD)
+    if registry is not None or record.exists() or record.is_symlink():
+        read_record(path, original, registry)
+    else:
+        # 仅供旧副本离线比对。真实 USB 还原强制要求电脑上的独立登记。
+        require(
+            sha(original) == legacy_hash,
+            "缺少备份记录，且旧版摘要不符。请找回原始备份。",
+        )
     return original
 
 
@@ -142,31 +245,75 @@ def checked_result(folder, before, actual, *, written):
     print(f"核对通过。system0 共 {len(actual)} 字节，写入 {int(written)} 次。")
 
 
-def transaction(device, folder, restore=None, confirm=None):
-    """还原不要求当前根分区可挂载。拒绝坏块引起的短读。"""
-    size, digest = PARTITIONS["system0"]
+def transaction(device, folder, restore=None, confirm=None, *, registry=None):
+    """Mac 后端始终绑定电脑登记。保留旧只读副本与离线存储替身的基线核对。"""
+    size, legacy_hash = PARTITIONS["system0"]
+    if registry is None and hasattr(device, "identity"):
+        registry = folder.parent / "records"
+    if isinstance(device, MacDevice):
+        require(registry == device.registry, "请使用原备份电脑上的登记。")
+    owner = None
     if restore is not None:
-        require(confirm == "还原原厂", "未确认还原。")
-        original = verified_backup(restore)
+        require(confirm == "还原原厂", "未确认还原。没有写入，请先核对备份。")
+        original = verified_backup(restore, registry=registry)
+        if registry is not None or restore.with_name(RECORD).exists():
+            owner = read_record(restore, original, registry)
     boot = device.check(300)
-    require(sha(boot) == PARTITIONS["boot0"][1], "boot0 摘要不符。")
+    require(sha(boot) == PARTITIONS["boot0"][1], "boot0 摘要不符。请检查固件。")
+    if registry is not None or owner is not None:
+        if owner is None:
+            owner = device.identity
+        require(
+            owner and owner == device.identity,
+            "备份来源与这台音箱不符。请停止并核对原设备。",
+        )
+
+    def recheck():
+        require(device.check(0) == boot, "boot0 已改变，已停止。请核对设备。")
+        require(
+            owner is None or device.identity == owner,
+            "音箱身份已变化。请停止并检查 USB 连接。",
+        )
+
     save(folder / "boot0.bin", boot)
     before = device.read("before")
-    require(len(before) == size, "system0 预读不完整。")
-    require(device.check(0) == boot, "预读后 boot0 已改变，已停止。")
+    require(len(before) == size, "system0 预读不完整。请停止并核对 USB 连接。")
+    recheck()
     print("写入前 system0 SHA-256", sha(before))
-    if sha(before) == digest:
+    if restore is None:
+        if registry is None:
+            require(sha(before) == legacy_hash, "旧版原厂基线不符。请停止。")
+        else:
+            record = make_record(before, owner)
+            registry.mkdir(mode=0o700, exist_ok=True)
+            check_registry(registry)
+            saved = registry / (sha(record) + ".json")
+            if saved.exists():
+                require(
+                    read_file(saved, 1024) == record, "本机登记冲突。请保留原文件。"
+                )
+            else:
+                save(saved, record)
+        original = before
+    if owner is not None:
+        save(folder / RECORD, make_record(original, owner))
+    if before == original:
         save(folder / "system0.bin", before)
         checked_result(folder, before, before, written=False)
         print("已核对原厂分区，未执行写入。")
         return
-    require(restore is not None, "不是原厂分区。请勿把本次读出文件用作原厂备份。")
+    if registry is not None:
+        require(
+            verified_backup(restore, registry=registry) == original
+            and read_record(restore, original, registry) == owner,
+            "预读期间备份发生变化。请停止并核对本机登记。",
+        )
     print("即将还原 system0。保持供电和 USB 连接。", flush=True)
     try:
         device.write_original(original)
         after = device.read("after")
         require(len(after) == size and after == original, "还原后完整读回不一致。")
-        require(device.check(0) == boot, "还原后 boot0 已改变。")
+        recheck()
     except (Exception, KeyboardInterrupt) as exc:
         raise Stop("写入结果不确定。保持供电，不要重试或重启。请联系维护者。") from exc
     checked_result(folder, before, after, written=True)
@@ -178,6 +325,8 @@ class MacDevice:
     def __init__(self, source, temp, folder):
         self.temp = temp
         self.folder = folder
+        self.registry = source.parent / "records"
+        self.identity = None
         for name, digest in BACKEND.items():
             save(temp / name, read_file(source / name, 8 << 20, digest))
         (temp / "update").chmod(0o700)
@@ -190,7 +339,11 @@ class MacDevice:
         self.verify()
         usb = LibUSB(self.temp / "libusb.dylib")
         try:
-            return check_boot(usb, wait)
+            boot = check_boot(usb, wait)
+            tag = usb.owner()
+            require(self.identity in (None, tag), "USB 设备改变。请停止并核对音箱。")
+            self.identity = tag
+            return boot
         finally:
             usb.close_all()
 
@@ -219,8 +372,11 @@ class MacDevice:
         return read_file(target, PARTITIONS["system0"][0])
 
     def write_original(self, data):
-        size, digest = PARTITIONS["system0"]
-        require(len(data) == size and sha(data) == digest, "拒绝非原厂文件。")
+        require(
+            read_record(self.folder / "system0.bin", data, self.registry)
+            == self.identity,
+            "来源不符，已停止。请检查备份。",
+        )
         target = self.temp / "original.bin"
         save(target, data)
         self._run(["partition", "system0", str(target), "normal"])
@@ -250,9 +406,11 @@ def main():
             .strip('"')
         )
         checked = verified_backup(source, allow_readback=True)
-        print(
-            f"本地 boot0 和 system0 原厂摘要均匹配。system0 共 {len(checked)} 字节。没有连接设备。"
-        )
+        if source.with_name(RECORD).exists():
+            print("已核对原厂文件系统、启动分区和本目录备份记录。")
+        else:
+            print("仅匹配旧版摘要，没有来源记录，不能用于还原。")
+        print(f"system0 共 {len(checked)} 字节。未连接音箱，无法确认当前设备身份。")
         return
     require(
         platform.system() == "Darwin" and platform.machine() == "arm64",
@@ -286,7 +444,7 @@ def main():
             confirm = input(
                 "风险！会写分区，可能无法开机。仅在核对机型和备份后输入「还原原厂」 "
             )
-        transaction(device, folder, restore, confirm)
+        transaction(device, folder, restore, confirm, registry=device.registry)
 
 
 class Descriptor(C.Structure):
@@ -332,6 +490,10 @@ class LibUSB:
         self.free = api("free_device_list", None, C.POINTER(p), C.c_int)
         self.desc = api("get_device_descriptor", C.c_int, p, C.POINTER(Descriptor))
         self.open = api("open", C.c_int, p, C.POINTER(p))
+        self.string = api(
+            "get_string_descriptor_ascii", C.c_int, p, u8, C.POINTER(u8), C.c_int
+        )
+        self.serial_index = 0
         self.close = api("close", None, p)
         self.claim = api("claim_interface", C.c_int, p, C.c_int)
         self.release = api("release_interface", C.c_int, p, C.c_int)
@@ -374,6 +536,7 @@ class LibUSB:
                     0xC003,
                 ):
                     matched.append(found[i])
+                    self.serial_index = d.serial
             if len(matched) > 1:
                 raise Stop("检测到多台匹配设备，停止")
             if open_target and matched:
@@ -385,6 +548,13 @@ class LibUSB:
             return count, len(matched)
         finally:
             self.free(found, 1)
+
+    def owner(self):
+        require(self.serial_index, "USB 未提供设备身份。已停止分区操作，请保留原备份。")
+        buf = (C.c_uint8 * 128)()
+        n = self.string(self.handle, self.serial_index, buf, len(buf))
+        require(0 < n < len(buf) - 1, "USB 身份读取不完整。请停止并检查连接。")
+        return owner_tag(bytes(buf[:n]))
 
     def close_handle(self):
         if self.handle:
@@ -438,6 +608,9 @@ if __name__ == "__main__":
     try:
         main()
     except Stop as exc:
-        raise SystemExit(str(exc)) from None
+        message = str(exc)
+        if "请" not in message and "不要" not in message:
+            message += " 请停止操作，保持供电并核对备份与连接。"
+        raise SystemExit(message) from None
     except (OSError, subprocess.SubprocessError, EOFError, KeyboardInterrupt):
         raise SystemExit("未完成。检查私有目录、固定版本的 USB 工具和连接。") from None

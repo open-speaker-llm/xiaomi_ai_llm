@@ -14,7 +14,10 @@ PREFIX = "USB\\VID_1B8E&PID_C003\\"
 MESSAGES = {
     "absent": "未发现匹配接口。请检查数据线和连接顺序。短暂枚举也可能漏检。",
     "multiple": "发现多个匹配接口，请只保留待检查的设备。",
-    "lost": "曾发现匹配接口，读取状态前已断开。未核实驱动。",
+    "lost": "曾发现接口，检查时已断开。请检查数据线和供电，重新运行 detect。",
+    "disabled": "系统已禁用这个 USB 设备（代码 22）。请在设备管理器核对该设备的启用状态。",
+    "failed": "驱动启动失败（代码 10）。请检查设备管理器中的驱动和 USB 连接。",
+    "unsigned": "Windows 无法验证驱动签名（代码 52）。请联系厂商获取签名驱动，不要关闭验证。",
     "missing": "已枚举，驱动未安装（代码 28）。请检查 Windows 更新或联系厂商。",
     "problem": "已枚举，驱动未正常启动。请在设备管理器查看设备状态。",
     "other": "已枚举，无法确认使用 WinUSB。请保留现有驱动。",
@@ -75,9 +78,14 @@ class WindowsPnP:
             C.byref(flags), C.byref(problem), node, 0
         ):
             return "lost"
-        if flags.value & DN_HAS_PROBLEM and problem.value == CM_PROB_FAILED_INSTALL:
-            return "missing"
-        if flags.value & DN_HAS_PROBLEM or not flags.value & DN_STARTED:
+        if flags.value & DN_HAS_PROBLEM:
+            return {
+                CM_PROB_FAILED_INSTALL: "missing",
+                22: "disabled",
+                10: "failed",
+                52: "unsigned",
+            }.get(problem.value, "problem")
+        if not flags.value & DN_STARTED:
             return "problem"
         service = C.create_unicode_buffer(256)
         kind = C.c_uint32()
@@ -85,7 +93,12 @@ class WindowsPnP:
         result = self.get(
             node, CM_DRP_SERVICE, C.byref(kind), service, C.byref(size), 0
         )
-        if not result and kind.value == 1 and service.value.casefold() == "winusb":
+        if (
+            not result
+            and kind.value == 1
+            and C.sizeof(C.c_wchar) * 7 <= size.value <= C.sizeof(service)
+            and service.value.casefold() == "winusb"
+        ):
             return "winusb"
         return "other"
 
@@ -101,8 +114,9 @@ def watch(snapshot, seconds=60):
         if status != "absent":
             if settle is None:
                 settle = now + 3
-            if status != "lost" or found == "absent":
-                found = status
+            found = status
+        elif settle is not None:
+            found = "lost"
         if (
             found in {"multiple", "winusb"}
             or now >= end
@@ -112,4 +126,7 @@ def watch(snapshot, seconds=60):
         time.sleep(0.05)
     print(MESSAGES[found])
     print("本检查不能确认机型、固件或授权。没有读取分区或修改驱动。")
+    print(
+        "Windows 缺少经核对的分区读写程序。可用 py -3 usb_stock.py verify 离线核对备份。"
+    )
     return found

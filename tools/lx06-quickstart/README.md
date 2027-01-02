@@ -9,7 +9,8 @@
 在仓库根目录用 Python 3.11+ 执行。需要 POSIX Shell 和 `shasum`。测试用临时目录代替音箱，不运行 USB 后端或访问模型服务。
 
 ```sh
-python3 -B -m unittest discover -s tests -p 'test_lx06_quickstart.py'
+python3 -B -m unittest discover -s tests -p 'test_lx06_quick*.py'
+python3 -B tools/lx06-quickstart/audit_quick.py
 sh -n tools/lx06-quickstart/guard.sh
 sh -n tools/lx06-quickstart/manage.sh
 sh -n tools/lx06-quickstart/voice-boot.sh
@@ -36,12 +37,14 @@ CA=$("$MUSE_TEST_PYTHON" -c 'import certifi; print(certifi.where())')
 export ZIG_GLOBAL_CACHE_DIR="$WORK/zig" ZIG_LOCAL_CACHE_DIR="$WORK/zig-local"
 python3 -B tools/lx06-quickstart/runtime.py "$V8" "$WORK/clients" "$CA"
 python3 -B tools/lx06-quickstart/package.py "$V8" "$WORK/clients" "$WORK/preview"
-python3 -B tools/lx06-quickstart/verify.py "$WORK/preview/lx06-1.94.14-quick-preview.2.zip"
-(cd "$WORK/preview" && shasum -a 256 -c lx06-1.94.14-quick-preview.2.zip.sha256)
+python3 -B tools/lx06-quickstart/verify.py "$WORK/preview/lx06-1.94.14-quick-preview.3.zip"
+python3 -B tools/lx06-quickstart/audit_quick.py --zip "$WORK/preview/lx06-1.94.14-quick-preview.3.zip"
+(cd "$WORK/preview" && shasum -a 256 -c lx06-1.94.14-quick-preview.3.zip.sha256)
 ```
 
 - `runtime.py` 只修改构建副本。移除旧的开发机地址，重编译两份豆包程序和 Muse 语音程序，再从内到外生成运行摘要。未修改 S12A、S12 或 LX06 试用包。
 - `package.py` 校验 V8 输入，只取指定组件。用随包源码编译蓝牙程序。手机发现窗口约 600 秒，连接后仍执行 SDK 的认证时限。已开启的米家网关需要用户明确同意暂停。
+- `audit_quick.py` 默认用 `30913e5` 比对快装新增文件，分别核对工作区和暂存区。用 `--base` 指定其他基线。`--zip` 另核对实际 ZIP、SHA256SUMS 和嵌套任务包。预编译程序只放行已核对名称和摘要的项目构建产物。随包上游源码压缩包、互通测试向量和测试音频按固定摘要核对。未登记的镜像、固件提取文件、二进制、私钥、设备标识和开发机路径会阻止打包。自动检查不能代替来源和许可审查。
 - `verify.py` 只用于刚构建的归档。它核对外部摘要、清单、路径、归档内各层引用和所需许可。与仓库中的固定摘要和入口比对后，在临时目录运行安装脚本，覆盖七种选择、上传中断、重复暂存和错误凭据。模拟不会执行音箱的 ARM 程序。更新任何构建输入后须独立复查差异和版本。
 - 只保留 `preview/` 内的 ZIP 和同名 `.zip.sha256` 作为发布候选。第三方说明在 ZIP 内的 `THIRD-PARTY.md`。不要上传 `WORK` 或原 V8 ZIP。公开发布需要 Xiang 决定。
 
@@ -57,6 +60,13 @@ python3 -B tools/lx06-quickstart/verify.py "$WORK/preview/lx06-1.94.14-quick-pre
 | 启用 | `guard.sh` 只接受已知维护脚本。原脚本备份在 `/data/lx06-quick/maintenance`。确认选中服务就绪后才原子替换 `/data/lx06-maintenance/ssh-start.sh`。语音启动依赖启用标记及固定脚本摘要。 |
 | 卸载与中断 | `manage.sh` 将拟移除的文件暂存到 `/data/lx06-quick/change`。保留服务就绪后才清理。中断时用 `quick.py recover` 撤销。全卸载恢复原维护脚本和原厂语音，保留原有登录。未知文件、异常临时目录或无法确定回滚状态时停止。连续中断、断电和写入失败仍可能需要人工核对。 |
 
+### 中断恢复和授权
+
+- `status` 只检查现状。待安装时，程序检查 `/tmp` 是否还有前一轮的运行目录。已启动的服务继续使用自己的目录。
+- 基础入口尚未发布时，`recover` 或续装会核对原维护脚本、选择记录、目录权限、清单和已放置文件的摘要。只清理本次未启用的基础包。遇到凭据、陌生文件或链接就停止。
+- 卸载时先保存选择和待移除文件到 `change`。中断后直接检查这份记录，允许两个 Muse 目录只有一个还在原位。恢复后重新确认原组合。卸载已经提交时，核对 `/data/.lx06-quick-retired` 内的文件与当前选择，清理残留。无法确认归属时不会继续删除。
+- V8 报告已保存配对后，还要等手机授权完成、网关检查通过。快装在自己的目录保留与该身份对应的确认记录。旧版没有记录时会提示先核对手机，不会自动清空原安装。设备报错只解析固定标签，未识别的原始输出不向机主展示。
+
 ## 语音开机检查
 
 `voice-boot.sh` 随 `tasks.tar` 校验。安装器将其与已备份的维护脚本组合，核对内容和语法后再替换原文件。语音启动在后台进行。执行前核对 `boot.sh`。启动后检查本批次的运行摘要和客户端标记，选择 Muse 时还要核对对话启用标记。观察到期不终止语音进程。原维护脚本的非零退出码会保留。
@@ -69,9 +79,9 @@ python3 -B tools/lx06-quickstart/verify.py "$WORK/preview/lx06-1.94.14-quick-pre
 
 `usb_stock.py` 仅支持 Apple 芯片 Mac。将独立获取的 `update`、`libusb.dylib` 和 `libusb-0.1.4.dylib` 放进权限为 700 的 `~/LX06-private/usb/`。程序逐个比对 [BACKEND](usb_stock.py) 中的 SHA-256。可查阅 [Open-XiaoAI 的 macOS 工具目录](https://github.com/idootop/open-xiaoai/tree/main/packages/flash-tool/macos)。尚未核实目前公开文件能否配齐固定版本。没有匹配的工具请停止。Windows 用 [detect 和 verify](../../docs/getting-started/lx06-usb.md) 检查驱动和本地副本。Windows 配置管理器只负责枚举。分区读写依赖上述 Mac 后端。局域网快装不调用 USB 后端。
 
-1. 在解压目录用 `python3 usb_stock.py backup`。听从终端提示连接。设备枚举失败时按 [A2 后的重试说明](../../docs/testing/lx06-quick-validation.md) 操作。程序对照 [原厂基线](../lx06-ssh-setup/baseline.py)，仅把完整匹配的备份标为 `boot0.bin` 和 `system0.bin`。私有目录还包含预读文件。不得上传或跨设备复用。
-2. 如已有授权且尚未改动系统分区，另执行 `python3 quick.py backup`。核对原始 `/etc/rc.local` 并在电脑和音箱上各保留一份。此操作不写系统分区。
-3. 满足 [D1–D3](../../docs/testing/lx06-quick-validation.md) 的恢复条件后，单独执行 `python3 usb_stock.py restore`。输入这台音箱的原厂 `system0.bin` 路径，核对风险并确认。只接受原厂完整备份。已还原时跳过。其余情况核对启动分区、预读完整系统分区、再次核对启动分区，最多写一次，立即读回逐字节比对并复核启动分区。写入后状态不确定时保持供电，不要重复写入。
+1. 在解压目录用 `python3 usb_stock.py backup`。听从终端提示连接。设备枚举失败时按 [A2 后的重试说明](../../docs/testing/lx06-quick-validation.md) 操作。程序检查 [启动分区基线](../lx06-ssh-setup/baseline.py) 及原厂 SquashFS 的 37,501,023 字节。40 MiB 的完整摘要和设备身份摘要保存在本批 `stock-record.json` 及电脑私有 `records/` 登记中。无法读取可信身份时停止。设备标识是否稳定且能区分同版机，需按 D0 验证。私有目录还包含预读文件。不得上传或跨设备复用。
+2. 已有授权时可执行 `python3 quick.py backup`。原厂启动文件与已识别的维护版本分开保存。维护版本核对实测多行文件的完整摘要，或检查简单调用及退出顺序。只解析，不运行文件。此操作不写系统分区。
+3. 满足 [D1–D3](../../docs/testing/lx06-quick-validation.md) 的恢复条件后，单独执行 `python3 usb_stock.py restore`。输入这台音箱的原厂 `system0.bin` 路径，核对风险并确认。只接受本机登记和当前 USB 身份均匹配的原厂完整备份。无登记的旧备份仅允许离线比对。已还原时跳过。其余情况核对启动分区、预读完整系统分区、再次核对启动分区，最多写一次，立即读回逐字节比对并复核启动分区。写入后状态不确定时保持供电，不要重复写入。
 
 核对成功后在电脑本次私有目录查看 `stock-check.txt`。0 次写入表示已经匹配原厂，1 次表示写入并读回。还原后的 `after.bin` 只能用于离线复验。
 

@@ -41,7 +41,7 @@
 
 使用[快装预览](../getting-started/lx06-quick.md)时，安装器只在已核对的维护脚本中增加语音入口。不要再手动添加启动命令。用 `python3 quick.py status` 检查状态。卸载全部后会还原原有维护脚本。
 
-预览 2 在后台观察语音就绪标记约 3 分钟，不限制问答时间。异常时保留最近的 `/data/lx06-quick/boot-voice.log` 和 `/data/lx06-quick/boot-maintenance.log`。每个文件只写一行固定版本、设备时间戳和错误码。正常启动不会清除历史错误。上一版快装可用 `python3 quick.py enable-log` 启用，需确认“启用日志”。Windows 将 `python3` 换成 `py -3`。
+预览 2 和 3 在后台观察语音就绪标记约 3 分钟，不限制问答时间。异常时保留最近的 `/data/lx06-quick/boot-voice.log` 和 `/data/lx06-quick/boot-maintenance.log`。每个文件只写一行固定版本、设备时间戳和错误码。正常启动不会清除历史错误。预览 1 可用 `python3 quick.py enable-log` 启用，需确认“启用日志”。Windows 将 `python3` 换成 `py -3`。
 
 | 错误码 | 先做什么 |
 |---|---|

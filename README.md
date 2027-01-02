@@ -68,7 +68,7 @@ LX06 的 DeepSeek 试用包关闭自动搜索和首轮本地判停。Pro 持久�
 | **S12（社区实测）** · 系统代号 S12 | `1.74.18 / boot1`（黑板） | [与 S12A 的差异与边界](docs/reference/s12-model-comparison.md) |
 | **小爱音箱 Pro** · LX06 | `1.94.14 / boot0`，板号 `3` | [原厂机首次接入](docs/getting-started/bringup.md#lx06) · [接 DeepSeek（免编译试用包）](docs/getting-started/quickstart.md#lx06-部署) · [接豆包实时语音（需持久版运行环境）](device/doubao/DEPLOY.md) · [DeepSeek 构建](tools/lx06-route/README.md#构建) |
 
-**[LX06 快速安装预览](docs/getting-started/lx06-quick.md)** 支持在 Mac 或 Windows 上选择 DeepSeek、豆包实时语音、Muse。仅限已有授权 SSH 和指定开机入口的设备。[Windows USB 检查与备份说明](docs/getting-started/lx06-usb.md)可帮助核对驱动和本地备份。尚未发布，原厂首次授权未打通，断电恢复待实机验证。
+**[LX06 快速安装预览](docs/getting-started/lx06-quick.md)** 支持在 Mac 或 Windows 上选择 DeepSeek、豆包实时语音、Muse。仅限已有授权 SSH 和指定开机入口的设备。[Windows USB 检查与备份说明](docs/getting-started/lx06-usb.md)可帮助核对驱动和本地备份。安装或卸载中断后，先运行 `quick.py status` 查看恢复提示。尚未发布，原厂首次授权未打通，断电恢复待实机验证。
 
 **LX06 已有 root SSH？** 固件 `1.94.14`、板号 `3`、`boot0` 的机主可[下载免编译试用包](https://github.com/open-speaker-llm/xiaomi_ai_llm/releases/tag/lx06-1.94.14-trial.1)，按[安装步骤](docs/getting-started/quickstart.md#lx06-部署)先做只读检查。无需收集四份构建材料。试用包重启后失效，且**不含豆包客户端**。
 

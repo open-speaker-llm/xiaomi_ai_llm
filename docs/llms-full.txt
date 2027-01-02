@@ -39,6 +39,8 @@ LX06 原厂机[首次接入](getting-started/bringup.md#lx06)需拆机连接主�
 
 [快装预览](getting-started/lx06-quick.md)支持单选和组合。已有公钥 SSH 和指定开机入口时，电脑执行一条校验命令和一条安装命令。Muse 还需手机确认。卸载可保留其他服务。
 
+快装中断时先用 `quick.py status` 查状态。基础包未放完时可以续装。卸载中断时按提示运行 `quick.py recover`，撤销未完成的卸载或清理已完成的卸载。若提示临时目录残留，请等音箱空闲后重启。Muse 已保存绑定但未确认手机授权时，先核对手机，按[重配说明](getting-started/lx06-quick.md)处理。不要手动删文件。
+
 预览包尚未发布。原厂首次 SSH 和独立救援仍未打通，无法给出从原厂到首答的命令总数。Windows 可[检查 USB 驱动并离线核对备份](getting-started/lx06-usb.md)。分区还原需另备受支持的 Mac 和工具。开机后用 `quick.py status` 查看[历史启动错误](runbooks/autostart.md)。断电和还原见[实机清单](testing/lx06-quick-validation.md)。
 
 <a id="lx06-trial"></a>
@@ -208,6 +210,8 @@ The tested [stock LX06 setup](getting-started/bringup.md#lx06) requires opening 
 ## Can I select DeepSeek, Doubao and Muse on Windows or Mac?
 
 The [LX06 installer preview](getting-started/lx06-quick.md) supports individual services and combinations. With authorized SSH and a supported startup script, run one checksum command and one installation command. Muse also requires approval on your phone. You can remove one service and keep the others.
+
+After an interruption, run `quick.py status`. Resume a partial installation or follow the prompt to run `quick.py recover`. Recovery reverses an unfinished removal or clears files left after a completed removal. Restart an idle speaker if the installer reports leftover temporary files. A saved Muse pairing still needs phone approval. Check the phone before pairing again.
 
 The preview is unpublished. First SSH access and independent recovery on stock speakers remain unavailable. There is no verified command count from factory settings to the first answer. Windows can [check the USB driver and verify local backups](getting-started/lx06-usb.md). Restoring the partition requires a compatible Mac and separate tools. Use `quick.py status` for startup errors. See the [device checklist](testing/lx06-quick-validation.md) for cold starts and restoration.
 
